@@ -1,5 +1,5 @@
 diff --git a/node_modules/@mariozechner/pi-ai/dist/providers/openai-completions.js b/node_modules/@mariozechner/pi-ai/dist/providers/openai-completions.js
-index 29ae8cf..6d9ea61 100644
+index 29ae8cf..81fd756 100644
 --- a/node_modules/@mariozechner/pi-ai/dist/providers/openai-completions.js
 +++ b/node_modules/@mariozechner/pi-ai/dist/providers/openai-completions.js
 @@ -474,13 +474,32 @@ export function convertMessages(model, context, compat) {
@@ -8,7 +8,7 @@ index 29ae8cf..6d9ea61 100644
              if (nonEmptyThinkingBlocks.length > 0) {
 -                if (compat.requiresThinkingAsText) {
 +                if (compat.requiresThinkingInContent) {
-+                    // DeepSeek V4 Pro requires thinking blocks in content[] array, not as top-level field
++                    // Some Anthropic-style relays require thinking blocks in content[].
 +                    const thinkingContent = nonEmptyThinkingBlocks.map((b) => ({
 +                        type: "thinking",
 +                        thinking: b.thinking,
@@ -37,23 +37,15 @@ index 29ae8cf..6d9ea61 100644
                      else {
                          assistantMsg.content = [{ type: "text", text: thinkingText }];
                      }
-@@ -658,6 +677,7 @@ function mapStopReason(reason) {
- function detectCompat(model) {
-     const provider = model.provider;
-     const baseUrl = model.baseUrl;
-+    const isDeepSeekV4 = /(?:^|[/_-])deepseek[-_.]?v4(?:$|[-:_.])/i.test(model.id);
-     const isZai = provider === "zai" || baseUrl.includes("api.z.ai");
-     const isNonStandard = provider === "cerebras" ||
-         baseUrl.includes("cerebras.ai") ||
-@@ -690,6 +710,7 @@ function detectCompat(model) {
+@@ -690,6 +709,7 @@ function detectCompat(model) {
          requiresToolResultName: false,
          requiresAssistantAfterToolResult: false,
          requiresThinkingAsText: false,
-+        requiresThinkingInContent: isDeepSeekV4,
++        requiresThinkingInContent: false,
          thinkingFormat: isZai ? "zai" : "openai",
          openRouterRouting: {},
          vercelGatewayRouting: {},
-@@ -714,6 +735,7 @@ function getCompat(model) {
+@@ -714,6 +734,7 @@ function getCompat(model) {
          requiresToolResultName: model.compat.requiresToolResultName ?? detected.requiresToolResultName,
          requiresAssistantAfterToolResult: model.compat.requiresAssistantAfterToolResult ?? detected.requiresAssistantAfterToolResult,
          requiresThinkingAsText: model.compat.requiresThinkingAsText ?? detected.requiresThinkingAsText,

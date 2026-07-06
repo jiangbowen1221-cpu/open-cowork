@@ -11,7 +11,7 @@ export interface RecentWorkspaceFile {
 const EXCLUDED_DIRS = new Set([
   '.git',
   'node_modules',
-  '.cowork-user-data',
+  '.yuma-agent-user-data',
   '__pycache__',
   '.pytest_cache',
   '.mypy_cache',

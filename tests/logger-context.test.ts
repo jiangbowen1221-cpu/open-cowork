@@ -8,7 +8,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
  * electron mock accomplishes two things:
  *
  *   1. Prevents cross-worker file-deletion races: when the full suite runs,
- *      multiple worker threads share the same default .cowork-user-data/logs
+ *      multiple worker threads share the same default .yuma-agent-user-data/logs
  *      directory.  cleanupOldLogs() in one worker can delete a log file that
  *      another worker is still trying to read, causing ENOENT failures.
  *
@@ -69,7 +69,7 @@ describe('logger context (AsyncLocalStorage)', () => {
     // This prevents cleanupOldLogs() from one parallel worker deleting files
     // that another worker is still reading (the root cause of cross-worker
     // ENOENT flakiness in a full `npm run test` run).
-    testUserDataDir = fs.mkdtempSync(path.join(os.tmpdir(), 'cowork-test-logger-'));
+    testUserDataDir = fs.mkdtempSync(path.join(os.tmpdir(), 'yuma-agent-test-logger-'));
 
     vi.resetModules();
     vi.restoreAllMocks();

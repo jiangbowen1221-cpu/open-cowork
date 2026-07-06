@@ -82,6 +82,8 @@ interface AppState {
   // Sessions
   sessions: Session[];
   activeSessionId: string | null;
+  sessionLoadingById: Record<string, boolean>;
+  sessionLoadErrorById: Record<string, string | undefined>;
 
   // Per-session state (messages, partials, turns, traces, etc.)
   sessionStates: Record<string, SessionState>;
@@ -131,6 +133,8 @@ interface AppState {
   removeSession: (sessionId: string) => void;
   removeSessions: (sessionIds: string[]) => void;
   setActiveSession: (sessionId: string | null) => void;
+  setSessionLoading: (sessionId: string, loading: boolean) => void;
+  setSessionLoadError: (sessionId: string, error?: string) => void;
 
   addMessage: (sessionId: string, message: Message) => void;
   updateMessage: (sessionId: string, messageId: string, updates: Partial<Message>) => void;
@@ -212,6 +216,7 @@ const defaultSettings: Settings = {
     'glob',
     'grep',
   ],
+  permissionMode: 'guided',
   permissionRules: [
     { tool: 'read', action: 'allow' },
     { tool: 'glob', action: 'allow' },
@@ -229,6 +234,8 @@ export const useAppStore = create<AppState>((set) => ({
   // Initial state
   sessions: [],
   activeSessionId: null,
+  sessionLoadingById: {},
+  sessionLoadErrorById: {},
   sessionStates: {},
   isLoading: false,
   sidebarCollapsed: false,
@@ -271,9 +278,13 @@ export const useAppStore = create<AppState>((set) => ({
   removeSession: (sessionId) =>
     set((state) => {
       const { [sessionId]: _, ...restSessionStates } = state.sessionStates;
+      const { [sessionId]: __, ...restLoading } = state.sessionLoadingById;
+      const { [sessionId]: ___, ...restErrors } = state.sessionLoadErrorById;
       return {
         sessions: state.sessions.filter((s) => s.id !== sessionId),
         sessionStates: restSessionStates,
+        sessionLoadingById: restLoading,
+        sessionLoadErrorById: restErrors,
         activeSessionId: state.activeSessionId === sessionId ? null : state.activeSessionId,
       };
     }),
@@ -282,19 +293,39 @@ export const useAppStore = create<AppState>((set) => ({
     set((state) => {
       const idSet = new Set(sessionIds);
       const newSessionStates: Record<string, SessionState> = {};
+      const newLoadingById: Record<string, boolean> = {};
+      const newLoadErrorById: Record<string, string | undefined> = {};
       for (const key of Object.keys(state.sessionStates)) {
         if (!idSet.has(key)) newSessionStates[key] = state.sessionStates[key];
+      }
+      for (const key of Object.keys(state.sessionLoadingById)) {
+        if (!idSet.has(key)) newLoadingById[key] = state.sessionLoadingById[key];
+      }
+      for (const key of Object.keys(state.sessionLoadErrorById)) {
+        if (!idSet.has(key)) newLoadErrorById[key] = state.sessionLoadErrorById[key];
       }
 
       return {
         sessions: state.sessions.filter((s) => !idSet.has(s.id)),
         sessionStates: newSessionStates,
+        sessionLoadingById: newLoadingById,
+        sessionLoadErrorById: newLoadErrorById,
         activeSessionId:
           state.activeSessionId && idSet.has(state.activeSessionId) ? null : state.activeSessionId,
       };
     }),
 
   setActiveSession: (sessionId) => set({ activeSessionId: sessionId }),
+
+  setSessionLoading: (sessionId, loading) =>
+    set((state) => ({
+      sessionLoadingById: { ...state.sessionLoadingById, [sessionId]: loading },
+    })),
+
+  setSessionLoadError: (sessionId, error) =>
+    set((state) => ({
+      sessionLoadErrorById: { ...state.sessionLoadErrorById, [sessionId]: error },
+    })),
 
   // Message actions
   addMessage: (sessionId, message) =>

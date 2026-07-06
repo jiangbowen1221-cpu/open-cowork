@@ -1,18 +1,18 @@
 {
   "schemaVersion": "1.0",
-  "name": "Open Cowork",
-  "organization": "OpenCoworkAI",
-  "canonicalUrl": "https://opencoworkai.github.io/open-cowork/",
+  "name": "驭马智能体",
+  "organization": "YumaAgentAI",
+  "canonicalUrl": "https://yumaagentai.github.io/yuma-agent/",
   "localizedUrls": {
-    "en": "https://opencoworkai.github.io/open-cowork/",
-    "zh-CN": "https://opencoworkai.github.io/open-cowork/zh/"
+    "en": "https://yumaagentai.github.io/yuma-agent/",
+    "zh-CN": "https://yumaagentai.github.io/yuma-agent/zh/"
   },
-  "repository": "https://github.com/OpenCoworkAI/open-cowork",
-  "releases": "https://github.com/OpenCoworkAI/open-cowork/releases",
-  "issues": "https://github.com/OpenCoworkAI/open-cowork/issues",
+  "repository": "https://github.com/YumaAgentAI/yuma-agent",
+  "releases": "https://github.com/YumaAgentAI/yuma-agent/releases",
+  "issues": "https://github.com/YumaAgentAI/yuma-agent/issues",
   "license": {
     "name": "MIT",
-    "url": "https://github.com/OpenCoworkAI/open-cowork/blob/main/LICENSE"
+    "url": "https://github.com/YumaAgentAI/yuma-agent/blob/main/LICENSE"
   },
   "version": "3.3.0",
   "lastReviewed": "2026-05-01",
@@ -31,12 +31,12 @@
     {
       "platform": "macOS",
       "method": "Homebrew",
-      "commands": ["brew tap OpenCoworkAI/tap", "brew install --cask --no-quarantine open-cowork"]
+      "commands": ["brew tap YumaAgentAI/tap", "brew install --cask --no-quarantine yuma-agent"]
     },
     {
       "platform": "Windows and macOS",
       "method": "GitHub Releases",
-      "url": "https://github.com/OpenCoworkAI/open-cowork/releases"
+      "url": "https://github.com/YumaAgentAI/yuma-agent/releases"
     }
   ],
   "capabilities": [
@@ -80,21 +80,21 @@
     "localFirst": true,
     "workspaceBoundary": "File operations are restricted to the selected workspace folder.",
     "vmIsolation": ["WSL2 on Windows", "Lima on macOS"],
-    "dataPolicy": "Open Cowork runs locally; the external network path is the AI model API configured by the user. The project website states that Open Cowork does not send data to Open Cowork servers."
+    "dataPolicy": "驭马智能体 runs locally; the external network path is the AI model API configured by the user. The project website states that 驭马智能体 does not send data to 驭马智能体 servers."
   },
   "machineReadableResources": {
-    "llmsTxt": "https://opencoworkai.github.io/open-cowork/llms.txt",
-    "llmsFullTxt": "https://opencoworkai.github.io/open-cowork/llms-full.txt",
-    "projectJson": "https://opencoworkai.github.io/open-cowork/project.json",
-    "sitemap": "https://opencoworkai.github.io/open-cowork/sitemap.xml",
-    "robots": "https://opencoworkai.github.io/open-cowork/robots.txt"
+    "llmsTxt": "https://yumaagentai.github.io/yuma-agent/llms.txt",
+    "llmsFullTxt": "https://yumaagentai.github.io/yuma-agent/llms-full.txt",
+    "projectJson": "https://yumaagentai.github.io/yuma-agent/project.json",
+    "sitemap": "https://yumaagentai.github.io/yuma-agent/sitemap.xml",
+    "robots": "https://yumaagentai.github.io/yuma-agent/robots.txt"
   },
   "sourcePages": [
-    "https://github.com/OpenCoworkAI/open-cowork/blob/main/README.md",
-    "https://github.com/OpenCoworkAI/open-cowork/blob/main/README_zh.md",
-    "https://github.com/OpenCoworkAI/open-cowork/blob/main/CHANGELOG.md",
-    "https://github.com/OpenCoworkAI/open-cowork/blob/main/ROADMAP.md",
-    "https://github.com/OpenCoworkAI/open-cowork/blob/main/SECURITY.md",
-    "https://github.com/OpenCoworkAI/open-cowork/blob/main/CONTRIBUTING.md"
+    "https://github.com/YumaAgentAI/yuma-agent/blob/main/README.md",
+    "https://github.com/YumaAgentAI/yuma-agent/blob/main/README_zh.md",
+    "https://github.com/YumaAgentAI/yuma-agent/blob/main/CHANGELOG.md",
+    "https://github.com/YumaAgentAI/yuma-agent/blob/main/ROADMAP.md",
+    "https://github.com/YumaAgentAI/yuma-agent/blob/main/SECURITY.md",
+    "https://github.com/YumaAgentAI/yuma-agent/blob/main/CONTRIBUTING.md"
   ]
 }

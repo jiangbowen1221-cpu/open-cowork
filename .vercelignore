@@ -1,0 +1,7 @@
+*
+!api/
+!api/**
+!license-server/
+!license-server/server.js
+!license-server/vercel-secrets.local.js
+!vercel.json

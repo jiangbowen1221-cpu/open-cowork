@@ -926,8 +926,8 @@ async function callVisionAPI(
     };
 
     if (isOpenRouter) {
-      headers['HTTP-Referer'] = 'https://github.com/OpenCoworkAI/open-cowork';
-      headers['X-Title'] = 'Open Cowork';
+      headers['HTTP-Referer'] = 'https://github.com/YumaAgentAI/yuma-agent';
+      headers['X-Title'] = '阿拉丁智能系统';
     }
 
     return new Promise<string>((resolve, reject) => {

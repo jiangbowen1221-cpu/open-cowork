@@ -19,7 +19,7 @@ import { createHash } from 'crypto';
 import { app, BrowserWindow, shell } from 'electron';
 
 import path from 'path';
-import { connectWithOAuthRetry, OpenCoworkMcpOAuthProvider } from './mcp-oauth';
+import { connectWithOAuthRetry, YumaAgentMcpOAuthProvider } from './mcp-oauth';
 import { log, logError, logWarn, logCtx, logCtxError, logTiming } from '../utils/logger';
 import { getDefaultShell } from '../utils/shell-resolver';
 
@@ -225,7 +225,7 @@ export class MCPManager {
   private transports: Map<string, MCPTransport> = new Map();
   private tools: Map<string, MCPTool> = new Map(); // toolName -> MCPTool
   private serverConfigs: Map<string, MCPServerConfig> = new Map();
-  private oauthProviders: Map<string, { provider: OpenCoworkMcpOAuthProvider; serverUrl: string }> =
+  private oauthProviders: Map<string, { provider: YumaAgentMcpOAuthProvider; serverUrl: string }> =
     new Map();
   private npxPath: string | null = null; // Cached npx path
   // Fingerprint of last initialized config to skip redundant re-init
@@ -331,7 +331,7 @@ export class MCPManager {
       );
       if (!preferredNpxPath) {
         throw new Error(
-          'npx is not available. Install Node.js so Open Cowork can use your system npx.cmd, or reinstall the app to restore the bundled runtime.'
+          'npx is not available. Install Node.js so 阿拉丁智能系统 can use your system npx.cmd, or reinstall the app to restore the bundled runtime.'
         );
       }
 
@@ -729,6 +729,13 @@ export class MCPManager {
   }
 
   /**
+   * Get the path to the Web Search MCP server file
+   */
+  private getWebSearchServerPath(): string {
+    return this.getMcpServerPath('web-search-server.ts');
+  }
+
+  /**
    * Connect to a single MCP server
    */
   private async connectServer(config: MCPServerConfig): Promise<void> {
@@ -761,7 +768,7 @@ export class MCPManager {
     // and the authenticated reconnect.
     const client = new Client(
       {
-        name: 'open-cowork',
+        name: 'yuma-agent',
         version: '0.1.0',
       },
       {
@@ -782,6 +789,8 @@ export class MCPManager {
       const isBuiltinServer =
         config.name === 'GUI_Operate' ||
         config.name === 'GUI Operate' ||
+        config.name === 'Web_Search' ||
+        config.name === 'Web Search' ||
         config.name === 'Software_Development' ||
         config.name === 'Software Development';
       const isOldConfig =
@@ -810,6 +819,10 @@ export class MCPManager {
         // GUI Operate server path
         if (arg === '{GUI_OPERATE_SERVER_PATH}') {
           return this.getGuiOperateServerPath();
+        }
+        // Web Search server path
+        if (arg === '{WEB_SEARCH_SERVER_PATH}') {
+          return this.getWebSearchServerPath();
         }
         return arg;
       });
@@ -892,7 +905,7 @@ export class MCPManager {
 
         // Pass resourcesPath to MCP servers so they can reliably locate bundled tools/resources
         // (Node processes spawned from bundled Node.js do not have process.resourcesPath)
-        env.OPEN_COWORK_RESOURCES_PATH = process.resourcesPath || '';
+        env.YUMA_AGENT_RESOURCES_PATH = process.resourcesPath || '';
       }
 
       log(`[MCPManager] Creating STDIO transport: ${command} ${args.join(' ')}`);
@@ -1121,7 +1134,7 @@ export class MCPManager {
 
   private getOrCreateStreamableHttpOAuthProvider(
     config: MCPServerConfig
-  ): OpenCoworkMcpOAuthProvider {
+  ): YumaAgentMcpOAuthProvider {
     if (!config.url) {
       throw new Error(`Streamable HTTP server ${config.name} requires a URL`);
     }
@@ -1131,7 +1144,7 @@ export class MCPManager {
       return existing.provider;
     }
 
-    const provider = new OpenCoworkMcpOAuthProvider({
+    const provider = new YumaAgentMcpOAuthProvider({
       openExternal: async (url) => {
         await this.openMcpAuthorizationUrl(config.name, url);
       },
@@ -1822,7 +1835,7 @@ function isProtectedConfigEnvKey(key: string): boolean {
     key.startsWith('OPENAI_') ||
     key.startsWith('ANTHROPIC_') ||
     key.startsWith('CLAUDE_') ||
-    key.startsWith('COWORK_')
+    key.startsWith('YUMA_AGENT_')
   );
 }
 

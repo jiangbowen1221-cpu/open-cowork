@@ -515,7 +515,7 @@ export class ConfigStore {
   constructor() {
     const storeOptions: StoreOptions<AppConfig> & { projectName?: string } = {
       name: 'config',
-      projectName: 'open-cowork',
+      projectName: 'yuma-agent',
       defaults: defaultConfig,
     };
 
@@ -523,14 +523,14 @@ export class ConfigStore {
     // AppConfig is a structurally compatible object type at runtime.
     type AppConfigRecord = AppConfig & Record<string, unknown>;
     this.store = createEncryptedStoreWithKeyRotation<AppConfigRecord>({
-      stableKey: 'open-cowork-config-stable-v1',
+      stableKey: 'yuma-agent-config-stable-v1',
       legacyKeys: [
-        'open-cowork-config-v1',
+        'yuma-agent-config-v1',
         ...getLegacyDerivedKeyHexes({
           moduleDirname: __dirname,
-          stableSeed: 'open-cowork-config-stable-v1',
-          legacySeed: 'open-cowork-config-v1',
-          salt: 'open-cowork-config-salt',
+          stableSeed: 'yuma-agent-config-stable-v1',
+          legacySeed: 'yuma-agent-config-v1',
+          salt: 'yuma-agent-config-salt',
         }),
       ],
       storeOptions: storeOptions as StoreOptions<AppConfigRecord> & { projectName?: string },
@@ -1540,7 +1540,7 @@ export class ConfigStore {
     delete process.env.GEMINI_API_KEY;
     delete process.env.GEMINI_BASE_URL;
     delete process.env.CLAUDE_CODE_PATH;
-    delete process.env.COWORK_WORKDIR;
+    delete process.env.YUMA_AGENT_WORKDIR;
 
     const useOpenAI =
       projectedConfig.provider === 'openai' ||
@@ -1630,7 +1630,7 @@ export class ConfigStore {
     // claudeCodePath is no longer used (the agent SDK handles model routing natively)
 
     if (projectedConfig.defaultWorkdir) {
-      process.env.COWORK_WORKDIR = projectedConfig.defaultWorkdir;
+      process.env.YUMA_AGENT_WORKDIR = projectedConfig.defaultWorkdir;
     }
 
     log('[Config] Applied env vars for provider:', projectedConfig.provider, {

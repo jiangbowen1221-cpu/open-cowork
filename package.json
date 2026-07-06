@@ -1,5 +1,5 @@
 {
-  "name": "open-cowork",
+  "name": "yuma-agent",
   "version": "3.3.1",
   "description": "Open-source AI agent desktop app for Windows & macOS — one-click install Claude Code, MCP tools, and Skills with sandbox isolation and multi-model support",
   "keywords": [
@@ -24,13 +24,13 @@
     "slack",
     "multi-model"
   ],
-  "homepage": "https://github.com/OpenCoworkAI/open-cowork",
+  "homepage": "https://github.com/YumaAgentAI/yuma-agent",
   "repository": {
     "type": "git",
-    "url": "https://github.com/OpenCoworkAI/open-cowork.git"
+    "url": "https://github.com/YumaAgentAI/yuma-agent.git"
   },
   "bugs": {
-    "url": "https://github.com/OpenCoworkAI/open-cowork/issues"
+    "url": "https://github.com/YumaAgentAI/yuma-agent/issues"
   },
   "engines": {
     "node": ">=22"
@@ -41,6 +41,13 @@
     "dev:with-python": "npm run download:node && npm run prepare:python && npm run build:wsl-agent && npm run build:lima-agent && npm run build:mcp && vite",
     "build": "npm run download:node && npm run prepare:gui-tools && npm run prepare:python:all && npm run build:wsl-agent && npm run build:lima-agent && npm run build:mcp && tsc && vite build && node scripts/pre-build-check.js && electron-builder",
     "build:win": "node scripts/build-windows.js",
+    "build:win:internal": "node scripts/build-windows-variant.js internal",
+    "build:win:customer": "node scripts/build-windows-variant.js customer",
+    "package:license-admin": "node scripts/package-windows-delivery.js admin",
+    "preflight:delivery": "node scripts/windows-delivery-preflight.js",
+    "launcher:local-install": "node scripts/create-local-install-launcher.js",
+    "license:ensure-keys": "node scripts/ensure-license-keypair.js",
+    "license-admin:gui": "node license-server/start-admin.js",
     "build:wsl-agent": "tsc -p src/main/sandbox/wsl-agent/tsconfig.json",
     "build:lima-agent": "tsc -p src/main/sandbox/lima-agent/tsconfig.json",
     "build:mcp": "node scripts/bundle-mcp.js",
@@ -61,8 +68,11 @@
     "rebuild": "node -e \"const {execSync}=require('node:child_process'); const v=require('electron/package.json').version; execSync('npm rebuild better-sqlite3 --runtime=electron --target='+v+' --disturl=https://electronjs.org/headers',{stdio:'inherit'})\"",
     "typecheck": "tsc --noEmit",
     "pre-build-check": "node scripts/pre-build-check.js",
+    "license-server": "node license-server/server.js",
     "clean": "rimraf dist dist-electron dist-mcp dist-wsl-agent dist-lima-agent .bundle-resources release",
-    "deploy:local": "bash scripts/deploy-local.sh"
+    "deploy:local": "bash scripts/deploy-local.sh",
+    "build:win:customer:online": "node scripts/build-windows-customer-online.js",
+    "license-server:vercel-secrets": "node scripts/create-vercel-license-secrets.js"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^0.39.0",
@@ -83,11 +93,14 @@
     "highlight.js": "^11.11.1",
     "i18next": "^25.10.1",
     "i18next-browser-languagedetector": "^8.2.1",
+    "jszip": "3.10.1",
     "katex": "^0.16.45",
     "lucide-react": "^1.8.0",
+    "mammoth": "1.11.0",
     "ngrok": "^5.0.0-beta.2",
     "openai": "^6.32.0",
     "patch-package": "8.0.1",
+    "pdf-parse": "1.1.1",
     "react": "^18.3.1",
     "react-dom": "^18.3.1",
     "react-i18next": "^16.6.0",
@@ -107,6 +120,7 @@
     "@types/archiver": "^7.0.0",
     "@types/better-sqlite3": "^7.6.12",
     "@types/node": "^25.6.0",
+    "@types/pdf-parse": "1.1.5",
     "@types/react": "^18.3.12",
     "@types/react-dom": "^18.3.1",
     "@types/ws": "^8.18.1",
@@ -133,7 +147,7 @@
     "fast-xml-parser": "^5.5.6",
     "tar": "^7.5.11"
   },
-  "author": "Open Cowork Team",
+  "author": "阿拉丁智能系统 Team",
   "license": "MIT",
   "lint-staged": {
     "*.{ts,tsx}": [

@@ -40,7 +40,7 @@ import { ConfigStore } from '../src/main/config/config-store';
 
 describe('ConfigStore applyToEnv', () => {
   const originalEnv = {
-    COWORK_WORKDIR: process.env.COWORK_WORKDIR,
+    YUMA_AGENT_WORKDIR: process.env.YUMA_AGENT_WORKDIR,
     ANTHROPIC_API_KEY: process.env.ANTHROPIC_API_KEY,
     ANTHROPIC_BASE_URL: process.env.ANTHROPIC_BASE_URL,
     GEMINI_API_KEY: process.env.GEMINI_API_KEY,
@@ -48,7 +48,7 @@ describe('ConfigStore applyToEnv', () => {
   };
 
   beforeEach(() => {
-    delete process.env.COWORK_WORKDIR;
+    delete process.env.YUMA_AGENT_WORKDIR;
     delete process.env.ANTHROPIC_API_KEY;
     delete process.env.ANTHROPIC_BASE_URL;
     delete process.env.GEMINI_API_KEY;
@@ -56,10 +56,10 @@ describe('ConfigStore applyToEnv', () => {
   });
 
   afterEach(() => {
-    if (originalEnv.COWORK_WORKDIR === undefined) {
-      delete process.env.COWORK_WORKDIR;
+    if (originalEnv.YUMA_AGENT_WORKDIR === undefined) {
+      delete process.env.YUMA_AGENT_WORKDIR;
     } else {
-      process.env.COWORK_WORKDIR = originalEnv.COWORK_WORKDIR;
+      process.env.YUMA_AGENT_WORKDIR = originalEnv.YUMA_AGENT_WORKDIR;
     }
     if (originalEnv.ANTHROPIC_API_KEY === undefined) {
       delete process.env.ANTHROPIC_API_KEY;
@@ -83,24 +83,24 @@ describe('ConfigStore applyToEnv', () => {
     }
   });
 
-  it('clears stale COWORK_WORKDIR when config value is removed', () => {
+  it('clears stale YUMA_AGENT_WORKDIR when config value is removed', () => {
     const store = new ConfigStore();
 
     store.update({
-      defaultWorkdir: '/tmp/cowork-valid-workdir',
+      defaultWorkdir: '/tmp/yuma-agent-valid-workdir',
       provider: 'anthropic',
       apiKey: 'sk-ant-test',
       model: 'claude-sonnet-4-5',
     });
     store.applyToEnv();
-    expect(process.env.COWORK_WORKDIR).toBe('/tmp/cowork-valid-workdir');
+    expect(process.env.YUMA_AGENT_WORKDIR).toBe('/tmp/yuma-agent-valid-workdir');
 
     store.update({
       defaultWorkdir: '',
     });
     store.applyToEnv();
 
-    expect(process.env.COWORK_WORKDIR).toBeUndefined();
+    expect(process.env.YUMA_AGENT_WORKDIR).toBeUndefined();
   });
 
   it('exports loopback placeholder key for custom anthropic profile when api key is empty', () => {

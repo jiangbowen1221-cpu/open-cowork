@@ -21,7 +21,7 @@ function isDanglingSymlink(filePath: string): boolean {
 }
 
 function supportsDirectorySymlinks(): boolean {
-  const probeDir = fs.mkdtempSync(path.join(os.tmpdir(), 'cowork-symlink-probe-'));
+  const probeDir = fs.mkdtempSync(path.join(os.tmpdir(), 'yuma-agent-symlink-probe-'));
   const targetPath = path.join(probeDir, 'target');
   const linkPath = path.join(probeDir, 'link');
 
@@ -42,7 +42,7 @@ describe('isDanglingSymlink', () => {
   let tmpDir: string;
 
   beforeEach(() => {
-    tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'cowork-test-'));
+    tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'yuma-agent-test-'));
   });
 
   afterEach(() => {
@@ -103,7 +103,7 @@ describe('dangling symlink cleanup in skill directories', () => {
   let tmpDir: string;
 
   beforeEach(() => {
-    tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'cowork-skills-test-'));
+    tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'yuma-agent-skills-test-'));
   });
 
   afterEach(() => {

@@ -6,6 +6,10 @@ import type {
   CreateSetPayload,
   ProviderPresets,
   Skill,
+  SkillPromptDocument,
+  SkillCreateFromTextInput,
+  SkillInstallFromUrlInput,
+  SkillInstallOperationResult,
   ApiTestInput,
   ApiTestResult,
   PluginCatalogItemV2,
@@ -25,6 +29,8 @@ import type {
   MemoryDebugFileInfo,
   MemoryDebugFileContent,
   MemoryInspectSessionResult,
+  LicenseStatus,
+  LicenseActivationResult,
 } from '../renderer/types';
 import type { DiagnosticInput, DiagnosticResult } from '../renderer/types';
 import type {
@@ -39,6 +45,22 @@ import type {
   PairingRequest,
   RemoteSessionMapping,
 } from '../shared/ipc-types';
+import type {
+  AlertEvent,
+  AlertIngestInput,
+  AlertRule,
+  KnowledgeBase,
+  KnowledgeDocument,
+  KnowledgeImportInput,
+  KnowledgeOverview,
+  KnowledgePermission,
+  KnowledgeSearchResult,
+  ReportGenerationInput,
+  ReportGenerationResult,
+  ReportTemplate,
+  ReportTemplateImportInput,
+  ReportTemplateOverview,
+} from '../shared/enterprise-types';
 
 // Track registered callbacks to prevent duplicate listeners
 let registeredCallback: ((event: ServerEvent) => void) | null = null;
@@ -124,6 +146,13 @@ contextBridge.exposeInMainWorld('electronAPI', {
 
   // App info
   getVersion: () => ipcRenderer.invoke('get-version'),
+
+  license: {
+    getStatus: (): Promise<LicenseStatus> => ipcRenderer.invoke('license.getStatus'),
+    activate: (licenseKey: string): Promise<LicenseActivationResult> =>
+      ipcRenderer.invoke('license.activate', licenseKey),
+    deactivate: (): Promise<LicenseStatus> => ipcRenderer.invoke('license.deactivate'),
+  },
 
   // Open links in default browser
   openExternal: (url: string) => {
@@ -214,12 +243,20 @@ contextBridge.exposeInMainWorld('electronAPI', {
     getAll: (): Promise<Skill[]> => ipcRenderer.invoke('skills.getAll'),
     install: (skillPath: string): Promise<{ success: boolean; skill: Skill }> =>
       ipcRenderer.invoke('skills.install', skillPath),
+    installFromUrl: (input: SkillInstallFromUrlInput): Promise<SkillInstallOperationResult> =>
+      ipcRenderer.invoke('skills.installFromUrl', input),
+    createFromText: (input: SkillCreateFromTextInput): Promise<SkillInstallOperationResult> =>
+      ipcRenderer.invoke('skills.createFromText', input),
     delete: (skillId: string): Promise<{ success: boolean }> =>
       ipcRenderer.invoke('skills.delete', skillId),
     setEnabled: (skillId: string, enabled: boolean): Promise<{ success: boolean }> =>
       ipcRenderer.invoke('skills.setEnabled', skillId, enabled),
     validate: (skillPath: string): Promise<{ valid: boolean; errors: string[] }> =>
       ipcRenderer.invoke('skills.validate', skillPath),
+    readPrompt: (skillId: string): Promise<SkillPromptDocument> =>
+      ipcRenderer.invoke('skills.readPrompt', skillId),
+    updatePrompt: (skillId: string, content: string): Promise<SkillPromptDocument> =>
+      ipcRenderer.invoke('skills.updatePrompt', skillId, content),
     getStoragePath: (): Promise<string> => ipcRenderer.invoke('skills.getStoragePath'),
     setStoragePath: (
       targetPath: string,
@@ -411,7 +448,8 @@ contextBridge.exposeInMainWorld('electronAPI', {
   },
 
   memory: {
-    getOverview: (cwd?: string): Promise<MemoryOverview> => ipcRenderer.invoke('memory.getOverview', cwd),
+    getOverview: (cwd?: string): Promise<MemoryOverview> =>
+      ipcRenderer.invoke('memory.getOverview', cwd),
     search: (payload: {
       query: string;
       cwd?: string;
@@ -424,7 +462,8 @@ contextBridge.exposeInMainWorld('electronAPI', {
       ipcRenderer.invoke('memory.rebuildWorkspace', cwd),
     clearWorkspace: (cwd: string): Promise<{ success: boolean; workspaceKey: string }> =>
       ipcRenderer.invoke('memory.clearWorkspace', cwd),
-    clearCoreMemory: (): Promise<{ success: boolean }> => ipcRenderer.invoke('memory.clearCoreMemory'),
+    clearCoreMemory: (): Promise<{ success: boolean }> =>
+      ipcRenderer.invoke('memory.clearCoreMemory'),
     rebuildAll: (): Promise<{ success: boolean; workspaceCount: number; sessionCount: number }> =>
       ipcRenderer.invoke('memory.rebuildAll'),
     listFiles: (): Promise<MemoryDebugFileInfo[]> => ipcRenderer.invoke('memory.listFiles'),
@@ -438,6 +477,68 @@ contextBridge.exposeInMainWorld('electronAPI', {
     setEnabled: (enabled: boolean): Promise<{ success: boolean; enabled: boolean }> =>
       ipcRenderer.invoke('memory.setEnabled', enabled),
   },
+
+  knowledge: {
+    getOverview: (): Promise<KnowledgeOverview> => ipcRenderer.invoke('knowledge.getOverview'),
+    listBases: (): Promise<KnowledgeBase[]> => ipcRenderer.invoke('knowledge.listBases'),
+    createBase: (input: {
+      name: string;
+      description?: string;
+      tags?: string[];
+    }): Promise<KnowledgeBase> => ipcRenderer.invoke('knowledge.createBase', input),
+    listDocuments: (
+      knowledgeBaseId?: string,
+      role?: KnowledgePermission
+    ): Promise<KnowledgeDocument[]> =>
+      ipcRenderer.invoke('knowledge.listDocuments', knowledgeBaseId, role),
+    importDocument: (input: KnowledgeImportInput): Promise<KnowledgeDocument> =>
+      ipcRenderer.invoke('knowledge.importDocument', input),
+    deleteDocument: (documentId: string): Promise<{ success: boolean }> =>
+      ipcRenderer.invoke('knowledge.deleteDocument', documentId),
+    updateDocument: (
+      documentId: string,
+      updates: {
+        name?: string;
+        version?: string;
+        source?: string;
+        permissions?: KnowledgePermission[];
+        tags?: string[];
+      }
+    ): Promise<KnowledgeDocument> =>
+      ipcRenderer.invoke('knowledge.updateDocument', documentId, updates),
+    search: (input: {
+      query: string;
+      knowledgeBaseIds?: string[];
+      role?: KnowledgePermission;
+      limit?: number;
+    }): Promise<KnowledgeSearchResult[]> => ipcRenderer.invoke('knowledge.search', input),
+    seedDemo: (): Promise<{ knowledgeBase: KnowledgeBase; documents: KnowledgeDocument[] }> =>
+      ipcRenderer.invoke('knowledge.seedDemo'),
+  },
+
+  reportTemplates: {
+    getOverview: (): Promise<ReportTemplateOverview> =>
+      ipcRenderer.invoke('reportTemplates.getOverview'),
+    list: (): Promise<ReportTemplate[]> => ipcRenderer.invoke('reportTemplates.list'),
+    seedBuiltins: (): Promise<ReportTemplate[]> =>
+      ipcRenderer.invoke('reportTemplates.seedBuiltins'),
+    importTemplate: (input: ReportTemplateImportInput): Promise<ReportTemplate> =>
+      ipcRenderer.invoke('reportTemplates.import', input),
+    generate: (input: ReportGenerationInput): Promise<ReportGenerationResult> =>
+      ipcRenderer.invoke('reportTemplates.generate', input),
+  },
+
+  alerts: {
+    listEvents: (): Promise<AlertEvent[]> => ipcRenderer.invoke('alerts.listEvents'),
+    listRules: (): Promise<AlertRule[]> => ipcRenderer.invoke('alerts.listRules'),
+    saveRule: (
+      input: Omit<AlertRule, 'id' | 'createdAt' | 'updatedAt'> & { id?: string }
+    ): Promise<AlertRule> => ipcRenderer.invoke('alerts.saveRule', input),
+    ingest: (input: AlertIngestInput): Promise<AlertEvent> =>
+      ipcRenderer.invoke('alerts.ingest', input),
+    seedDemo: (): Promise<{ rules: AlertRule[]; events: AlertEvent[] }> =>
+      ipcRenderer.invoke('alerts.seedDemo'),
+  },
 });
 
 // Type declaration for the renderer process
@@ -450,6 +551,11 @@ declare global {
       platform: NodeJS.Platform;
       getSystemTheme: () => Promise<{ shouldUseDarkColors: boolean }>;
       getVersion: () => Promise<string>;
+      license: {
+        getStatus: () => Promise<LicenseStatus>;
+        activate: (licenseKey: string) => Promise<LicenseActivationResult>;
+        deactivate: () => Promise<LicenseStatus>;
+      };
       openExternal: (url: string) => Promise<boolean>;
       showItemInFolder: (filePath: string, cwd?: string) => Promise<boolean>;
       selectFiles: () => Promise<string[]>;
@@ -498,9 +604,13 @@ declare global {
       skills: {
         getAll: () => Promise<Skill[]>;
         install: (skillPath: string) => Promise<{ success: boolean; skill: Skill }>;
+        installFromUrl: (input: SkillInstallFromUrlInput) => Promise<SkillInstallOperationResult>;
+        createFromText: (input: SkillCreateFromTextInput) => Promise<SkillInstallOperationResult>;
         delete: (skillId: string) => Promise<{ success: boolean }>;
         setEnabled: (skillId: string, enabled: boolean) => Promise<{ success: boolean }>;
         validate: (skillPath: string) => Promise<{ valid: boolean; errors: string[] }>;
+        readPrompt: (skillId: string) => Promise<SkillPromptDocument>;
+        updatePrompt: (skillId: string, content: string) => Promise<SkillPromptDocument>;
         getStoragePath: () => Promise<string>;
         setStoragePath: (
           targetPath: string,
@@ -665,7 +775,11 @@ declare global {
         rebuildWorkspace: (cwd: string) => Promise<{ success: boolean; workspaceKey: string }>;
         clearWorkspace: (cwd: string) => Promise<{ success: boolean; workspaceKey: string }>;
         clearCoreMemory: () => Promise<{ success: boolean }>;
-        rebuildAll: () => Promise<{ success: boolean; workspaceCount: number; sessionCount: number }>;
+        rebuildAll: () => Promise<{
+          success: boolean;
+          workspaceCount: number;
+          sessionCount: number;
+        }>;
         listFiles: () => Promise<MemoryDebugFileInfo[]>;
         readFile: (filePath: string) => Promise<MemoryDebugFileContent>;
         inspectSession: (
@@ -673,6 +787,54 @@ declare global {
           workspaceKey?: string
         ) => Promise<MemoryInspectSessionResult | null>;
         setEnabled: (enabled: boolean) => Promise<{ success: boolean; enabled: boolean }>;
+      };
+      knowledge: {
+        getOverview: () => Promise<KnowledgeOverview>;
+        listBases: () => Promise<KnowledgeBase[]>;
+        createBase: (input: {
+          name: string;
+          description?: string;
+          tags?: string[];
+        }) => Promise<KnowledgeBase>;
+        listDocuments: (
+          knowledgeBaseId?: string,
+          role?: KnowledgePermission
+        ) => Promise<KnowledgeDocument[]>;
+        importDocument: (input: KnowledgeImportInput) => Promise<KnowledgeDocument>;
+        deleteDocument: (documentId: string) => Promise<{ success: boolean }>;
+        updateDocument: (
+          documentId: string,
+          updates: {
+            name?: string;
+            version?: string;
+            source?: string;
+            permissions?: KnowledgePermission[];
+            tags?: string[];
+          }
+        ) => Promise<KnowledgeDocument>;
+        search: (input: {
+          query: string;
+          knowledgeBaseIds?: string[];
+          role?: KnowledgePermission;
+          limit?: number;
+        }) => Promise<KnowledgeSearchResult[]>;
+        seedDemo: () => Promise<{ knowledgeBase: KnowledgeBase; documents: KnowledgeDocument[] }>;
+      };
+      reportTemplates: {
+        getOverview: () => Promise<ReportTemplateOverview>;
+        list: () => Promise<ReportTemplate[]>;
+        seedBuiltins: () => Promise<ReportTemplate[]>;
+        importTemplate: (input: ReportTemplateImportInput) => Promise<ReportTemplate>;
+        generate: (input: ReportGenerationInput) => Promise<ReportGenerationResult>;
+      };
+      alerts: {
+        listEvents: () => Promise<AlertEvent[]>;
+        listRules: () => Promise<AlertRule[]>;
+        saveRule: (
+          input: Omit<AlertRule, 'id' | 'createdAt' | 'updatedAt'> & { id?: string }
+        ) => Promise<AlertRule>;
+        ingest: (input: AlertIngestInput) => Promise<AlertEvent>;
+        seedDemo: () => Promise<{ rules: AlertRule[]; events: AlertEvent[] }>;
       };
     };
   }

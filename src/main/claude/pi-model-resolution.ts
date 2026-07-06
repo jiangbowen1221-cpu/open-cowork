@@ -7,6 +7,7 @@ const REASONING_MODEL_PATTERN =
   /\bthinking\b|\breasoner\b|deepseek-r1|deepseek-v4|kimi-k2|qwen3(?:\.5)?(?=[:/-]|$)/i;
 const DEEPSEEK_V4_MODEL_PATTERN = /(?:^|[/_-])deepseek[-_.]?v4(?:$|[-:_.])/i;
 type PiRegistryProvider = Parameters<typeof getModel>[0];
+type ModelInputKind = 'text' | 'image';
 
 export interface PiModelStringInput {
   provider?: string;
@@ -80,6 +81,28 @@ function shouldPreserveOpenAIResponsesApi(
 
   const endpoint = options.customBaseUrl?.trim() || model.baseUrl?.trim();
   return !endpoint || isOfficialOpenAIBaseUrl(endpoint);
+}
+
+function shouldDisableImageInputForEndpoint(
+  model: Model<Api>,
+  options: PiModelLookupOptions
+): boolean {
+  if (model.api !== 'openai-completions' && model.api !== 'openai-responses') {
+    return false;
+  }
+
+  const endpoint = options.customBaseUrl?.trim() || model.baseUrl?.trim();
+  if (!endpoint || isOfficialOpenAIBaseUrl(endpoint)) {
+    return false;
+  }
+
+  return true;
+}
+
+function withoutImageInput(input: unknown): ModelInputKind[] {
+  const values = Array.isArray(input) ? input : ['text'];
+  const textOnly = values.filter((item): item is ModelInputKind => item === 'text');
+  return textOnly.length > 0 ? textOnly : ['text'];
 }
 
 export function inferPiApi(protocol: string): string {
@@ -303,6 +326,12 @@ export function applyPiModelRuntimeOverrides(
       },
     } as typeof nextModel;
   }
+  if (shouldDisableImageInputForEndpoint(nextModel, options)) {
+    nextModel = {
+      ...nextModel,
+      input: withoutImageInput(nextModel.input),
+    } as typeof nextModel;
+  }
 
   if (
     options.rawProvider === 'ollama' &&
@@ -328,16 +357,17 @@ export function applyPiModelRuntimeOverrides(
     } as typeof nextModel;
   }
 
-  // DeepSeek V4 models on custom/relay endpoints need thinking blocks in content[] array.
+  // DeepSeek V4's OpenAI-compatible endpoint expects prior thinking as the
+  // top-level `reasoning_content` field on assistant messages. Do not force
+  // Anthropic-style `content[].thinking` blocks here; pi-ai preserves the
+  // streamed `reasoning_content` signature and serializes it correctly.
   if (nextModel.api === 'openai-completions' && DEEPSEEK_V4_MODEL_PATTERN.test(nextModel.id)) {
     const currentCompat = (nextModel.compat || {}) as Record<string, unknown>;
-    if (!currentCompat.requiresThinkingInContent) {
+    if (currentCompat.requiresThinkingInContent) {
+      const { requiresThinkingInContent: _unused, ...restCompat } = currentCompat;
       nextModel = {
         ...nextModel,
-        compat: {
-          ...currentCompat,
-          requiresThinkingInContent: true,
-        },
+        compat: restCompat,
       } as typeof nextModel;
     }
   }

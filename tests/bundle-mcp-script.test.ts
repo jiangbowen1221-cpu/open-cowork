@@ -19,7 +19,7 @@ describe('bundle-mcp staging', () => {
   });
 
   it('stages bundled MCP servers into a fresh directory', async () => {
-    const tempRoot = fs.mkdtempSync(path.join(os.tmpdir(), 'cowork-bundle-mcp-'));
+    const tempRoot = fs.mkdtempSync(path.join(os.tmpdir(), 'yuma-agent-bundle-mcp-'));
     tempRoots.push(tempRoot);
 
     const sourceDir = path.join(tempRoot, 'dist-mcp');

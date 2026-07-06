@@ -65,6 +65,19 @@ export function useActiveSessionMessages(): Message[] {
   );
 }
 
+/** Returns the loading/error state for the active session's persisted history. */
+export function useActiveSessionLoadState(): { isLoading: boolean; error?: string } {
+  return useAppStore(
+    useShallow((s) => {
+      const id = s.activeSessionId;
+      return {
+        isLoading: id ? (s.sessionLoadingById[id] ?? false) : false,
+        error: id ? s.sessionLoadErrorById[id] : undefined,
+      };
+    })
+  );
+}
+
 /**
  * Returns the messages for an arbitrary session by ID.
  * Useful in list components that render session previews.

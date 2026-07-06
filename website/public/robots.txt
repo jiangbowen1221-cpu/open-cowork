@@ -33,7 +33,7 @@ User-agent: anthropic-ai
 Allow: /
 
 # AI-readable context:
-# https://opencoworkai.github.io/open-cowork/llms.txt
-# https://opencoworkai.github.io/open-cowork/llms-full.txt
-# https://opencoworkai.github.io/open-cowork/project.json
-Sitemap: https://opencoworkai.github.io/open-cowork/sitemap.xml
+# https://yumaagentai.github.io/yuma-agent/llms.txt
+# https://yumaagentai.github.io/yuma-agent/llms-full.txt
+# https://yumaagentai.github.io/yuma-agent/project.json
+Sitemap: https://yumaagentai.github.io/yuma-agent/sitemap.xml

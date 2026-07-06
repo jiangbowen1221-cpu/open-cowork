@@ -1,4 +1,4 @@
-import { useState, useCallback, useMemo, useEffect } from 'react';
+import { useState, useCallback, useMemo, useEffect, useRef } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useAppStore } from '../store';
 import { useIPC } from '../hooks/useIPC';
@@ -14,10 +14,12 @@ import {
   Plus,
   ListChecks,
   Check,
+  Pencil,
+  X,
 } from 'lucide-react';
 import type { Session } from '../types';
 
-import sidebarLogoSrc from '../assets/logo.png';
+import sidebarLogoSrc from '../assets/logo.svg';
 
 type SessionGroup = {
   key: string;
@@ -31,6 +33,8 @@ export function Sidebar() {
   const activeSessionId = useAppStore((s) => s.activeSessionId);
   const settings = useAppStore((s) => s.settings);
   const setActiveSession = useAppStore((s) => s.setActiveSession);
+  const setSessionLoading = useAppStore((s) => s.setSessionLoading);
+  const setSessionLoadError = useAppStore((s) => s.setSessionLoadError);
   const setMessages = useAppStore((s) => s.setMessages);
   const setTraceSteps = useAppStore((s) => s.setTraceSteps);
   const updateSettings = useAppStore((s) => s.updateSettings);
@@ -41,6 +45,7 @@ export function Sidebar() {
   const {
     deleteSession,
     batchDeleteSessions,
+    renameSession,
     getSessionMessages,
     getSessionTraceSteps,
     isElectron,
@@ -50,6 +55,9 @@ export function Sidebar() {
   const [isSelectMode, setIsSelectMode] = useState(false);
   const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set());
   const [showDeleteConfirm, setShowDeleteConfirm] = useState(false);
+  const [editingSessionId, setEditingSessionId] = useState<string | null>(null);
+  const [editingTitle, setEditingTitle] = useState('');
+  const sessionLoadRequestRef = useRef(0);
 
   const normalizedQuery = useMemo(() => searchQuery.trim().toLowerCase(), [searchQuery]);
   const filteredSessions = useMemo(() => {
@@ -153,6 +161,7 @@ export function Sidebar() {
       if (activeSessionId === sessionId) return;
 
       setActiveSession(sessionId);
+      setSessionLoadError(sessionId, undefined);
 
       // Read sessionStates at call-time from the store rather than closing over
       // the selector value. The selector returns a new object reference every
@@ -161,27 +170,45 @@ export function Sidebar() {
       // tick and cause a React #185 "Maximum update depth exceeded" loop when
       // rapidly switching sessions on slow renderers (e.g. Windows).
       const currentSessionStates = useAppStore.getState().sessionStates;
+      const requestId = ++sessionLoadRequestRef.current;
 
       const existingMessages = currentSessionStates[sessionId]?.messages;
-      if ((!existingMessages || existingMessages.length === 0) && isElectron) {
-        try {
-          const messages = await getSessionMessages(sessionId);
-          if (messages && messages.length > 0) {
-            setMessages(sessionId, messages);
-          }
-        } catch (error) {
-          console.error('[Sidebar] Failed to load messages:', error);
-        }
+      const existingSteps = currentSessionStates[sessionId]?.traceSteps;
+      const shouldLoadMessages = (!existingMessages || existingMessages.length === 0) && isElectron;
+      const shouldLoadSteps = (!existingSteps || existingSteps.length === 0) && isElectron;
+
+      if (!shouldLoadMessages && !shouldLoadSteps) {
+        return;
       }
 
-      const existingSteps = currentSessionStates[sessionId]?.traceSteps;
-      if ((!existingSteps || existingSteps.length === 0) && isElectron) {
-        try {
-          const steps = await getSessionTraceSteps(sessionId);
-          setTraceSteps(sessionId, steps || []);
-        } catch (error) {
-          console.error('[Sidebar] Failed to load trace steps:', error);
+      setSessionLoading(sessionId, true);
+      try {
+        const [messagesResult, stepsResult] = await Promise.allSettled([
+          shouldLoadMessages ? getSessionMessages(sessionId) : Promise.resolve(existingMessages || []),
+          shouldLoadSteps ? getSessionTraceSteps(sessionId) : Promise.resolve(existingSteps || []),
+        ]);
+
+        if (requestId !== sessionLoadRequestRef.current) {
+          return;
         }
+
+        if (messagesResult.status === 'fulfilled') {
+          setMessages(sessionId, messagesResult.value || []);
+        } else {
+          throw messagesResult.reason;
+        }
+
+        if (stepsResult.status === 'fulfilled') {
+          setTraceSteps(sessionId, stepsResult.value || []);
+        } else {
+          console.error('[Sidebar] Failed to load trace steps:', stepsResult.reason);
+        }
+      } catch (error) {
+        const message = error instanceof Error ? error.message : String(error);
+        console.error('[Sidebar] Failed to load session:', error);
+        setSessionLoadError(sessionId, message);
+      } finally {
+        setSessionLoading(sessionId, false);
       }
     },
     [
@@ -191,6 +218,8 @@ export function Sidebar() {
       isElectron,
       setActiveSession,
       setMessages,
+      setSessionLoadError,
+      setSessionLoading,
       setShowSettings,
       setTraceSteps,
     ]
@@ -204,6 +233,32 @@ export function Sidebar() {
   const handleDeleteSession = (e: React.MouseEvent, sessionId: string) => {
     e.stopPropagation();
     deleteSession(sessionId);
+  };
+
+  const handleStartRename = (e: React.MouseEvent, session: Session) => {
+    e.stopPropagation();
+    setEditingSessionId(session.id);
+    setEditingTitle(session.title);
+  };
+
+  const handleCancelRename = (e?: React.MouseEvent) => {
+    e?.stopPropagation();
+    setEditingSessionId(null);
+    setEditingTitle('');
+  };
+
+  const handleSaveRename = (e?: React.MouseEvent) => {
+    e?.stopPropagation();
+    if (!editingSessionId) {
+      return;
+    }
+    const normalizedTitle = editingTitle.trim().replace(/\s+/g, ' ');
+    if (!normalizedTitle) {
+      return;
+    }
+    renameSession(editingSessionId, normalizedTitle);
+    setEditingSessionId(null);
+    setEditingTitle('');
   };
 
   const toggleTheme = () => {
@@ -286,7 +341,7 @@ export function Sidebar() {
             />
             <div className="min-w-0">
               <h1 className="text-[1.34rem] leading-none font-semibold tracking-[-0.035em] text-text-primary">
-                Open Cowork
+                阿拉丁智能系统
               </h1>
             </div>
           </div>
@@ -357,10 +412,14 @@ export function Sidebar() {
                   {group.sessions.map((session) => {
                     const isActive = activeSessionId === session.id;
                     const isSelected = selectedIds.has(session.id);
+                    const isEditing = editingSessionId === session.id;
                     return (
                       <div
                         key={session.id}
                         onClick={() => {
+                          if (isEditing) {
+                            return;
+                          }
                           if (isSelectMode) {
                             toggleSelectSession(session.id);
                           } else {
@@ -377,7 +436,7 @@ export function Sidebar() {
                               : 'hover:bg-surface-hover/60'
                         }`}
                       >
-                        <div className={`flex items-center gap-2 ${!isSelectMode ? 'pr-6' : ''}`}>
+                        <div className={`flex items-center gap-2 ${!isSelectMode ? 'pr-14' : ''}`}>
                           {isSelectMode && (
                             <div
                               className={`w-4 h-4 rounded flex items-center justify-center flex-shrink-0 transition-colors ${
@@ -390,20 +449,70 @@ export function Sidebar() {
                             </div>
                           )}
                           <div className="min-w-0 flex-1">
-                            <div className="text-[13px] font-medium leading-5 text-text-primary truncate">
-                              {session.title}
-                            </div>
+                            {isEditing ? (
+                              <input
+                                autoFocus
+                                value={editingTitle}
+                                onClick={(event) => event.stopPropagation()}
+                                onChange={(event) => setEditingTitle(event.target.value)}
+                                onKeyDown={(event) => {
+                                  if (event.key === 'Enter') {
+                                    event.preventDefault();
+                                    handleSaveRename();
+                                  }
+                                  if (event.key === 'Escape') {
+                                    event.preventDefault();
+                                    handleCancelRename();
+                                  }
+                                }}
+                                className="w-full rounded-md border border-accent bg-background px-2 py-1 text-[13px] font-medium leading-5 text-text-primary outline-none"
+                                aria-label="修改会话标题"
+                              />
+                            ) : (
+                              <div className="text-[13px] font-medium leading-5 text-text-primary truncate">
+                                {session.title}
+                              </div>
+                            )}
                           </div>
                         </div>
 
-                        {!isSelectMode && hoveredSession === session.id && (
-                          <button
-                            onClick={(e) => handleDeleteSession(e, session.id)}
-                            className="absolute right-1.5 top-1/2 -translate-y-1/2 w-6 h-6 rounded-lg flex items-center justify-center text-text-muted hover:text-error hover:bg-surface-active transition-colors"
-                            title={t('common.delete')}
-                          >
-                            <Trash2 className="w-3 h-3" />
-                          </button>
+                        {!isSelectMode && hoveredSession === session.id && !isEditing && (
+                          <div className="absolute right-1.5 top-1/2 flex -translate-y-1/2 items-center gap-1">
+                            <button
+                              onClick={(e) => handleStartRename(e, session)}
+                              className="flex h-6 w-6 items-center justify-center rounded-lg text-text-muted transition-colors hover:bg-surface-active hover:text-accent"
+                              title="修改标题"
+                            >
+                              <Pencil className="h-3 w-3" />
+                            </button>
+                            <button
+                              onClick={(e) => handleDeleteSession(e, session.id)}
+                              className="flex h-6 w-6 items-center justify-center rounded-lg text-text-muted transition-colors hover:bg-surface-active hover:text-error"
+                              title={t('common.delete')}
+                            >
+                              <Trash2 className="h-3 w-3" />
+                            </button>
+                          </div>
+                        )}
+
+                        {!isSelectMode && isEditing && (
+                          <div className="absolute right-1.5 top-1/2 flex -translate-y-1/2 items-center gap-1">
+                            <button
+                              onClick={handleSaveRename}
+                              disabled={!editingTitle.trim()}
+                              className="flex h-6 w-6 items-center justify-center rounded-lg text-success transition-colors hover:bg-success/10 disabled:opacity-40"
+                              title="保存标题"
+                            >
+                              <Check className="h-3 w-3" />
+                            </button>
+                            <button
+                              onClick={handleCancelRename}
+                              className="flex h-6 w-6 items-center justify-center rounded-lg text-text-muted transition-colors hover:bg-surface-active hover:text-text-primary"
+                              title="取消改名"
+                            >
+                              <X className="h-3 w-3" />
+                            </button>
+                          </div>
                         )}
                       </div>
                     );

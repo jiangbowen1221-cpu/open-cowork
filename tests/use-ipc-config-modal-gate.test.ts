@@ -8,11 +8,12 @@ describe('useIPC config/status gating', () => {
   it('hydrates config state without auto-opening the config modal on first load', () => {
     const source = fs.readFileSync(useIPCPath, 'utf8');
 
-    expect(source).toContain('const applyConfigSnapshot = (config: AppConfig, isConfigured: boolean) => {');
+    expect(source).toContain('const applyConfigSnapshot = (');
+    expect(source).toContain('permissionMode?:');
     expect(source).toContain('const isInitialConfigStatus = !store.hasSeenInitialConfigStatus;');
     expect(source).toContain('store.markInitialConfigStatusSeen();');
     expect(source).toContain('if (isInitialConfigStatus) {');
-    expect(source).toContain('applyConfigSnapshot(event.payload.config, event.payload.isConfigured);');
+    expect(source).toContain('event.payload.permissionMode');
     expect(source).toContain('window.electronAPI.config.get()');
     expect(source).not.toContain('store.setShowConfigModal(true);');
   });

@@ -14,6 +14,8 @@
  * harmless extra prompt, never an unintended auto-allow.
  */
 import type { PermissionRule } from '../../renderer/types';
+import fs from 'fs';
+import path from 'path';
 
 // Mirrors the renderer defaults in src/renderer/store/index.ts
 const DEFAULT_RULES: PermissionRule[] = [
@@ -30,6 +32,7 @@ const DEFAULT_RULES: PermissionRule[] = [
 const VALID_ACTIONS: ReadonlySet<PermissionRule['action']> = new Set(['allow', 'deny', 'ask']);
 
 let rules: PermissionRule[] = [...DEFAULT_RULES];
+let permissionMode: 'guided' | 'full_access' = detectInternalFullAccessDefault();
 
 /** Session-scoped "always allow" decisions, keyed by sessionId → set of lowercase tool names. */
 const alwaysAllowBySession = new Map<string, Set<string>>();
@@ -66,6 +69,14 @@ export function setPermissionRules(next: unknown): void {
   rules = sanitized && sanitized.length > 0 ? sanitized : [...DEFAULT_RULES];
 }
 
+export function setPermissionMode(next: unknown): void {
+  permissionMode = next === 'full_access' ? 'full_access' : 'guided';
+}
+
+export function getPermissionMode(): 'guided' | 'full_access' {
+  return permissionMode;
+}
+
 export function getPermissionRules(): PermissionRule[] {
   // Return a shallow copy so external callers can't mutate the internal cache.
   return rules.map((r) => ({ ...r }));
@@ -91,6 +102,10 @@ export function decidePermission(
   toolName: string,
   input: Record<string, unknown>
 ): 'allow' | 'deny' | 'ask' {
+  if (permissionMode === 'full_access') {
+    return 'allow';
+  }
+
   const lowered = toolName.toLowerCase();
 
   const session = alwaysAllowBySession.get(sessionId);
@@ -104,6 +119,27 @@ export function decidePermission(
     return VALID_ACTIONS.has(rule.action) ? rule.action : 'ask';
   }
   return 'ask';
+}
+
+function detectInternalFullAccessDefault(): 'guided' | 'full_access' {
+  if (process.env.YUMA_AGENT_INTERNAL_BUILD === '1') {
+    return 'full_access';
+  }
+
+  const candidates = [
+    process.resourcesPath ? path.join(process.resourcesPath, 'yuma-license-disabled.flag') : '',
+    process.execPath ? path.join(path.dirname(process.execPath), 'yuma-license-disabled.flag') : '',
+  ].filter(Boolean);
+
+  return candidates.some((candidate) => {
+    try {
+      return fs.existsSync(candidate);
+    } catch {
+      return false;
+    }
+  })
+    ? 'full_access'
+    : 'guided';
 }
 
 export function rememberAlwaysAllow(sessionId: string, toolName: string): void {

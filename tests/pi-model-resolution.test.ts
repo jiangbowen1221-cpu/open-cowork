@@ -76,6 +76,37 @@ describe('pi model resolution helpers', () => {
     expect(model.baseUrl).toBe('https://api.x.ai/v1');
   });
 
+  it('marks third-party OpenAI-compatible synthetic models as text-only', () => {
+    const model = applyPiModelRuntimeOverrides(
+      buildSyntheticPiModel(
+        'kimi-k2.5',
+        'openai',
+        'openai',
+        'https://dashscope.aliyuncs.com/compatible-mode/v1'
+      ),
+      {
+        configProvider: 'openai',
+        rawProvider: 'openai',
+        customBaseUrl: 'https://dashscope.aliyuncs.com/compatible-mode/v1',
+      }
+    );
+
+    expect(model.input).toEqual(['text']);
+  });
+
+  it('keeps image input for first-party OpenAI endpoints', () => {
+    const model = applyPiModelRuntimeOverrides(
+      buildSyntheticPiModel('gpt-5.4', 'openai', 'openai', 'https://api.openai.com/v1'),
+      {
+        configProvider: 'openai',
+        rawProvider: 'openai',
+        customBaseUrl: 'https://api.openai.com/v1',
+      }
+    );
+
+    expect(model.input).toContain('image');
+  });
+
   it('preserves explicit provider-prefixed ids for openrouter synthetic fallbacks', () => {
     const fallback = resolveSyntheticPiModelFallback({
       rawModel: 'z-ai/glm-5-turbo',
@@ -447,7 +478,7 @@ describe('pi model resolution helpers', () => {
     expect((model.compat as any)?.supportsStreaming).toBe(true);
   });
 
-  it('sets requiresThinkingInContent for DeepSeek V4 models on custom endpoints', () => {
+  it('uses top-level reasoning_content for DeepSeek V4 OpenAI-compatible custom endpoints', () => {
     const model = applyPiModelRuntimeOverrides(
       {
         id: 'deepseek-v4-pro',
@@ -468,10 +499,10 @@ describe('pi model resolution helpers', () => {
       }
     );
 
-    expect(model.compat?.requiresThinkingInContent).toBe(true);
+    expect(model.compat?.requiresThinkingInContent).toBeUndefined();
   });
 
-  it('sets requiresThinkingInContent for provider-prefixed DeepSeek V4 model ids', () => {
+  it('uses top-level reasoning_content for provider-prefixed DeepSeek V4 OpenAI routes', () => {
     const model = applyPiModelRuntimeOverrides(
       {
         id: 'deepseek/deepseek-v4-flash',
@@ -492,7 +523,7 @@ describe('pi model resolution helpers', () => {
       }
     );
 
-    expect(model.compat?.requiresThinkingInContent).toBe(true);
+    expect(model.compat?.requiresThinkingInContent).toBeUndefined();
   });
 
   it('does not set requiresThinkingInContent for non-V4 DeepSeek models on custom endpoints', () => {

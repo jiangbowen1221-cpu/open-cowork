@@ -1,6 +1,6 @@
-appId: com.opencowork.app
-productName: Open Cowork
-copyright: Copyright © 2026 Open Cowork Team
+appId: com.yumaagent.app
+productName: 阿拉丁智能系统
+copyright: Copyright © 2026 阿拉丁智能系统 Team
 
 directories:
   output: release
@@ -79,6 +79,8 @@ win:
       to: wsl-agent
     - from: .claude/skills
       to: skills
+    - from: resources/yuma-license-server.json
+      to: yuma-license-server.json
 
 mac:
   icon: resources/icon.icns
@@ -94,8 +96,8 @@ mac:
   entitlementsInherit: resources/entitlements.mac.plist
   extendInfo:
     LSApplicationCategoryType: public.app-category.developer-tools
-    NSScreenCaptureUsageDescription: 'Open Cowork needs screen recording access for GUI automation.'
-    NSAccessibilityUsageDescription: 'Open Cowork needs accessibility access for GUI automation.'
+    NSScreenCaptureUsageDescription: '阿拉丁智能系统 needs screen recording access for GUI automation.'
+    NSAccessibilityUsageDescription: '阿拉丁智能系统 needs accessibility access for GUI automation.'
   extraResources:
     - from: .bundle-resources/mcp
       to: mcp
@@ -113,6 +115,8 @@ mac:
       to: lima-agent
     - from: .claude/skills
       to: skills
+    - from: resources/yuma-license-server.json
+      to: yuma-license-server.json
 
 linux:
   icon: resources/icon.png
@@ -132,6 +136,8 @@ linux:
       to: python
     - from: .claude/skills
       to: skills
+    - from: resources/yuma-license-server.json
+      to: yuma-license-server.json
 
 nsis:
   oneClick: false
@@ -153,7 +159,7 @@ dmg:
   contents:
     - x: 150
       y: 220
-      name: 'Open Cowork.app'
+      name: '阿拉丁智能系统.app'
     - x: 450
       y: 220
       type: link
@@ -165,5 +171,5 @@ extraMetadata:
 
 publish:
   provider: github
-  owner: OpenCoworkAI
-  repo: open-cowork
+  owner: YumaAgentAI
+  repo: yuma-agent

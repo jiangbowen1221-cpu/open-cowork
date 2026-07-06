@@ -69,6 +69,24 @@ function findDirs(basePath, dirName) {
   return results;
 }
 
+function writeBundledLicenseServerConfig(resourcesDir) {
+  const serverUrl = (
+    process.env.YUMA_LICENSE_SERVER_URL_FOR_BUILD ||
+    process.env.YUMA_LICENSE_SERVER_URL ||
+    ''
+  )
+    .trim()
+    .replace(/\/+$/, '');
+
+  if (!serverUrl) {
+    return;
+  }
+
+  const configPath = path.join(resourcesDir, 'yuma-license-server.json');
+  fs.writeFileSync(configPath, JSON.stringify({ serverUrl }, null, 2), 'utf8');
+  console.log(`  ✓ customer build: wrote online license server URL to ${configPath}`);
+}
+
 /**
  * @param {import('electron-builder').AfterPackContext} context
  */
@@ -83,12 +101,23 @@ module.exports = async function afterPack(context) {
   // Determine the app resources path
   let resourcesDir;
   if (platform === 'darwin') {
-    // macOS: Open Cowork.app/Contents/Resources/app.asar.unpacked/...
+    // macOS: 驭马智能体.app/Contents/Resources/app.asar.unpacked/...
     const appName = `${context.packager.appInfo.productFilename}.app`;
     resourcesDir = path.join(appOutDir, appName, 'Contents', 'Resources');
   } else {
     resourcesDir = path.join(appOutDir, 'resources');
   }
+
+  if (process.env.YUMA_AGENT_INTERNAL_BUILD === '1') {
+    const markerPath = path.join(resourcesDir, 'yuma-license-disabled.flag');
+    fs.writeFileSync(
+      markerPath,
+      'Internal self-use build. This marker disables packaged-app license checks.\n',
+      'utf8'
+    );
+    console.log(`  ✓ internal build: wrote license bypass marker ${markerPath}`);
+  }
+  writeBundledLicenseServerConfig(resourcesDir);
 
   const appAsarUnpacked = path.join(resourcesDir, 'app.asar.unpacked');
   // For files inside asar, electron-builder may also have app/ or node_modules/

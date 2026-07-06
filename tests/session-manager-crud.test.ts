@@ -265,6 +265,33 @@ describe('SessionManager.getMessages content normalization', () => {
     const [msg] = manager.getMessages('s1');
     expect(msg.content).toEqual([{ type: 'text', text: 'not valid json {{{' }]);
   });
+
+  it('ignores malformed token usage instead of failing the whole session load', () => {
+    const db = makeDb({
+      messages: {
+        create: vi.fn(),
+        delete: vi.fn(),
+        deleteBySessionId: vi.fn(),
+        getBySessionId: vi.fn(() => [
+          {
+            id: 'm5',
+            session_id: 's1',
+            role: 'assistant',
+            content: JSON.stringify([{ type: 'text', text: 'still loads' }]),
+            timestamp: 5,
+            token_usage: 'not valid json {{{',
+            execution_time_ms: null,
+          },
+        ]),
+      } as any,
+    });
+
+    const manager = new SessionManager(db, vi.fn());
+    const [msg] = manager.getMessages('s1');
+
+    expect(msg.content).toEqual([{ type: 'text', text: 'still loads' }]);
+    expect(msg.tokenUsage).toBeUndefined();
+  });
 });
 
 // ------------------------------------------------------------------
@@ -361,5 +388,61 @@ describe('SessionManager.deleteSession cache eviction', () => {
     // Cache should have been evicted — DB should be hit again on next call
     manager.getMessages('s1');
     expect(db.messages.getBySessionId).toHaveBeenCalledTimes(2);
+  });
+});
+
+describe('SessionManager.renameSession', () => {
+  it('persists a manual session title and emits a renderer update', () => {
+    const db = makeDb({
+      sessions: {
+        create: vi.fn(),
+        get: vi.fn(() => ({
+          id: 's-rename',
+          title: 'Old title',
+          claude_session_id: null,
+          openai_thread_id: null,
+          status: 'idle',
+          cwd: null,
+          mounted_paths: '[]',
+          allowed_tools: '[]',
+          memory_enabled: 1,
+          model: null,
+          created_at: 100,
+          updated_at: 200,
+        })),
+        getAll: vi.fn(() => []),
+        update: vi.fn(),
+        delete: vi.fn(),
+      } as any,
+    });
+    const sendToRenderer = vi.fn();
+    const manager = new SessionManager(db, sendToRenderer);
+
+    const renamed = manager.renameSession('s-rename', '  客户演示 - 管理层周报  ');
+
+    expect(renamed.title).toBe('客户演示 - 管理层周报');
+    expect(db.sessions.update).toHaveBeenCalledWith('s-rename', {
+      title: '客户演示 - 管理层周报',
+      updated_at: expect.any(Number),
+    });
+    expect(sendToRenderer).toHaveBeenCalledWith({
+      type: 'session.update',
+      payload: {
+        sessionId: 's-rename',
+        updates: {
+          title: '客户演示 - 管理层周报',
+          updatedAt: expect.any(Number),
+        },
+      },
+    });
+  });
+
+  it('rejects an empty manual session title', () => {
+    const db = makeDb();
+    const manager = new SessionManager(db, vi.fn());
+
+    expect(() => manager.renameSession('s-rename', '   ')).toThrow(
+      'Session title cannot be empty'
+    );
   });
 });

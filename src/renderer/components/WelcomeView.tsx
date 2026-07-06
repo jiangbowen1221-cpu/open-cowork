@@ -24,7 +24,7 @@ type AttachedFile = {
   inlineDataBase64?: string;
 };
 
-import welcomeLogoSrc from '../assets/logo.png';
+import welcomeLogoSrc from '../assets/logo.svg';
 
 export function WelcomeView() {
   const { t } = useTranslation();
@@ -450,7 +450,7 @@ export function WelcomeView() {
             />
             <div className="text-left">
               <h1 className="text-[2.35rem] md:text-[3.1rem] leading-none font-semibold tracking-[-0.05em] text-text-primary">
-                Open Cowork
+                阿拉丁智能系统
               </h1>
             </div>
           </div>
@@ -585,7 +585,7 @@ export function WelcomeView() {
             placeholder={t('welcome.placeholder')}
             rows={1}
             style={{ minHeight: '72px', maxHeight: '200px' }}
-            className="w-full resize-none bg-transparent border-none outline-none text-text-primary placeholder:text-text-muted text-base leading-relaxed overflow-hidden"
+            className="w-full resize-none bg-transparent border-none outline-none text-text-primary placeholder:text-text-muted text-base leading-relaxed overflow-y-auto"
             onKeyDown={(e) => {
               // Enter to send, Shift+Enter for new line
               if (e.key === 'Enter' && !e.shiftKey) {
@@ -599,20 +599,20 @@ export function WelcomeView() {
           />
 
           {/* Bottom Actions */}
-          <div className="flex items-center justify-between pt-3 border-t border-border-muted">
-            <div className="flex items-center gap-3">
+          <div className="flex flex-col gap-3 pt-3 border-t border-border-muted sm:flex-row sm:items-center sm:justify-between">
+            <div className="flex min-w-0 flex-wrap items-center gap-3">
               <button
                 type="button"
                 onClick={handleSelectFolder}
-                className={`flex items-center gap-2 text-sm transition-colors ${
+                className={`flex min-w-0 max-w-full items-center gap-2 text-sm transition-colors sm:max-w-[18rem] ${
                   workingDir
                     ? 'text-text-secondary hover:text-text-primary'
                     : 'text-accent hover:text-accent-hover'
                 }`}
                 title={workingDir || t('welcome.selectWorkingFolder')}
               >
-                <FolderOpen className="w-4 h-4" />
-                <span>
+                <FolderOpen className="w-4 h-4 shrink-0" />
+                <span className="truncate">
                   {workingDir ? workingDir.split(/[/\\]/).pop() : t('welcome.selectWorkingFolder')}
                 </span>
               </button>
@@ -621,9 +621,9 @@ export function WelcomeView() {
                 <button
                   type="button"
                   onClick={handleFileSelect}
-                  className="flex items-center gap-2 text-sm text-text-secondary hover:text-text-primary transition-colors"
+                  className="flex shrink-0 items-center gap-2 text-sm text-text-secondary hover:text-text-primary transition-colors"
                 >
-                  <Paperclip className="w-4 h-4" />
+                  <Paperclip className="w-4 h-4 shrink-0" />
                   <span>{t('welcome.attachFiles')}</span>
                 </button>
               )}
@@ -632,7 +632,7 @@ export function WelcomeView() {
             <button
               type="submit"
               disabled={!canSubmit || isSubmitting}
-              className="btn btn-primary px-5 py-2.5 rounded-2xl disabled:opacity-50 disabled:cursor-not-allowed"
+              className="btn btn-primary shrink-0 px-5 py-2.5 rounded-2xl disabled:opacity-50 disabled:cursor-not-allowed"
             >
               <span>{isSubmitting ? t('welcome.starting') : t('welcome.letsGo')}</span>
               <ArrowRight className="w-4 h-4" />

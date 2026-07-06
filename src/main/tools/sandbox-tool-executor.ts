@@ -68,6 +68,17 @@ export class SandboxToolExecutor {
     const normalizedTarget = path.normalize(targetPath);
     const isWindows = process.platform === 'win32';
 
+    if (isUncPath(normalizedTarget)) {
+      const allowedUnc = mounts.some((m) => {
+        const mountRoot = path.normalize(m.real);
+        return isUncPath(mountRoot) && isPathWithinRoot(normalizedTarget, mountRoot, true);
+      });
+      if (!allowedUnc) {
+        throw new Error('Path is outside the mounted workspace');
+      }
+      return normalizedTarget;
+    }
+
     // Resolve symlinks if the path exists to prevent symlink escape attacks
     let realPath: string;
     try {
@@ -308,7 +319,7 @@ export class SandboxToolExecutor {
     let response: Response;
     try {
       response = await fetch(parsed.toString(), {
-        headers: { 'User-Agent': 'open-cowork' },
+        headers: { 'User-Agent': 'yuma-agent' },
         signal: AbortSignal.timeout(15000),
       });
     } catch (error) {
@@ -355,7 +366,7 @@ export class SandboxToolExecutor {
     let response: Response;
     try {
       response = await fetch(searchUrl.toString(), {
-        headers: { 'User-Agent': 'open-cowork' },
+        headers: { 'User-Agent': 'yuma-agent' },
         signal: AbortSignal.timeout(10000),
       });
     } catch (error) {

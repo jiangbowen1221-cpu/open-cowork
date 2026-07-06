@@ -48,7 +48,7 @@ vi.mock('electron', () => ({
     isPackaged: false,
     getPath: () => '/tmp',
     getVersion: () => '0.0.0-test',
-    getAppPath: () => '/tmp/open-cowork-test-app',
+    getAppPath: () => '/tmp/yuma-agent-test-app',
   },
 }));
 
@@ -324,6 +324,26 @@ function makeMessages(
   }));
 }
 
+function expectedWorkspacePath(input: string): string {
+  return path.resolve(input);
+}
+
+function createSymlinkOrSkip(
+  target: string,
+  linkPath: string,
+  type?: 'dir' | 'file' | 'junction'
+): boolean {
+  try {
+    fs.symlinkSync(target, linkPath, type);
+    return true;
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code === 'EPERM') {
+      return false;
+    }
+    throw error;
+  }
+}
+
 describe('MemoryService', () => {
   let rawDb: Database.Database;
   let db: DatabaseInstance;
@@ -331,7 +351,7 @@ describe('MemoryService', () => {
   let storageRoot: string;
 
   beforeEach(() => {
-    storageRoot = fs.mkdtempSync(path.join(os.tmpdir(), 'open-cowork-memory-'));
+    storageRoot = fs.mkdtempSync(path.join(os.tmpdir(), 'yuma-agent-memory-'));
     rawDb = new Database(':memory:');
     createSchema(rawDb);
     db = createDatabaseInstance(rawDb);
@@ -451,7 +471,7 @@ describe('MemoryService', () => {
     const inspected = service.inspectSession('session-a', '/repo/a');
     expect(inspected?.session.sessionId).toBe('session-a');
     expect(inspected?.chunks).toHaveLength(1);
-    expect(inspected?.sourceWorkspace).toBe('/repo/a');
+    expect(inspected?.sourceWorkspace).toBe(expectedWorkspacePath('/repo/a'));
   });
 
   it('escapes memory text before injecting it into the prompt delimiter block', async () => {
@@ -512,7 +532,9 @@ describe('MemoryService', () => {
       scope: 'all',
       limit: 10,
     });
-    expect(allResults.some((item) => item.sourceWorkspace === '/repo/b')).toBe(true);
+    expect(
+      allResults.some((item) => item.sourceWorkspace === expectedWorkspacePath('/repo/b'))
+    ).toBe(true);
 
     const workspaceResults = service.search({
       query: 'gateway token rotation',
@@ -521,7 +543,9 @@ describe('MemoryService', () => {
       limit: 10,
     });
     expect(
-      workspaceResults.every((item) => item.kind === 'core' || item.sourceWorkspace === '/repo/a')
+      workspaceResults.every(
+        (item) => item.kind === 'core' || item.sourceWorkspace === expectedWorkspacePath('/repo/a')
+      )
     ).toBe(true);
   });
 
@@ -633,12 +657,15 @@ describe('MemoryService', () => {
       ]),
     });
 
-    const outsideDir = fs.mkdtempSync(path.join(os.tmpdir(), 'open-cowork-memory-outside-'));
+    const outsideDir = fs.mkdtempSync(path.join(os.tmpdir(), 'yuma-agent-memory-outside-'));
     const outsideFile = path.join(outsideDir, 'secret.json');
     fs.writeFileSync(outsideFile, '{"secret":true}', 'utf8');
 
     const symlinkPath = path.join(service.getOverview().storageRoot, 'escape-link.json');
-    fs.symlinkSync(outsideFile, symlinkPath);
+    if (!createSymlinkOrSkip(outsideFile, symlinkPath)) {
+      fs.rmSync(outsideDir, { recursive: true, force: true });
+      return;
+    }
 
     expect(() => service.readFile(symlinkPath)).toThrow('outside allowed memory files');
 
@@ -647,7 +674,7 @@ describe('MemoryService', () => {
   });
 
   it('rejects arbitrary local files even if storageRoot is configured too broadly', () => {
-    const outsideDir = fs.mkdtempSync(path.join(os.tmpdir(), 'open-cowork-memory-broad-root-'));
+    const outsideDir = fs.mkdtempSync(path.join(os.tmpdir(), 'yuma-agent-memory-broad-root-'));
     const outsideFile = path.join(outsideDir, 'arbitrary.json');
     fs.writeFileSync(outsideFile, '{"secret":true}', 'utf8');
 
@@ -684,7 +711,7 @@ describe('MemoryService', () => {
 
   it('rejects evalArtifactsRoot values that escape storageRoot before rebuildAll can delete them', async () => {
     const outsideDir = fs.mkdtempSync(
-      path.join(os.tmpdir(), 'open-cowork-memory-artifacts-escape-')
+      path.join(os.tmpdir(), 'yuma-agent-memory-artifacts-escape-')
     );
     const markerFile = path.join(outsideDir, 'keep.txt');
     fs.writeFileSync(markerFile, 'keep-me', 'utf8');
@@ -723,7 +750,7 @@ describe('MemoryService', () => {
   });
 
   it('rejects readFile when evalArtifactsRoot escapes storageRoot', () => {
-    const outsideDir = fs.mkdtempSync(path.join(os.tmpdir(), 'open-cowork-memory-artifacts-read-'));
+    const outsideDir = fs.mkdtempSync(path.join(os.tmpdir(), 'yuma-agent-memory-artifacts-read-'));
     const outsideFile = path.join(outsideDir, 'secret.json');
     fs.writeFileSync(outsideFile, '{"secret":true}', 'utf8');
 
@@ -760,7 +787,7 @@ describe('MemoryService', () => {
   });
 
   it('rejects readFile when evalArtifactsRoot is a filesystem root', () => {
-    const outsideDir = fs.mkdtempSync(path.join(os.tmpdir(), 'open-cowork-memory-artifacts-root-'));
+    const outsideDir = fs.mkdtempSync(path.join(os.tmpdir(), 'yuma-agent-memory-artifacts-root-'));
     const outsideFile = path.join(outsideDir, 'secret.json');
     fs.writeFileSync(outsideFile, '{"secret":true}', 'utf8');
 
@@ -798,7 +825,7 @@ describe('MemoryService', () => {
 
   it('rejects readFile when evalArtifactsRoot is a symlink escaping storageRoot', () => {
     const outsideDir = fs.mkdtempSync(
-      path.join(os.tmpdir(), 'open-cowork-memory-artifacts-link-target-')
+      path.join(os.tmpdir(), 'yuma-agent-memory-artifacts-link-target-')
     );
     const outsideFile = path.join(outsideDir, 'secret.json');
     fs.writeFileSync(outsideFile, '{"secret":true}', 'utf8');
@@ -806,7 +833,10 @@ describe('MemoryService', () => {
     const safeStorageRoot = path.join(storageRoot, 'memory-root');
     fs.mkdirSync(safeStorageRoot, { recursive: true });
     const symlinkArtifactsRoot = path.join(safeStorageRoot, 'linked-artifacts');
-    fs.symlinkSync(outsideDir, symlinkArtifactsRoot, 'dir');
+    if (!createSymlinkOrSkip(outsideDir, symlinkArtifactsRoot, 'dir')) {
+      fs.rmSync(outsideDir, { recursive: true, force: true });
+      return;
+    }
 
     configStore.update({
       memoryRuntime: {
@@ -842,14 +872,17 @@ describe('MemoryService', () => {
 
   it('rejects non-existent evalArtifactsRoot paths under escaping symlinks before creating directories', () => {
     const outsideDir = fs.mkdtempSync(
-      path.join(os.tmpdir(), 'open-cowork-memory-artifacts-link-parent-')
+      path.join(os.tmpdir(), 'yuma-agent-memory-artifacts-link-parent-')
     );
     const outsideArtifactsDir = path.join(outsideDir, 'new-artifacts');
 
     const safeStorageRoot = path.join(storageRoot, 'memory-root');
     fs.mkdirSync(safeStorageRoot, { recursive: true });
     const symlinkParent = path.join(safeStorageRoot, 'linked-parent');
-    fs.symlinkSync(outsideDir, symlinkParent, 'dir');
+    if (!createSymlinkOrSkip(outsideDir, symlinkParent, 'dir')) {
+      fs.rmSync(outsideDir, { recursive: true, force: true });
+      return;
+    }
 
     configStore.update({
       memoryRuntime: {

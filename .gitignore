@@ -30,6 +30,7 @@ desktop.ini
 .env
 .env.local
 .env.*.local
+license-server/vercel-secrets.local.js
 
 # Logs
 *.log

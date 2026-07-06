@@ -21,6 +21,29 @@ describe('provider guidance helpers', () => {
     expect(setup?.recommendedProtocol).toBe('openai');
   });
 
+  it('detects DashScope OpenAI-compatible endpoints for Kimi/Qwen style relays', () => {
+    const setup = detectCommonProviderSetup(
+      'https://dashscope.aliyuncs.com/compatible-mode/v1'
+    );
+    expect(setup?.id).toBe('dashscope-openai');
+    expect(setup?.recommendedProtocol).toBe('openai');
+    expect(setup?.exampleModel).toBe('kimi-k2.5');
+  });
+
+  it('detects GLM OpenAI-compatible coding endpoints and keeps images off by guidance', () => {
+    const setup = detectCommonProviderSetup('https://open.bigmodel.cn/api/coding/paas/v4');
+    expect(setup?.id).toBe('glm-openai');
+    expect(setup?.recommendedProtocol).toBe('openai');
+    expect(setup?.exampleModel).toBe('glm-5.2');
+  });
+
+  it('detects the current MiniMax OpenAI-compatible endpoint', () => {
+    const setup = detectCommonProviderSetup('https://api.minimax.io/v1');
+    expect(setup?.id).toBe('minimax');
+    expect(setup?.recommendedProtocol).toBe('openai');
+    expect(setup?.recommendedBaseUrl).toBe('https://api.minimax.io/v1');
+  });
+
   it('detects OpenRouter and prefers the dedicated provider tab', () => {
     const setup = detectCommonProviderSetup('https://openrouter.ai/api/v1');
     expect(setup?.id).toBe('openrouter');

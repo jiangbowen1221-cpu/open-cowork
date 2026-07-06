@@ -3,8 +3,10 @@ import type { SharedCustomProtocolType, SharedProviderType } from './api-model-p
 export type CommonProviderSetupId =
   | 'openrouter'
   | 'deepseek'
+  | 'dashscope-openai'
   | 'kimi-coding'
   | 'glm-anthropic'
+  | 'glm-openai'
   | 'ollama'
   | 'gemini-custom'
   | 'minimax'
@@ -72,6 +74,19 @@ export const COMMON_PROVIDER_SETUPS: CommonProviderSetup[] = [
     },
   },
   {
+    id: 'dashscope-openai',
+    nameKey: 'api.guidance.setups.dashscope.name',
+    noteKey: 'api.guidance.setups.dashscope.note',
+    applyProvider: 'custom',
+    recommendedProtocol: 'openai',
+    recommendedBaseUrl: 'https://dashscope.aliyuncs.com/compatible-mode/v1',
+    exampleModel: 'kimi-k2.5',
+    matcher: {
+      hosts: ['dashscope.aliyuncs.com', 'dashscope-intl.aliyuncs.com'],
+      pathPrefixes: ['/compatible-mode', '/compatible-mode/v1'],
+    },
+  },
+  {
     id: 'kimi-coding',
     nameKey: 'api.guidance.setups.kimi.name',
     noteKey: 'api.guidance.setups.kimi.note',
@@ -95,6 +110,19 @@ export const COMMON_PROVIDER_SETUPS: CommonProviderSetup[] = [
     matcher: {
       hosts: ['open.bigmodel.cn'],
       pathIncludes: ['/api/anthropic'],
+    },
+  },
+  {
+    id: 'glm-openai',
+    nameKey: 'api.guidance.setups.glmOpenAI.name',
+    noteKey: 'api.guidance.setups.glmOpenAI.note',
+    applyProvider: 'custom',
+    recommendedProtocol: 'openai',
+    recommendedBaseUrl: 'https://open.bigmodel.cn/api/coding/paas/v4',
+    exampleModel: 'glm-5.2',
+    matcher: {
+      hosts: ['open.bigmodel.cn', 'api.z.ai'],
+      pathIncludes: ['/api/coding/paas/v4'],
     },
   },
   {
@@ -131,10 +159,10 @@ export const COMMON_PROVIDER_SETUPS: CommonProviderSetup[] = [
     noteKey: 'api.guidance.setups.minimax.note',
     applyProvider: 'custom',
     recommendedProtocol: 'openai',
-    recommendedBaseUrl: 'https://api.minimax.chat/v1',
-    exampleModel: 'MiniMax-M2.5',
+    recommendedBaseUrl: 'https://api.minimax.io/v1',
+    exampleModel: 'MiniMax-M2.7',
     matcher: {
-      hosts: ['api.minimax.chat'],
+      hosts: ['api.minimax.io', 'api.minimaxi.com', 'api.minimax.chat'],
       hostContains: ['minimax'],
       pathPrefixes: ['/v1'],
     },

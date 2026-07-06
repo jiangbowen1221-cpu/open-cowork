@@ -1,0 +1,36 @@
+{
+  "version": 1,
+  "customers": [
+    {
+      "id": "cus_7acddb63d42ae0b804",
+      "name": "科大基地高梅",
+      "contact": "",
+      "notes": "",
+      "status": "active",
+      "created_at": 1783264849322,
+      "updated_at": 1783264849322
+    }
+  ],
+  "licenses": [],
+  "activations": [],
+  "events": [
+    {
+      "id": "evt_639040292c837bf768",
+      "type": "offline.license.issued",
+      "license_id": null,
+      "activation_id": null,
+      "machine_id": "007beaf2959271bf0b63e7d6afeb2c776195b6f9d832b1622d5054a019735e19",
+      "message": "为客户 基地高梅 签发离线机器授权码",
+      "created_at": 1783264896320
+    },
+    {
+      "id": "evt_95b16c9e74a87c1e88",
+      "type": "customer.created",
+      "license_id": null,
+      "activation_id": null,
+      "machine_id": "",
+      "message": "新建客户 科大基地高梅",
+      "created_at": 1783264849332
+    }
+  ]
+}

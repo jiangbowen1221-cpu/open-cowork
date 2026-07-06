@@ -4,6 +4,7 @@ import {
   Settings,
   Plug,
   Shield,
+  ShieldCheck,
   Package,
   Clock3,
   Wifi,
@@ -11,6 +12,8 @@ import {
   Globe,
   ChevronRight,
   BrainCircuit,
+  Database,
+  Siren,
 } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { useWindowSize } from '../hooks/useWindowSize';
@@ -24,15 +27,21 @@ import { SettingsSchedule } from './settings/SettingsSchedule';
 import { SettingsGeneral } from './settings/SettingsGeneral';
 import { SettingsLogs } from './settings/SettingsLogs';
 import { SettingsMemory } from './settings/SettingsMemory';
+import { SettingsKnowledge } from './settings/SettingsKnowledge';
+import { SettingsAlerts } from './settings/SettingsAlerts';
+import { SettingsPermissions } from './settings/SettingsPermissions';
 
 interface SettingsPanelProps {
   onClose: () => void;
   initialTab?:
     | 'api'
     | 'sandbox'
+    | 'permissions'
     | 'connectors'
     | 'skills'
     | 'memory'
+    | 'knowledge'
+    | 'alerts'
     | 'schedule'
     | 'remote'
     | 'logs'
@@ -42,9 +51,12 @@ interface SettingsPanelProps {
 type TabId =
   | 'api'
   | 'sandbox'
+  | 'permissions'
   | 'connectors'
   | 'skills'
   | 'memory'
+  | 'knowledge'
+  | 'alerts'
   | 'schedule'
   | 'remote'
   | 'logs'
@@ -53,9 +65,12 @@ type TabId =
 const VALID_TABS = new Set<TabId>([
   'api',
   'sandbox',
+  'permissions',
   'connectors',
   'skills',
   'memory',
+  'knowledge',
+  'alerts',
   'schedule',
   'remote',
   'logs',
@@ -116,6 +131,12 @@ export function SettingsPanel({ onClose, initialTab = 'api' }: SettingsPanelProp
       description: t('settings.sandboxDesc'),
     },
     {
+      id: 'permissions' as TabId,
+      label: '运行权限',
+      icon: ShieldCheck,
+      description: '完全访问或询问确认',
+    },
+    {
       id: 'connectors' as TabId,
       label: t('settings.connectors'),
       icon: Plug,
@@ -132,6 +153,18 @@ export function SettingsPanel({ onClose, initialTab = 'api' }: SettingsPanelProp
       label: t('settings.memory'),
       icon: BrainCircuit,
       description: t('settings.memoryDesc'),
+    },
+    {
+      id: 'knowledge' as TabId,
+      label: '企业知识库',
+      icon: Database,
+      description: '知识资产、向量检索与精确溯源',
+    },
+    {
+      id: 'alerts' as TabId,
+      label: '智能告警',
+      icon: Siren,
+      description: '事件驱动的自动诊断工作流',
     },
     {
       id: 'schedule' as TabId,
@@ -172,12 +205,14 @@ export function SettingsPanel({ onClose, initialTab = 'api' }: SettingsPanelProp
               {t('settings.title')}
             </p>
             <h2 className="mt-1 text-[1.24rem] font-semibold tracking-[-0.03em] text-text-primary">
-              Open Cowork
+              阿拉丁智能系统
             </h2>
             <p className="mt-1 text-[11px] leading-4 text-text-muted">{t('settings.panelDesc')}</p>
           </div>
         )}
-        <div className={`flex-1 ${compactSidebar ? 'p-1.5 space-y-1' : 'p-3 space-y-1.5'}`}>
+        <div
+          className={`settings-tab-rail flex-1 overflow-y-auto overflow-x-hidden ${compactSidebar ? 'p-1.5 space-y-1' : 'p-3 space-y-1.5'}`}
+        >
           {tabs.map((tab) => (
             <button
               key={tab.id}
@@ -256,6 +291,9 @@ export function SettingsPanel({ onClose, initialTab = 'api' }: SettingsPanelProp
               <div className={activeTab === 'sandbox' ? '' : 'hidden'}>
                 {viewedTabs.has('sandbox') && <SettingsSandbox />}
               </div>
+              <div className={activeTab === 'permissions' ? '' : 'hidden'}>
+                {viewedTabs.has('permissions') && <SettingsPermissions />}
+              </div>
               <div className={activeTab === 'connectors' ? '' : 'hidden'}>
                 {viewedTabs.has('connectors') && (
                   <SettingsConnectors isActive={activeTab === 'connectors'} />
@@ -266,6 +304,12 @@ export function SettingsPanel({ onClose, initialTab = 'api' }: SettingsPanelProp
               </div>
               <div className={activeTab === 'memory' ? '' : 'hidden'}>
                 {viewedTabs.has('memory') && <SettingsMemory />}
+              </div>
+              <div className={activeTab === 'knowledge' ? '' : 'hidden'}>
+                {viewedTabs.has('knowledge') && <SettingsKnowledge />}
+              </div>
+              <div className={activeTab === 'alerts' ? '' : 'hidden'}>
+                {viewedTabs.has('alerts') && <SettingsAlerts />}
               </div>
               <div className={activeTab === 'schedule' ? '' : 'hidden'}>
                 {viewedTabs.has('schedule') && (

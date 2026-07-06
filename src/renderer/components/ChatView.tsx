@@ -4,6 +4,7 @@ import {
   useActiveSessionId,
   useCurrentSession,
   useActiveSessionMessages,
+  useActiveSessionLoadState,
   useActivePartialContent,
   useActiveTurn,
   usePendingTurns,
@@ -14,7 +15,7 @@ import { useAppStore } from '../store';
 import { useIPC } from '../hooks/useIPC';
 import { MessageCard } from './MessageCard';
 import type { Message, ContentBlock } from '../types';
-import { Send, Square, Plus, Loader2, Plug, X, Clock } from 'lucide-react';
+import { Send, Square, Plus, Loader2, Plug, X, Clock, AlertCircle } from 'lucide-react';
 
 type AttachedFile = {
   name: string;
@@ -30,6 +31,7 @@ export function ChatView() {
   const activeSessionId = useActiveSessionId();
   const activeSession = useCurrentSession();
   const messages = useActiveSessionMessages();
+  const sessionLoadState = useActiveSessionLoadState();
   const { partialMessage, partialThinking } = useActivePartialContent();
   const activeTurn = useActiveTurn();
   const pendingTurns = usePendingTurns();
@@ -619,6 +621,20 @@ export function ChatView() {
     }
   };
 
+  const adjustComposerHeight = () => {
+    const textarea = textareaRef.current;
+    if (!textarea) return;
+    const maxHeight = 180;
+    textarea.style.height = 'auto';
+    const nextHeight = Math.min(textarea.scrollHeight, maxHeight);
+    textarea.style.height = `${nextHeight}px`;
+    textarea.style.overflowY = textarea.scrollHeight > maxHeight ? 'auto' : 'hidden';
+  };
+
+  useEffect(() => {
+    adjustComposerHeight();
+  }, [prompt]);
+
   if (!activeSession) {
     return (
       <div className="flex-1 flex items-center justify-center text-text-muted">
@@ -635,7 +651,7 @@ export function ChatView() {
         className="relative h-12 border-b border-border-muted grid grid-cols-[1fr_auto_1fr] items-center px-4 lg:px-8 bg-background/88 backdrop-blur-md"
       >
         <div className="text-[11px] font-medium tracking-[0.08em] uppercase text-text-muted">
-          Open Cowork
+          阿拉丁智能系统
         </div>
         <h2
           ref={titleRef}
@@ -675,10 +691,23 @@ export function ChatView() {
           ref={messagesContainerRef}
           className="w-full max-w-[920px] mx-auto py-8 px-5 lg:px-8 space-y-5"
         >
-          {displayedMessages.length === 0 ? (
+          {sessionLoadState.isLoading && displayedMessages.length === 0 ? (
+            <div className="flex flex-col items-center justify-center py-28 text-text-muted space-y-3 text-center">
+              <Loader2 className="w-5 h-5 animate-spin text-accent" />
+              <p className="text-base text-text-secondary">{t('chat.loadingConversation')}</p>
+            </div>
+          ) : sessionLoadState.error && displayedMessages.length === 0 ? (
+            <div className="flex flex-col items-center justify-center py-28 text-error space-y-3 text-center">
+              <AlertCircle className="w-5 h-5" />
+              <p className="text-base">{t('chat.loadConversationFailed')}</p>
+              <p className="max-w-xl text-xs leading-5 text-text-muted break-all">
+                {sessionLoadState.error}
+              </p>
+            </div>
+          ) : displayedMessages.length === 0 ? (
             <div className="flex flex-col items-center justify-center py-28 text-text-muted space-y-3 text-center">
               <p className="text-[11px] uppercase tracking-[0.16em] text-text-muted/80">
-                Open Cowork
+                阿拉丁智能系统
               </p>
               <p className="text-base text-text-secondary">{t('chat.startConversation')}</p>
             </div>
@@ -776,14 +805,14 @@ export function ChatView() {
             )}
 
             <div
-              className={`flex items-end gap-2 p-3.5 rounded-[1.75rem] bg-background/88 border border-border-muted shadow-soft transition-colors ${
+              className={`flex min-w-0 items-end gap-2 p-3.5 rounded-[1.75rem] bg-background/88 border border-border-muted shadow-soft transition-colors ${
                 isDragging ? 'ring-2 ring-accent bg-accent/5' : ''
               }`}
             >
               <button
                 type="button"
                 onClick={handleFileSelect}
-                className="w-9 h-9 rounded-2xl flex items-center justify-center text-text-muted hover:text-text-primary hover:bg-surface-hover transition-colors"
+                className="w-9 h-9 shrink-0 rounded-2xl flex items-center justify-center text-text-muted hover:text-text-primary hover:bg-surface-hover transition-colors"
                 title={t('welcome.attachFiles')}
               >
                 <Plus className="w-5 h-5" />
@@ -792,7 +821,10 @@ export function ChatView() {
               <textarea
                 ref={textareaRef}
                 value={prompt}
-                onChange={(e) => setPrompt(e.target.value)}
+                onChange={(e) => {
+                  setPrompt(e.target.value);
+                  adjustComposerHeight();
+                }}
                 onCompositionStart={() => {
                   isComposingRef.current = true;
                 }}
@@ -813,10 +845,11 @@ export function ChatView() {
                 placeholder={t('chat.typeMessage')}
                 disabled={isSubmitting}
                 rows={1}
-                className="flex-1 resize-none bg-transparent border-none outline-none text-text-primary placeholder:text-text-muted text-[15px] py-2"
+                style={{ maxHeight: '180px' }}
+                className="min-h-[40px] min-w-0 flex-1 resize-none bg-transparent border-none outline-none text-text-primary placeholder:text-text-muted text-[15px] py-2 overflow-y-auto"
               />
 
-              <div className="flex items-center gap-2">
+              <div className="flex shrink-0 items-center gap-2">
                 {/* Model display */}
                 <span className="hidden sm:inline-flex px-2.5 py-1 rounded-full border border-border-subtle bg-background/60 text-xs text-text-muted">
                   {appConfig?.model || t('chat.noModel')}

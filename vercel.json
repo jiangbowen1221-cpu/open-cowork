@@ -1,0 +1,18 @@
+{
+  "version": 2,
+  "buildCommand": "node -e \"console.log('Aladdin license backend deploy')\"",
+  "installCommand": "node -e \"console.log('No install needed')\"",
+  "functions": {
+    "api/index.js": {
+      "maxDuration": 30,
+      "memory": 1024,
+      "includeFiles": "license-server/**"
+    }
+  },
+  "rewrites": [
+    {
+      "source": "/(.*)",
+      "destination": "/api/index"
+    }
+  ]
+}

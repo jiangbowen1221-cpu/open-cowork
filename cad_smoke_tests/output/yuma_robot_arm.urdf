@@ -1,0 +1,16 @@
+<?xml version="1.0"?>
+<robot name="yuma_smoke_robot">
+  <link name="base">
+    <visual><geometry><box size="0.20 0.20 0.05"/></geometry></visual>
+  </link>
+  <link name="arm">
+    <visual><origin xyz="0 0 0.15"/><geometry><cylinder radius="0.025" length="0.30"/></geometry></visual>
+  </link>
+  <joint name="base_to_arm" type="revolute">
+    <parent link="base"/>
+    <child link="arm"/>
+    <origin xyz="0 0 0.05"/>
+    <axis xyz="0 0 1"/>
+    <limit lower="-3.14" upper="3.14" effort="10" velocity="1"/>
+  </joint>
+</robot>

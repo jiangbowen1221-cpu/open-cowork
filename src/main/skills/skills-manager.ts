@@ -12,13 +12,24 @@
  * Dependencies: config-store, database, chokidar
  */
 import * as fs from 'fs';
+import * as os from 'os';
 import * as path from 'path';
+import { execFile } from 'child_process';
 import { app } from 'electron';
+import { promisify } from 'util';
 import chokidar, { type FSWatcher } from 'chokidar';
-import type { Skill, PluginInstallResult } from '../../renderer/types';
+import type {
+  Skill,
+  PluginInstallResult,
+  SkillCreateFromTextInput,
+  SkillInstallFromUrlInput,
+  SkillInstallOperationResult,
+} from '../../renderer/types';
 import type { DatabaseInstance } from '../db/database';
 import { log, logError, logWarn } from '../utils/logger';
 import { isPathWithinRoot } from '../tools/path-containment';
+
+const execFileAsync = promisify(execFile);
 
 /**
  * Validate that a skill name is safe for use as a directory name.
@@ -58,6 +69,7 @@ interface McpServerConfig {
 interface SkillConfig {
   name: string;
   description?: string;
+  category?: string;
   type: 'mcp' | 'custom';
   mcp?: McpServerConfig;
   enabled?: boolean;
@@ -73,6 +85,11 @@ interface SkillsManagerOptions {
   getConfiguredGlobalSkillsPath?: () => string | undefined;
   setConfiguredGlobalSkillsPath?: (nextPath: string) => void;
   watchStorage?: boolean;
+}
+
+interface GitHubSkillSource {
+  cloneUrl: string;
+  subPath?: string;
 }
 
 export interface SkillsStorageChangeEvent {
@@ -98,6 +115,7 @@ export interface SetGlobalSkillsPathResult {
 export class SkillsManager {
   private db: DatabaseInstance;
   private loadedSkills: Map<string, Skill> = new Map();
+  private skillPaths: Map<string, string> = new Map();
   private runningServers: Map<string, { process: unknown; skill: Skill }> = new Map();
   private getConfiguredGlobalSkillsPathFn?: () => string | undefined;
   private setConfiguredGlobalSkillsPathFn?: (nextPath: string) => void;
@@ -159,12 +177,14 @@ export class SkillsManager {
             id: `builtin-${dir}`,
             name: metadata.name,
             description: metadata.description,
+            category: metadata.category,
             type: 'builtin',
             enabled: true,
             createdAt: Date.now(),
           };
 
           this.loadedSkills.set(skill.id, skill);
+          this.skillPaths.set(skill.id, skillPath);
           log(`Loaded built-in skill: ${skill.name}`);
         }
       } catch (error) {
@@ -285,6 +305,7 @@ export class SkillsManager {
     for (const key of Array.from(this.loadedSkills.keys())) {
       if (key.startsWith(prefix)) {
         this.loadedSkills.delete(key);
+        this.skillPaths.delete(key);
       }
     }
   }
@@ -409,20 +430,30 @@ export class SkillsManager {
     }
   }
 
-  private getUserSkillsPath(): string {
-    return path.join(app.getPath('home'), '.claude', 'skills');
+  private getUserSkillsPaths(): string[] {
+    const home = app.getPath('home');
+    return [
+      path.join(home, '.claude', 'skills'),
+      path.join(home, '.agents', 'skills'),
+      path.join(home, '.codex', 'skills'),
+    ];
   }
 
-  private async importUserSkills(globalSkillsPath: string): Promise<void> {
-    const userSkillsPath = this.getUserSkillsPath();
-    if (!fs.existsSync(userSkillsPath)) {
+  private async importUserSkillsFromPath(
+    sourceSkillsPath: string,
+    globalSkillsPath: string
+  ): Promise<void> {
+    if (!fs.existsSync(sourceSkillsPath)) {
+      return;
+    }
+    if (path.resolve(sourceSkillsPath) === path.resolve(globalSkillsPath)) {
       return;
     }
 
-    const entries = fs.readdirSync(userSkillsPath, { withFileTypes: true });
+    const entries = fs.readdirSync(sourceSkillsPath, { withFileTypes: true });
     for (const entry of entries) {
       // Dirent.isDirectory() returns false for symlinks; check symlinks separately
-      const sourcePath = path.join(userSkillsPath, entry.name);
+      const sourcePath = path.join(sourceSkillsPath, entry.name);
       if (entry.isSymbolicLink()) {
         if (isDanglingSymlink(sourcePath)) {
           logWarn(`[Skills] Skipping dangling symlink in user skills: ${sourcePath}`);
@@ -435,6 +466,10 @@ export class SkillsManager {
           continue;
         }
       } else if (!entry.isDirectory()) {
+        continue;
+      }
+
+      if (!fs.existsSync(path.join(sourcePath, 'SKILL.md'))) {
         continue;
       }
 
@@ -462,6 +497,18 @@ export class SkillsManager {
           logError(`Failed to import user skill from ${sourcePath}:`, copyErr);
         }
       }
+    }
+  }
+
+  private async importUserSkills(globalSkillsPath: string): Promise<void> {
+    const seen = new Set<string>();
+    for (const sourceSkillsPath of this.getUserSkillsPaths()) {
+      const resolved = path.resolve(sourceSkillsPath);
+      if (seen.has(resolved)) {
+        continue;
+      }
+      seen.add(resolved);
+      await this.importUserSkillsFromPath(sourceSkillsPath, globalSkillsPath);
     }
   }
 
@@ -604,6 +651,7 @@ export class SkillsManager {
               id: `${source}-${entry}`,
               name: metadata.name,
               description: metadata.description,
+              category: metadata.category,
               type: 'custom',
               enabled: true,
               createdAt: Date.now(),
@@ -611,6 +659,7 @@ export class SkillsManager {
 
             skills.push(skill);
             this.loadedSkills.set(skill.id, skill);
+            this.skillPaths.set(skill.id, entryPath);
           }
         }
         // Also support legacy .json config files
@@ -623,6 +672,7 @@ export class SkillsManager {
               id: `${source}-${path.basename(entry, '.json')}`,
               name: config.name,
               description: config.description,
+              category: config.category,
               type: config.type === 'mcp' ? 'mcp' : 'custom',
               enabled: config.enabled !== false,
               config: config.mcp ? { mcp: config.mcp } : undefined,
@@ -631,6 +681,7 @@ export class SkillsManager {
 
             skills.push(skill);
             this.loadedSkills.set(skill.id, skill);
+            this.skillPaths.set(skill.id, entryPath);
           } catch (error) {
             logError(`Failed to load skill from ${entryPath}:`, error);
           }
@@ -818,6 +869,102 @@ export class SkillsManager {
     return skills;
   }
 
+  private resolveSkillDirectory(skillId: string): string {
+    const directPath = this.skillPaths.get(skillId);
+    if (directPath) {
+      return directPath;
+    }
+
+    if (skillId.startsWith('builtin-')) {
+      const dirName = skillId.slice('builtin-'.length);
+      validateSkillName(dirName);
+      return path.join(this.getBuiltinSkillsPath(), dirName);
+    }
+
+    if (skillId.startsWith('global-')) {
+      const dirName = skillId.slice('global-'.length);
+      validateSkillName(dirName);
+      return path.join(this.getGlobalSkillsPath(), dirName);
+    }
+
+    throw new Error(`Skill path not found for ${skillId}`);
+  }
+
+  async readSkillPrompt(
+    skillId: string
+  ): Promise<{
+    skillId: string;
+    name: string;
+    description?: string;
+    content: string;
+    path: string;
+  }> {
+    await this.loadGlobalSkills();
+
+    const skill = this.loadedSkills.get(skillId);
+    if (!skill) {
+      throw new Error(`Skill not found: ${skillId}`);
+    }
+
+    const skillDir = this.resolveSkillDirectory(skillId);
+    const skillMdPath = path.join(skillDir, 'SKILL.md');
+    if (!fs.existsSync(skillMdPath)) {
+      throw new Error('This skill does not have an editable SKILL.md file');
+    }
+
+    return {
+      skillId,
+      name: skill.name,
+      description: skill.description,
+      content: fs.readFileSync(skillMdPath, 'utf-8'),
+      path: skillMdPath,
+    };
+  }
+
+  async updateSkillPrompt(
+    skillId: string,
+    content: string
+  ): Promise<{
+    skillId: string;
+    name: string;
+    description?: string;
+    content: string;
+    path: string;
+  }> {
+    await this.loadGlobalSkills();
+
+    if (!this.loadedSkills.has(skillId)) {
+      throw new Error(`Skill not found: ${skillId}`);
+    }
+
+    if (!content.trim()) {
+      throw new Error('Skill prompt cannot be empty');
+    }
+
+    const skillDir = this.resolveSkillDirectory(skillId);
+    const skillMdPath = path.join(skillDir, 'SKILL.md');
+    if (!fs.existsSync(skillMdPath)) {
+      throw new Error('This skill does not have an editable SKILL.md file');
+    }
+
+    fs.writeFileSync(skillMdPath, content, 'utf-8');
+    const metadata = this.getSkillMetadata(skillDir);
+    if (metadata) {
+      const current = this.loadedSkills.get(skillId);
+      if (current) {
+        current.name = metadata.name;
+        current.description = metadata.description;
+      }
+    }
+
+    if (skillId.startsWith('global-')) {
+      this.invalidateGlobalSkillsCache();
+      this.emitStorageEvent({ path: this.getGlobalSkillsPath(), reason: 'updated' });
+    }
+
+    return this.readSkillPrompt(skillId);
+  }
+
   /**
    * Validate skill folder structure and SKILL.md
    */
@@ -866,7 +1013,7 @@ export class SkillsManager {
   /**
    * Get skill metadata from SKILL.md file
    */
-  getSkillMetadata(skillPath: string): { name: string; description: string } | null {
+  getSkillMetadata(skillPath: string): { name: string; description: string; category?: string } | null {
     const skillMdPath = path.join(skillPath, 'SKILL.md');
 
     if (!fs.existsSync(skillMdPath)) {
@@ -882,6 +1029,7 @@ export class SkillsManager {
 
       const nameMatch = frontMatter.match(/name:\s*["']?([^"'\r\n]+)["']?/);
       const descMatch = frontMatter.match(/description:\s*["']?([^"'\r\n]+)["']?/);
+      const categoryMatch = frontMatter.match(/category:\s*["']?([^"'\r\n]+)["']?/);
 
       if (!nameMatch || !descMatch) {
         return null;
@@ -893,6 +1041,7 @@ export class SkillsManager {
       return {
         name,
         description: descMatch[1].trim(),
+        category: categoryMatch?.[1]?.trim() || undefined,
       };
     } catch (error) {
       logError(`Failed to parse SKILL.md from ${skillPath}:`, error);
@@ -971,6 +1120,353 @@ export class SkillsManager {
       } else {
         fs.copyFileSync(sourcePath, targetPath);
       }
+    }
+  }
+
+  private quoteSkillMetadata(value: string): string {
+    return JSON.stringify(value.replace(/\r?\n/g, ' ').trim());
+  }
+
+  private sanitizeGeneratedSkillName(name: string, fallback: string): string {
+    const normalized = name
+      .trim()
+      .replace(/[\r\n\t]+/g, ' ')
+      .replace(/[<>:"|?*]+/g, ' ')
+      .replace(/[/\\]+/g, ' ')
+      .replace(/\.\./g, '.')
+      .replace(/\s+/g, ' ')
+      .slice(0, 80)
+      .trim();
+    const safeName = normalized || fallback;
+    validateSkillName(safeName);
+    return safeName;
+  }
+
+  private sanitizeGeneratedDescription(description: string | undefined, fallback: string): string {
+    const normalized = (description || fallback)
+      .trim()
+      .replace(/[\r\n\t]+/g, ' ')
+      .replace(/\s+/g, ' ')
+      .slice(0, 160)
+      .trim();
+    return normalized || fallback;
+  }
+
+  private sanitizeGeneratedCategory(category: string | undefined): string | undefined {
+    const normalized = (category || '')
+      .trim()
+      .replace(/[\r\n\t]+/g, ' ')
+      .replace(/\s+/g, ' ')
+      .slice(0, 40)
+      .trim();
+    return normalized || undefined;
+  }
+
+  private applyCategoryToSkillMarkdown(content: string, category: string): string {
+    const categoryLine = `category: ${this.quoteSkillMetadata(category)}`;
+    const frontMatterMatch = content.match(/^---\r?\n([\s\S]*?)\r?\n---/);
+    if (!frontMatterMatch) {
+      return ['---', categoryLine, '---', '', content].join('\n');
+    }
+
+    const frontMatter = frontMatterMatch[1];
+    const nextFrontMatter = /\bcategory\s*:/m.test(frontMatter)
+      ? frontMatter.replace(/category:\s*["']?[^"'\r\n]+["']?/, categoryLine)
+      : `${frontMatter}\n${categoryLine}`;
+
+    return content.replace(/^---\r?\n[\s\S]*?\r?\n---/, `---\n${nextFrontMatter}\n---`);
+  }
+
+  private writeCategoryToSkillMd(skillRoot: string, category: string | undefined): void {
+    const normalized = this.sanitizeGeneratedCategory(category);
+    if (!normalized) {
+      return;
+    }
+    const skillMdPath = path.join(skillRoot, 'SKILL.md');
+    if (!fs.existsSync(skillMdPath)) {
+      return;
+    }
+    const content = fs.readFileSync(skillMdPath, 'utf8');
+    fs.writeFileSync(skillMdPath, this.applyCategoryToSkillMarkdown(content, normalized), 'utf8');
+  }
+
+  private stripHtmlToText(content: string): string {
+    return content
+      .replace(/<script[\s\S]*?<\/script>/gi, ' ')
+      .replace(/<style[\s\S]*?<\/style>/gi, ' ')
+      .replace(/<[^>]+>/g, ' ')
+      .replace(/&nbsp;/g, ' ')
+      .replace(/&amp;/g, '&')
+      .replace(/&lt;/g, '<')
+      .replace(/&gt;/g, '>')
+      .replace(/&quot;/g, '"')
+      .replace(/&#39;/g, "'")
+      .replace(/\s+/g, ' ')
+      .trim();
+  }
+
+  private extractPageTitle(content: string): string | undefined {
+    const titleMatch = content.match(/<title[^>]*>([\s\S]*?)<\/title>/i);
+    if (!titleMatch) {
+      return undefined;
+    }
+    return this.stripHtmlToText(titleMatch[1]);
+  }
+
+  private parseGitHubSkillSource(source: string): GitHubSkillSource | null {
+    const sshMatch = source.match(/^git@github\.com:([^/]+)\/([^/]+?)(?:\.git)?$/i);
+    if (sshMatch) {
+      return {
+        cloneUrl: `https://github.com/${sshMatch[1]}/${sshMatch[2].replace(/\.git$/i, '')}.git`,
+      };
+    }
+
+    let parsed: URL;
+    try {
+      parsed = new URL(source);
+    } catch {
+      return null;
+    }
+
+    if (!/^github\.com$/i.test(parsed.hostname)) {
+      return null;
+    }
+
+    const parts = parsed.pathname.split('/').filter(Boolean);
+    if (parts.length < 2) {
+      return null;
+    }
+
+    const owner = parts[0];
+    const repo = parts[1].replace(/\.git$/i, '');
+    const result: GitHubSkillSource = {
+      cloneUrl: `https://github.com/${owner}/${repo}.git`,
+    };
+
+    if ((parts[2] === 'tree' || parts[2] === 'blob') && parts.length > 4) {
+      result.subPath = parts.slice(4).join(path.sep);
+    }
+
+    return result;
+  }
+
+  private findSkillDirectories(root: string, maxDepth = 5): string[] {
+    const results: string[] = [];
+    const ignored = new Set(['.git', 'node_modules', 'dist', 'build', 'release', '.next']);
+
+    const walk = (dir: string, depth: number): void => {
+      if (depth > maxDepth || results.length >= 50) {
+        return;
+      }
+      if (fs.existsSync(path.join(dir, 'SKILL.md'))) {
+        results.push(dir);
+        return;
+      }
+
+      let entries: fs.Dirent[];
+      try {
+        entries = fs.readdirSync(dir, { withFileTypes: true });
+      } catch {
+        return;
+      }
+
+      for (const entry of entries) {
+        if (!entry.isDirectory() || ignored.has(entry.name)) {
+          continue;
+        }
+        walk(path.join(dir, entry.name), depth + 1);
+      }
+    };
+
+    walk(root, 0);
+    return results;
+  }
+
+  private async installFromDiscoveredDirectory(
+    root: string,
+    category?: string
+  ): Promise<Skill[]> {
+    if (fs.existsSync(path.join(root, 'SKILL.md'))) {
+      this.writeCategoryToSkillMd(root, category);
+      return [await this.installSkill(root)];
+    }
+
+    if (fs.existsSync(path.join(root, 'skills'))) {
+      const result = await this.installPluginFromDirectory(root);
+      const names = new Set(result.installedSkills.map((name) => name.toLowerCase()));
+      const skills = await this.listSkills({ type: 'custom' });
+      return skills.filter((skill) => names.has(skill.name.toLowerCase()));
+    }
+
+    const skillDirs = this.findSkillDirectories(root);
+    if (skillDirs.length === 0) {
+      throw new Error('No SKILL.md was found in the link target');
+    }
+
+    const installed: Skill[] = [];
+    for (const skillDir of skillDirs) {
+      this.writeCategoryToSkillMd(skillDir, category);
+      installed.push(await this.installSkill(skillDir));
+    }
+    return installed;
+  }
+
+  async createSkillFromText(input: SkillCreateFromTextInput): Promise<SkillInstallOperationResult> {
+    const sourceText = input.sourceText.trim();
+    if (sourceText.length < 20) {
+      throw new Error('SOP content is too short to create a useful skill');
+    }
+
+    const name = this.sanitizeGeneratedSkillName(input.name, 'custom-sop-skill');
+    const description = this.sanitizeGeneratedDescription(
+      input.description,
+      `Follow the ${name} SOP and produce repeatable work outputs.`
+    );
+    const category = this.sanitizeGeneratedCategory(input.category);
+    const tempRoot = fs.mkdtempSync(path.join(os.tmpdir(), 'yuma-skill-text-'));
+    const skillRoot = path.join(tempRoot, name);
+
+    try {
+      fs.mkdirSync(skillRoot, { recursive: true });
+      fs.writeFileSync(
+        path.join(skillRoot, 'SKILL.md'),
+        [
+          '---',
+          `name: ${this.quoteSkillMetadata(name)}`,
+          `description: ${this.quoteSkillMetadata(description)}`,
+          ...(category ? [`category: ${this.quoteSkillMetadata(category)}`] : []),
+          '---',
+          '',
+          '# Purpose',
+          '',
+          description,
+          '',
+          '# When to Use',
+          '',
+          `Use this skill when the user asks for work related to ${name}.`,
+          '',
+          '# Workflow',
+          '',
+          sourceText,
+          '',
+          '# Output Requirements',
+          '',
+          '- Follow the SOP above before answering.',
+          '- Ask only for missing information that is required to complete the task.',
+          '- Keep outputs structured, auditable, and easy for a business user to review.',
+          '',
+        ].join('\n'),
+        'utf8'
+      );
+
+      const skill = await this.installSkill(skillRoot);
+      return {
+        success: true,
+        installedSkills: [skill],
+        message: `Created skill: ${skill.name}`,
+        sourceType: 'text',
+      };
+    } finally {
+      fs.rmSync(tempRoot, { recursive: true, force: true });
+    }
+  }
+
+  async installSkillFromUrl(input: SkillInstallFromUrlInput): Promise<SkillInstallOperationResult> {
+    const sourceUrl = input.url.trim();
+    if (!sourceUrl) {
+      throw new Error('Skill URL cannot be empty');
+    }
+
+    const githubSource = this.parseGitHubSkillSource(sourceUrl);
+    if (githubSource) {
+      const tempRoot = fs.mkdtempSync(path.join(os.tmpdir(), 'yuma-skill-github-'));
+      const repoRoot = path.join(tempRoot, 'repo');
+      try {
+        await execFileAsync('git', ['clone', '--depth', '1', githubSource.cloneUrl, repoRoot], {
+          timeout: 120000,
+          maxBuffer: 1024 * 1024 * 10,
+        });
+        const candidateRoot = githubSource.subPath
+          ? path.join(repoRoot, githubSource.subPath)
+          : repoRoot;
+        const installedSkills = await this.installFromDiscoveredDirectory(
+          fs.existsSync(candidateRoot) ? candidateRoot : repoRoot,
+          input.category
+        );
+        return {
+          success: true,
+          installedSkills,
+          message: `Installed ${installedSkills.length} skill(s) from GitHub`,
+          sourceType: 'github',
+        };
+      } finally {
+        fs.rmSync(tempRoot, { recursive: true, force: true });
+      }
+    }
+
+    let parsed: URL;
+    try {
+      parsed = new URL(sourceUrl);
+    } catch {
+      throw new Error('Please enter a valid GitHub or web URL');
+    }
+    if (!['http:', 'https:'].includes(parsed.protocol)) {
+      throw new Error('Only http and https URLs are supported');
+    }
+
+    const response = await fetch(parsed.toString());
+    if (!response.ok) {
+      throw new Error(`Failed to fetch URL: HTTP ${response.status}`);
+    }
+    const content = await response.text();
+    const tempRoot = fs.mkdtempSync(path.join(os.tmpdir(), 'yuma-skill-url-'));
+    const skillName = this.sanitizeGeneratedSkillName(
+      input.name || this.extractPageTitle(content) || parsed.hostname.replace(/^www\./, ''),
+      'web-skill'
+    );
+    const skillRoot = path.join(tempRoot, skillName);
+
+    try {
+      fs.mkdirSync(skillRoot, { recursive: true });
+      const looksLikeSkill = /^---\r?\n[\s\S]*?\bname\s*:/m.test(content);
+      const category = this.sanitizeGeneratedCategory(input.category);
+      fs.writeFileSync(
+        path.join(skillRoot, 'SKILL.md'),
+        looksLikeSkill
+          ? category
+            ? this.applyCategoryToSkillMarkdown(content, category)
+            : content
+          : [
+              '---',
+              `name: ${this.quoteSkillMetadata(skillName)}`,
+              `description: ${this.quoteSkillMetadata(
+                input.description || `Use guidance imported from ${parsed.hostname}.`
+              )}`,
+              ...(category ? [`category: ${this.quoteSkillMetadata(category)}`] : []),
+              '---',
+              '',
+              '# Imported Guidance',
+              '',
+              this.stripHtmlToText(content).slice(0, 20000),
+              '',
+              '# Output Requirements',
+              '',
+              '- Use the imported guidance as the operating procedure for matching tasks.',
+              '- Mention when the source page does not contain enough detail.',
+              '',
+            ].join('\n'),
+        'utf8'
+      );
+
+      const skill = await this.installSkill(skillRoot);
+      return {
+        success: true,
+        installedSkills: [skill],
+        message: `Installed skill: ${skill.name}`,
+        sourceType: looksLikeSkill ? 'raw' : 'web',
+      };
+    } finally {
+      fs.rmSync(tempRoot, { recursive: true, force: true });
     }
   }
 
@@ -1056,13 +1552,19 @@ export class SkillsManager {
         continue;
       }
 
-      // Prefer canonical global/custom entries over transient custom entries.
-      if (existing.id.startsWith('custom-') && !skill.id.startsWith('custom-')) {
+      if (this.getSkillPriority(skill) > this.getSkillPriority(existing)) {
         byName.set(key, skill);
       }
     }
 
     return Array.from(byName.values());
+  }
+
+  private getSkillPriority(skill: Skill): number {
+    if (skill.id.startsWith('global-')) return 4;
+    if (skill.id.startsWith('project-')) return 3;
+    if (skill.type !== 'builtin') return 2;
+    return 1;
   }
 
   async validatePluginFolder(

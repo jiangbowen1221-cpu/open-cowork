@@ -37,7 +37,7 @@ describe('runPreflight', () => {
     .resourcesPath;
 
   beforeEach(() => {
-    tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'cowork-preflight-'));
+    tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'yuma-agent-preflight-'));
     Object.defineProperty(process, 'resourcesPath', {
       value: tmpDir,
       writable: true,

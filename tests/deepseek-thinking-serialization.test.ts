@@ -40,16 +40,16 @@ describe('DeepSeek thinking block serialization', () => {
     requiresToolResultName: false,
     requiresAssistantAfterToolResult: false,
     requiresThinkingAsText: false,
-    requiresThinkingInContent: true,
+    requiresThinkingInContent: false,
     thinkingFormat: 'openai' as const,
     openRouterRouting: {},
     vercelGatewayRouting: {},
     supportsStrictMode: true,
   };
 
-  const nonDeepSeekCompat = {
+  const contentBlockCompat = {
     ...baseCompat,
-    requiresThinkingInContent: false,
+    requiresThinkingInContent: true,
   };
 
   // Same-model assistant message metadata so transformMessages preserves thinking blocks
@@ -59,7 +59,7 @@ describe('DeepSeek thinking block serialization', () => {
     model: 'deepseek-v4-pro',
   };
 
-  it('puts thinking blocks in content[] when requiresThinkingInContent is true', () => {
+  it('puts DeepSeek OpenAI-compatible thinking in top-level reasoning_content by default', () => {
     const context = {
       systemPrompt: undefined,
       messages: [
@@ -85,23 +85,14 @@ describe('DeepSeek thinking block serialization', () => {
     const assistantMsg = result.find((m: { role: string }) => m.role === 'assistant');
     expect(assistantMsg).toBeDefined();
 
-    // Content should be an array with thinking block first, then text
-    expect(Array.isArray(assistantMsg!.content)).toBe(true);
-    const content = assistantMsg!.content as Array<{
-      type: string;
-      thinking?: string;
-      text?: string;
-    }>;
-    expect(content[0].type).toBe('thinking');
-    expect(content[0].thinking).toBe('Let me think about this...');
-    expect(content[1].type).toBe('text');
-    expect(content[1].text).toBe('Hi there!');
-
-    // Should NOT have top-level reasoning_content
-    expect((assistantMsg as Record<string, unknown>).reasoning_content).toBeUndefined();
+    expect(typeof assistantMsg!.content).toBe('string');
+    expect(assistantMsg!.content).toBe('Hi there!');
+    expect((assistantMsg as Record<string, unknown>).reasoning_content).toBe(
+      'Let me think about this...'
+    );
   });
 
-  it('prefers content[] thinking blocks when text fallback compat is also enabled', () => {
+  it('still supports content[] thinking blocks when explicitly required by a relay', () => {
     const context = {
       systemPrompt: undefined,
       messages: [
@@ -123,7 +114,7 @@ describe('DeepSeek thinking block serialization', () => {
     };
 
     const result = convertMessages(baseModel, context, {
-      ...baseCompat,
+      ...contentBlockCompat,
       requiresThinkingAsText: true,
     });
 
@@ -142,7 +133,7 @@ describe('DeepSeek thinking block serialization', () => {
     expect(content[1]).toEqual({ type: 'text', text: 'Final answer' });
   });
 
-  it('puts thinking as top-level field when requiresThinkingInContent is false', () => {
+  it('keeps top-level reasoning_content for ordinary OpenAI-compatible thinking history', () => {
     const context = {
       systemPrompt: undefined,
       messages: [
@@ -163,7 +154,7 @@ describe('DeepSeek thinking block serialization', () => {
       ],
     };
 
-    const result = convertMessages(baseModel, context, nonDeepSeekCompat);
+    const result = convertMessages(baseModel, context, baseCompat);
 
     const assistantMsg = result.find((m: { role: string }) => m.role === 'assistant');
     expect(assistantMsg).toBeDefined();
@@ -199,7 +190,7 @@ describe('DeepSeek thinking block serialization', () => {
     };
 
     const result = convertMessages(baseModel, context, {
-      ...baseCompat,
+      ...contentBlockCompat,
       requiresThinkingAsText: true,
       requiresThinkingInContent: false,
     });
@@ -232,7 +223,7 @@ describe('DeepSeek thinking block serialization', () => {
       ],
     };
 
-    const result = convertMessages(baseModel, context, baseCompat);
+    const result = convertMessages(baseModel, context, contentBlockCompat);
 
     const assistantMsg = result.find((m: { role: string }) => m.role === 'assistant');
     expect(assistantMsg).toBeDefined();
@@ -271,7 +262,7 @@ describe('DeepSeek thinking block serialization', () => {
       ],
     };
 
-    const result = convertMessages(baseModel, context, baseCompat);
+    const result = convertMessages(baseModel, context, contentBlockCompat);
 
     const assistantMsg = result.find((m: { role: string }) => m.role === 'assistant');
     const content = assistantMsg!.content as Array<{

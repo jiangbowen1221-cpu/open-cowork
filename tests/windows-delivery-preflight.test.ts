@@ -1,0 +1,37 @@
+import { describe, expect, it } from 'vitest';
+import fs from 'node:fs';
+import path from 'node:path';
+
+describe('windows delivery preflight', () => {
+  it('checks packages, private-key leakage, admin launcher, and stale desktop shortcuts', () => {
+    const source = fs.readFileSync(
+      path.resolve(process.cwd(), 'scripts/windows-delivery-preflight.js'),
+      'utf8'
+    );
+
+    expect(source).toContain('findDesktopShortcuts');
+    expect(source).toContain('findLatestPackage');
+    expect(source).toContain('D:\\\\软件下载\\\\新版驭马智能体\\\\yuma-agent');
+    expect(source).toContain('install-customer\\.ps1');
+    expect(source).toContain('install-internal\\.ps1');
+    expect(source).toContain('runInstalledAppSmokeTest');
+    expect(source).toContain('--smoke-test');
+    expect(source).toContain('better-sqlite3 native module ABI');
+    expect(source).toContain('HasPrivateKey');
+    expect(source).toContain('HasAdminLauncher');
+    expect(source).toContain('HasNodeExe');
+    expect(source).toContain('双击打开授权管理后台\\.cmd');
+    expect(source).toContain('授权后台使用说明-先读我\\.txt');
+    expect(source).toContain('线上部署说明-公网授权服务\\.txt');
+    expect(source).toContain('客户受控安装包');
+    expect(source).toContain('内部自用安装包');
+    expect(source).toContain('授权管理后台');
+  });
+
+  it('exposes a package script so the user can run the check without editing code', () => {
+    const packageJson = fs.readFileSync(path.resolve(process.cwd(), 'package.json'), 'utf8');
+
+    expect(packageJson).toContain('preflight:delivery');
+    expect(packageJson).toContain('node scripts/windows-delivery-preflight.js');
+  });
+});

@@ -35,13 +35,13 @@ interface OAuthProviderOptions {
 interface ConnectWithOAuthOptions<TTransport extends OAuthTransport> {
   callbackTimeoutMs?: number;
   connect: (transport: TTransport) => Promise<void>;
-  createTransport: (provider: OpenCoworkMcpOAuthProvider) => TTransport;
-  provider: OpenCoworkMcpOAuthProvider;
+  createTransport: (provider: YumaAgentMcpOAuthProvider) => TTransport;
+  provider: YumaAgentMcpOAuthProvider;
 }
 
 function buildClientMetadata(redirectUrl: string): OAuthClientMetadata {
   return {
-    client_name: 'Open Cowork MCP Connector',
+    client_name: '阿拉丁智能系统 MCP Connector',
     grant_types: ['authorization_code', 'refresh_token'],
     logo_uri: undefined,
     redirect_uris: [redirectUrl],
@@ -75,7 +75,7 @@ async function safeCloseTransport(transport: OAuthTransport): Promise<void> {
   }
 }
 
-export class OpenCoworkMcpOAuthProvider implements OAuthClientProvider {
+export class YumaAgentMcpOAuthProvider implements OAuthClientProvider {
   clientMetadataUrl?: string;
 
   private _clientInformation?: OAuthClientInformationMixed;
@@ -209,7 +209,7 @@ export async function createOAuthCallbackListener(
       settled = true;
       response.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8' });
       response.end(
-        '<html><body><h1>Authorization complete</h1><p>You can return to Open Cowork now.</p><script>setTimeout(() => window.close(), 1200);</script></body></html>'
+        '<html><body><h1>Authorization complete</h1><p>You can return to 阿拉丁智能系统 now.</p><script>setTimeout(() => window.close(), 1200);</script></body></html>'
       );
       resolveCode(authorizationCode);
       void closeServer(server);

@@ -18,7 +18,7 @@
     "disable": "Disable",
     "install": "Install",
     "optional": "optional",
-    "appLogoAlt": "Open Cowork logo",
+    "appLogoAlt": "阿拉丁智能系统 logo",
     "pastedImageAlt": "Pasted {{index}}"
   },
   "welcome": {
@@ -37,7 +37,7 @@
     "starting": "Starting...",
     "chromeRequired": "Chrome",
     "notionRequired": "Notion",
-    "logoAlt": "Open Cowork logo",
+    "logoAlt": "阿拉丁智能系统 logo",
     "pastedImageAlt": "Pasted {{index}}",
     "quickPromptCreate": "Create a new file for me",
     "quickPromptCrunch": "Help me analyze and process data",
@@ -63,7 +63,7 @@
     "schedule": "Schedules",
     "scheduleDesc": "Alarm-style prompt automation",
     "remote": "Remote Control",
-    "remoteDesc": "Use Open Cowork from Feishu and other channels",
+    "remoteDesc": "Use 阿拉丁智能系统 from Feishu and other channels",
     "logs": "Logs",
     "logsDesc": "View and export application logs",
     "panelDesc": "Configure your workspace, tools, and account behavior.",
@@ -131,7 +131,7 @@
   },
   "api": {
     "firstRunTitle": "Set Up API",
-    "firstRunSubtitle": "Configure a provider to start using Open Cowork",
+    "firstRunSubtitle": "Configure a provider to start using 阿拉丁智能系统",
     "settingsTitle": "API Settings",
     "settingsSubtitle": "Manage provider, key, and model settings",
     "configSet": "Config Set",
@@ -253,6 +253,10 @@
           "name": "DeepSeek API",
           "note": "Use OpenAI-compatible mode and copy the exact model ID from DeepSeek docs."
         },
+        "dashscope": {
+          "name": "DashScope / Aliyun compatible",
+          "note": "Use OpenAI-compatible mode for DashScope relays such as the Kimi/Qwen compatible endpoint, and enter the exact model ID exposed by your account."
+        },
         "kimi": {
           "name": "Kimi Coding",
           "note": "Use the coding endpoint with Anthropic-compatible mode. Double-check the exact coding model ID from Moonshot docs."
@@ -260,6 +264,10 @@
         "glm": {
           "name": "GLM / BigModel (Anthropic route)",
           "note": "Use the Anthropic-compatible route when the endpoint path includes /api/anthropic."
+        },
+        "glmOpenAI": {
+          "name": "GLM / BigModel (OpenAI route)",
+          "note": "Use OpenAI-compatible mode for the GLM coding endpoint and keep image support off unless the selected model explicitly supports it."
         },
         "ollama": {
           "name": "Ollama",
@@ -271,7 +279,7 @@
         },
         "minimax": {
           "name": "MiniMax",
-          "note": "Use OpenAI-compatible mode unless your MiniMax gateway documents another protocol."
+          "note": "Use the OpenAI-compatible endpoint documented by MiniMax unless your gateway provides a different base URL."
         },
         "genericOpenAI": {
           "name": "Generic OpenAI-compatible",
@@ -618,9 +626,10 @@
     "processing": "Processing...",
     "typeMessage": "Type a message...",
     "loadingConversation": "Loading conversation...",
+    "loadConversationFailed": "Failed to load this conversation",
     "startConversation": "Start the conversation",
     "startFailed": "Failed to start session. Please try again.",
-    "disclaimer": "Open Cowork is AI-powered and may make mistakes. Please double-check responses.",
+    "disclaimer": "阿拉丁智能系统 is AI-powered and may make mistakes. Please double-check responses.",
     "noModel": "No model",
     "connectorCount_one": "{{count}} connector",
     "connectorCount_other": "{{count}} connectors"

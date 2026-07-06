@@ -120,6 +120,33 @@ export function SettingsAPI() {
         onDiscardAndContinuePendingAction={discardAndContinuePendingConfigSetAction}
       />
 
+      <div className="rounded-2xl border border-accent/20 bg-accent/5 p-4">
+        <div className="flex items-start gap-3">
+          <Plug className="mt-0.5 h-5 w-5 flex-shrink-0 text-accent" />
+          <div className="space-y-2">
+            <h4 className="text-sm font-semibold text-text-primary">客户常用模型接入</h4>
+            <p className="text-xs leading-5 text-text-muted">
+              DeepSeek、Kimi、智谱 GLM、MiniMax 和各类中转站都走“更多模型”入口。协议一般选
+              OpenAI，Base URL 按供应商填写，模型 ID 填账号实际开通的模型。
+            </p>
+            <div className="grid gap-2 text-xs text-text-secondary md:grid-cols-2">
+              <code className="rounded-lg bg-background px-3 py-2">
+                Kimi: https://dashscope.aliyuncs.com/compatible-mode/v1 / kimi-k2.5
+              </code>
+              <code className="rounded-lg bg-background px-3 py-2">
+                DeepSeek: https://api.deepseek.com/v1 / deepseek-chat
+              </code>
+              <code className="rounded-lg bg-background px-3 py-2">
+                GLM: https://open.bigmodel.cn/api/paas/v4 / glm-5.2
+              </code>
+              <code className="rounded-lg bg-background px-3 py-2">
+                MiniMax: https://api.minimax.io/v1 / MiniMax-M2.7
+              </code>
+            </div>
+          </div>
+        </div>
+      </div>
+
       {/* Provider Selection */}
       <div className="space-y-3 py-5 border-b border-border-muted">
         <label className="flex items-center gap-2 text-sm font-medium text-text-primary">

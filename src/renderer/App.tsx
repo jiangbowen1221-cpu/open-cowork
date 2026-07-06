@@ -1,4 +1,4 @@
-import { Suspense, lazy, useEffect, useRef, useCallback } from 'react';
+import { Suspense, lazy, useEffect, useRef, useCallback, useState } from 'react';
 import { useAppStore } from './store';
 import {
   useActiveSessionId,
@@ -23,7 +23,8 @@ import { SandboxSetupDialog } from './components/SandboxSetupDialog';
 import { SandboxSyncToast } from './components/SandboxSyncToast';
 import { GlobalNoticeToast } from './components/GlobalNoticeToast';
 import { PanelErrorBoundary } from './components/PanelErrorBoundary';
-import type { AppConfig } from './types';
+import { ActivationView } from './components/ActivationView';
+import type { AppConfig, LicenseStatus } from './types';
 import type { GlobalNoticeAction } from './store';
 
 const ChatView = lazy(() =>
@@ -84,6 +85,7 @@ function App() {
   const { width } = useWindowSize();
   const initialized = useRef(false);
   const sidebarBeforeSettings = useRef(false);
+  const [licenseStatus, setLicenseStatus] = useState<LicenseStatus | null>(null);
 
   useEffect(() => {
     // Only run once on mount
@@ -91,9 +93,43 @@ function App() {
     initialized.current = true;
 
     if (isElectron) {
-      listSessions();
+      window.electronAPI.license
+        .getStatus()
+        .then((status) => {
+          setLicenseStatus(status);
+          if (!status.required || status.activated) {
+            listSessions();
+          }
+        })
+        .catch((error) => {
+          console.error('[App] Failed to check license:', error);
+          setLicenseStatus({
+            required: true,
+            activated: false,
+            machineCode: 'UNKNOWN',
+            machineId: 'unknown',
+            licensePath: '',
+            error: error instanceof Error ? error.message : '授权检查失败',
+          });
+        });
+    } else {
+      setLicenseStatus({
+        required: false,
+        activated: true,
+        machineCode: 'BROWSER-MODE',
+        machineId: 'browser-mode',
+        licensePath: '',
+      });
     }
   }, []); // Empty deps - run once
+
+  const handleActivated = useCallback(
+    (status: LicenseStatus) => {
+      setLicenseStatus(status);
+      listSessions();
+    },
+    [listSessions]
+  );
 
   // Apply theme to document root
   useEffect(() => {
@@ -165,6 +201,26 @@ function App() {
   // Determine if we should show the sandbox setup dialog
   // Show if there's progress and setup is not complete
   const showSandboxSetup = sandboxSetupProgress && !isSandboxSetupComplete;
+
+  if (!licenseStatus) {
+    return (
+      <div className="h-full w-full min-h-0 flex flex-col overflow-hidden bg-background">
+        <Titlebar />
+        <div className="flex-1 flex items-center justify-center text-text-muted">
+          正在检查授权...
+        </div>
+      </div>
+    );
+  }
+
+  if (licenseStatus.required && !licenseStatus.activated) {
+    return (
+      <div className="h-full w-full min-h-0 flex flex-col overflow-hidden bg-background">
+        <Titlebar />
+        <ActivationView status={licenseStatus} onActivated={handleActivated} />
+      </div>
+    );
+  }
 
   return (
     <div className="h-full w-full min-h-0 flex flex-col overflow-hidden bg-background">

@@ -7,7 +7,7 @@ const { writeLegacyCleanupArtifacts } = require('./build-windows-artifacts');
 
 const PROJECT_ROOT = path.join(__dirname, '..');
 const CACHE_ROOT = path.resolve(
-  process.env.OPEN_COWORK_BUILD_ROOT || path.join(PROJECT_ROOT, '.build-cache')
+  process.env.YUMA_AGENT_BUILD_ROOT || path.join(PROJECT_ROOT, '.build-cache')
 );
 
 const DIRS = {
@@ -81,6 +81,97 @@ function cleanInvalidElectronCache(electronCacheDir) {
   }
 }
 
+function runChecked(command, args, options, label) {
+  console.log(`[build:win] ${label}...`);
+  const result = spawnSync(command, args, {
+    ...options,
+    encoding: 'utf8',
+    stdio: 'inherit',
+  });
+
+  if (result.error) {
+    throw result.error;
+  }
+  if (result.status !== 0) {
+    throw new Error(`${label} failed with exit code ${result.status}`);
+  }
+}
+
+function ensureElectronNativeModules(env) {
+  runChecked(
+    resolveNpmCommand(),
+    ['run', 'rebuild'],
+    {
+      cwd: PROJECT_ROOT,
+      env,
+      shell: process.platform === 'win32',
+    },
+    'Rebuilding native modules for Electron runtime'
+  );
+}
+
+function ensureLicenseKeypair(env) {
+  runChecked(
+    resolveNpmCommand(),
+    ['run', 'license:ensure-keys'],
+    {
+      cwd: PROJECT_ROOT,
+      env,
+      shell: process.platform === 'win32',
+    },
+    'Ensuring license keypair and desktop public key are in sync'
+  );
+}
+
+function findPackagedWindowsExe(appOutDir) {
+  if (!fs.existsSync(appOutDir)) {
+    return null;
+  }
+
+  const entries = fs.readdirSync(appOutDir, { withFileTypes: true });
+  const exe = entries.find((entry) => {
+    return (
+      entry.isFile()
+      && entry.name.toLowerCase().endsWith('.exe')
+      && !entry.name.toLowerCase().startsWith('uninstall ')
+    );
+  });
+
+  return exe ? path.join(appOutDir, exe.name) : null;
+}
+
+function verifyPackagedSmokeTest(env) {
+  const appOutDir = path.join(RELEASE_DIR, 'win-unpacked');
+  const exePath = findPackagedWindowsExe(appOutDir);
+  if (!exePath) {
+    throw new Error(`Cannot run packaged smoke test: no app exe found in ${appOutDir}`);
+  }
+
+  console.log('[build:win] Running packaged smoke test:', exePath);
+  const result = spawnSync(exePath, ['--smoke-test'], {
+    cwd: appOutDir,
+    env,
+    encoding: 'utf8',
+    timeout: 60_000,
+    stdio: 'pipe',
+  });
+
+  if (result.stdout) {
+    process.stdout.write(result.stdout);
+  }
+  if (result.stderr) {
+    process.stderr.write(result.stderr);
+  }
+  if (result.error) {
+    throw result.error;
+  }
+  if (result.status !== 0) {
+    throw new Error(
+      `Packaged smoke test failed with exit code ${result.status}. Check better-sqlite3 native module ABI and logs.`
+    );
+  }
+}
+
 function main() {
   if (process.platform !== 'win32') {
     console.warn('[build:win] This helper is intended for Windows hosts. Skipping build.');
@@ -123,6 +214,14 @@ function main() {
   }
   console.log('[build:win] Running build with args:', builderArgs.join(' '));
 
+  try {
+    ensureLicenseKeypair(env);
+    ensureElectronNativeModules(env);
+  } catch (error) {
+    console.error('[build:win] Failed to prepare Windows build prerequisites:', error.message);
+    process.exit(1);
+  }
+
   const child = spawn(resolveNpmCommand(), ['run', 'build', '--', ...builderArgs], {
     cwd: PROJECT_ROOT,
     env,
@@ -137,6 +236,7 @@ function main() {
     }
     if (code === 0) {
       try {
+        verifyPackagedSmokeTest(env);
         const copiedPaths = writeLegacyCleanupArtifacts({
           projectRoot: PROJECT_ROOT,
           outputDir: RELEASE_DIR,

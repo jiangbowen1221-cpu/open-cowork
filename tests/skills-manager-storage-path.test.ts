@@ -64,7 +64,7 @@ async function waitFor(predicate: () => boolean, timeoutMs = 5000): Promise<void
 
 describe('SkillsManager storage path management', () => {
   beforeEach(() => {
-    testRoot = fs.mkdtempSync(path.join(os.tmpdir(), 'open-cowork-skills-storage-test-'));
+    testRoot = fs.mkdtempSync(path.join(os.tmpdir(), 'yuma-agent-skills-storage-test-'));
     fs.mkdirSync(path.join(testRoot, 'userData'), { recursive: true });
     fs.mkdirSync(path.join(testRoot, 'home'), { recursive: true });
   });
@@ -134,6 +134,31 @@ describe('SkillsManager storage path management', () => {
 
     await expect(manager.setGlobalSkillsPath(invalidPath, true)).rejects.toThrow('Target path is not a directory');
     expect(configuredPath).toBe('');
+  });
+
+  it('imports skills from common user skill directories into the managed storage path', async () => {
+    writeSkill(path.join(testRoot, 'home', '.agents', 'skills'), 'ops-risk-analyst');
+    const manager = new SkillsManager(createDbMock());
+
+    const skills = await manager.listSkills({ type: 'custom' });
+
+    expect(skills.some((skill) => skill.id === 'global-ops-risk-analyst')).toBe(true);
+    expect(
+      fs.existsSync(
+        path.join(testRoot, 'userData', 'claude', 'skills', 'ops-risk-analyst', 'SKILL.md')
+      )
+    ).toBe(true);
+  });
+
+  it('prefers editable global skills over built-in skills with the same name', async () => {
+    writeSkill(path.join(testRoot, '.claude', 'skills'), 'shared-skill', 'built-in');
+    writeSkill(path.join(testRoot, 'userData', 'claude', 'skills'), 'shared-skill', 'editable');
+    const manager = new SkillsManager(createDbMock());
+
+    const matches = (await manager.listSkills()).filter((skill) => skill.name === 'shared-skill');
+
+    expect(matches).toHaveLength(1);
+    expect(matches[0].id).toBe('global-shared-skill');
   });
 
   it('emits storage changed event when storage directory path switches', async () => {

@@ -115,12 +115,19 @@ export function useIPC() {
       }
     };
 
-    const applyConfigSnapshot = (config: AppConfig, isConfigured: boolean) => {
+    const applyConfigSnapshot = (
+      config: AppConfig,
+      isConfigured: boolean,
+      permissionMode?: 'guided' | 'full_access'
+    ) => {
       const store = useAppStore.getState();
       const isInitialConfigStatus = !store.hasSeenInitialConfigStatus;
       store.setIsConfigured(isConfigured);
       store.setAppConfig(config);
-      store.setSettings({ theme: config.theme || 'light' });
+      store.setSettings({
+        theme: config.theme || 'light',
+        ...(permissionMode ? { permissionMode } : {}),
+      });
       if (isInitialConfigStatus) {
         store.markInitialConfigStatusSeen();
       }
@@ -252,7 +259,11 @@ export function useIPC() {
 
           case 'config.status': {
             console.log('[useIPC] config.status received:', event.payload.isConfigured);
-            applyConfigSnapshot(event.payload.config, event.payload.isConfigured);
+            applyConfigSnapshot(
+              event.payload.config,
+              event.payload.isConfigured,
+              event.payload.permissionMode
+            );
             break;
           }
 
@@ -702,6 +713,23 @@ export function useIPC() {
     [send]
   );
 
+  const renameSession = useCallback(
+    (sessionId: string, title: string) => {
+      const normalizedTitle = title.trim().replace(/\s+/g, ' ');
+      if (!normalizedTitle) {
+        return;
+      }
+      useAppStore.getState().updateSession(sessionId, {
+        title: normalizedTitle,
+        updatedAt: Date.now(),
+      });
+      if (isElectron) {
+        send({ type: 'session.rename', payload: { sessionId, title: normalizedTitle } });
+      }
+    },
+    [send]
+  );
+
   const listSessions = useCallback(() => {
     if (!isElectron) return;
     send({ type: 'session.list', payload: {} });
@@ -807,6 +835,7 @@ export function useIPC() {
     stopSession,
     deleteSession,
     batchDeleteSessions,
+    renameSession,
     listSessions,
     getSessionMessages,
     getSessionTraceSteps,

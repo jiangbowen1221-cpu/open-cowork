@@ -107,8 +107,11 @@ export const API_PROVIDER_PRESETS: SharedProviderPresets = {
       { id: 'deepseek-chat', name: 'deepseek-chat' },
       { id: 'deepseek-reasoner', name: 'deepseek-reasoner' },
       { id: 'deepseek-v4-pro', name: 'deepseek-v4-pro' },
+      { id: 'kimi-k2.5', name: 'kimi-k2.5' },
       { id: 'kimi-k2-thinking', name: 'kimi-k2-thinking' },
+      { id: 'glm-5.2', name: 'glm-5.2' },
       { id: 'glm-5', name: 'glm-5' },
+      { id: 'MiniMax-M2.7', name: 'MiniMax-M2.7' },
       { id: 'MiniMax-M2.5', name: 'MiniMax-M2.5' },
       { id: 'qwen-max', name: 'qwen-max' },
       { id: 'grok-code-fast-1', name: 'grok-code-fast-1' },
@@ -181,7 +184,7 @@ export function getModelInputGuidance(
 
   if (provider === 'custom' && customProtocol === 'openai') {
     return {
-      placeholder: 'deepseek-chat, deepseek-reasoner, qwen-max, gpt-5.4-mini',
+      placeholder: 'kimi-k2.5, deepseek-chat, glm-5.2, MiniMax-M2.7',
       hint: 'Use the exact model ID for the selected protocol or endpoint.',
     };
   }
@@ -195,7 +198,7 @@ export function getModelInputGuidance(
 
   if (provider === 'custom') {
     return {
-      placeholder: 'glm-5, kimi-k2-thinking, claude-sonnet-4-6',
+      placeholder: 'glm-5.2, kimi-k2-thinking, claude-sonnet-4-6',
       hint: 'Use the exact model ID for the selected protocol or endpoint.',
     };
   }

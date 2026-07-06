@@ -26,7 +26,7 @@ const MessageMarkdown = lazy(() =>
   import('../MessageMarkdown').then((module) => ({ default: module.MessageMarkdown }))
 );
 
-// Cowork citation guidance can emit ~[Title](url)~ markers.
+// YumaAgent citation guidance can emit ~[Title](url)~ markers.
 // Render them as regular links instead of strikethrough links.
 function normalizeCitationMarkdownLinks(markdown: string): string {
   return markdown.replace(/~\[(.+?)\]\(([^)\s]+)\)~/g, '[$1]($2)');

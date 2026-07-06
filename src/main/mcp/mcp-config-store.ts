@@ -11,6 +11,17 @@ import { log, logError } from '../utils/logger';
  * These are common MCP servers that users can quickly add
  */
 export const MCP_SERVER_PRESETS: Record<string, Omit<MCPServerConfig, 'id' | 'enabled'> & { requiresEnv?: string[]; envDescription?: Record<string, string> }> = {
+  'web-search': {
+    name: 'Web_Search',
+    type: 'stdio',
+    command: 'node',
+    args: ['{WEB_SEARCH_SERVER_PATH}'],
+    env: {},
+    requiresEnv: [],
+    envDescription: {
+      // No environment variables required
+    },
+  },
   chrome: {
     name: 'Chrome',
     type: 'stdio',
@@ -63,17 +74,19 @@ export const MCP_SERVER_PRESETS: Record<string, Omit<MCPServerConfig, 'id' | 'en
  */
 class MCPConfigStore {
   private store: Store<{ servers: MCPServerConfig[] }>;
+  private static readonly BUILTIN_WEB_SEARCH_SERVER_ID = 'builtin-web-search';
 
   constructor() {
     const storeOptions: StoreOptions<{ servers: MCPServerConfig[] }> & { projectName?: string } = {
       name: 'mcp-config',
-      projectName: 'open-cowork',
+      projectName: 'yuma-agent',
       defaults: {
         servers: [],
       },
     };
 
     this.store = new Store<{ servers: MCPServerConfig[] }>(storeOptions);
+    this.ensureBuiltinWebSearchServer();
   }
 
   /**
@@ -211,6 +224,54 @@ class MCPConfigStore {
   }
 
   /**
+   * Get the path to the Web Search MCP server file
+   */
+  private getWebSearchServerPath(): string | null {
+    return this.getMcpServerPath('web-search-server.ts');
+  }
+
+  /**
+   * Ensure the built-in web search tools exist for new and existing installs.
+   */
+  private ensureBuiltinWebSearchServer(): void {
+    const servers = this.getServers();
+    const serverIndex = servers.findIndex(
+      (server) =>
+        server.id === MCPConfigStore.BUILTIN_WEB_SEARCH_SERVER_ID ||
+        server.name === MCP_SERVER_PRESETS['web-search'].name
+    );
+
+    const freshServer = this.createFromPreset('web-search', true);
+    if (!freshServer) {
+      return;
+    }
+
+    if (serverIndex >= 0) {
+      const existingServer = servers[serverIndex];
+      const updatedServer: MCPServerConfig = {
+        ...freshServer,
+        id: existingServer.id || MCPConfigStore.BUILTIN_WEB_SEARCH_SERVER_ID,
+        enabled: true,
+      };
+      if (JSON.stringify(existingServer) !== JSON.stringify(updatedServer)) {
+        servers[serverIndex] = updatedServer;
+        this.store.set('servers', servers);
+        log('[MCPConfigStore] Refreshed built-in Web_Search MCP server');
+      }
+      return;
+    }
+
+    this.store.set('servers', [
+      {
+        ...freshServer,
+        id: MCPConfigStore.BUILTIN_WEB_SEARCH_SERVER_ID,
+      },
+      ...servers,
+    ]);
+    log('[MCPConfigStore] Added built-in Web_Search MCP server');
+  }
+
+  /**
    * Create a server config from a preset
    */
   createFromPreset(presetKey: string, enabled: boolean = false): MCPServerConfig | null {
@@ -233,6 +294,10 @@ class MCPConfigStore {
           // GUI Operate server path
           if (arg === '{GUI_OPERATE_SERVER_PATH}') {
             return this.getGuiOperateServerPath() || arg;
+          }
+          // Web Search server path
+          if (arg === '{WEB_SEARCH_SERVER_PATH}') {
+            return this.getWebSearchServerPath() || arg;
           }
           return arg;
         }),

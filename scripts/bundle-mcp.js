@@ -31,6 +31,11 @@ const servers = [
     entry: 'software-dev-server-example.ts',
     description: 'Software Development MCP Server',
   },
+  {
+    name: 'web-search-server',
+    entry: 'web-search-server.ts',
+    description: 'Web Search MCP Server',
+  },
 ];
 
 const NODE_EXTERNALS = [

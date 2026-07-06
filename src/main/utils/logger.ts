@@ -90,7 +90,7 @@ function resolveUserDataPath(): string {
     // Fallback to local path when Electron app context is unavailable
   }
 
-  return path.join(process.cwd(), '.cowork-user-data');
+  return path.join(process.cwd(), '.yuma-agent-user-data');
 }
 
 function resolveAppVersion(): string {
@@ -135,7 +135,7 @@ function initLogFile(): void {
     // Write header
     const header = `
 ================================================================================
-Open Cowork Application Log
+阿拉丁智能系统 Application Log
 Started: ${new Date().toISOString()}
 Platform: ${process.platform}
 Arch: ${process.arch}

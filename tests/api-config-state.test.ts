@@ -260,9 +260,14 @@ describe('api config state helpers', () => {
     expect(FALLBACK_PROVIDER_PRESETS.custom.models.map((item) => item.id)).toContain(
       'kimi-k2-thinking'
     );
+    expect(FALLBACK_PROVIDER_PRESETS.custom.models.map((item) => item.id)).toContain('kimi-k2.5');
     expect(FALLBACK_PROVIDER_PRESETS.custom.models.map((item) => item.id)).toContain('glm-5');
+    expect(FALLBACK_PROVIDER_PRESETS.custom.models.map((item) => item.id)).toContain('glm-5.2');
     expect(FALLBACK_PROVIDER_PRESETS.custom.models.map((item) => item.id)).toContain(
       'MiniMax-M2.5'
+    );
+    expect(FALLBACK_PROVIDER_PRESETS.custom.models.map((item) => item.id)).toContain(
+      'MiniMax-M2.7'
     );
     expect(FALLBACK_PROVIDER_PRESETS.custom.models.map((item) => item.id)).toContain(
       'grok-code-fast-1'
@@ -272,7 +277,8 @@ describe('api config state helpers', () => {
     );
 
     expect(getModelInputGuidance('custom', 'openai').placeholder).toContain('deepseek-chat');
-    expect(getModelInputGuidance('custom', 'openai').placeholder).not.toContain('kimi');
+    expect(getModelInputGuidance('custom', 'openai').placeholder).toContain('kimi-k2.5');
+    expect(getModelInputGuidance('custom', 'openai').placeholder).toContain('glm-5.2');
     expect(getModelInputGuidance('custom', 'openai').hint).toContain(
       'selected protocol or endpoint'
     );

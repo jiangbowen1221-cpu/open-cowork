@@ -1,8 +1,8 @@
-# Open Cowork - Startup Script
+# 驭马智能体 - Startup Script
 # This script starts the application.
 # Environment variables should be set in .env file or system environment.
 
-Write-Host "Starting Open Cowork..." -ForegroundColor Cyan
+Write-Host "Starting 驭马智能体..." -ForegroundColor Cyan
 Write-Host ""
 
 # Check if .env file exists
