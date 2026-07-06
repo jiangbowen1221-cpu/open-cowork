@@ -8,6 +8,7 @@ import { app } from 'electron';
 import { join } from 'path';
 import { existsSync, mkdirSync, statSync, renameSync, openSync, readSync, closeSync } from 'fs';
 import { log, logError, logWarn } from '../utils/logger';
+import { ensureAgentRunSchema } from '../run/run-store';
 
 export interface DatabaseInstance {
   // Raw database access (for advanced queries)
@@ -346,6 +347,8 @@ function initializeSchema(database: Database.Database): void {
     CREATE INDEX IF NOT EXISTS idx_scheduled_tasks_next_run
     ON scheduled_tasks(enabled, next_run_at)
   `);
+
+    ensureAgentRunSchema(database);
 
     log('[Database] Schema initialized');
   } catch (error) {

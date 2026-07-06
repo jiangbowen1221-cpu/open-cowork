@@ -10,6 +10,8 @@ import type {
   SandboxSetupProgress,
   SandboxSyncStatus,
   SkillsStorageChangeEvent,
+  AgentRun,
+  AgentRunSnapshot,
 } from '../types';
 import { applySessionUpdate } from '../utils/session-update';
 
@@ -41,6 +43,8 @@ export interface SessionState {
   executionClock: SessionExecutionClock;
   traceSteps: TraceStep[];
   contextWindow: number;
+  currentRun: AgentRun | null;
+  latestRunSnapshot: AgentRunSnapshot | null;
 }
 
 const DEFAULT_SESSION_STATE: SessionState = {
@@ -52,6 +56,8 @@ const DEFAULT_SESSION_STATE: SessionState = {
   executionClock: { startAt: null, endAt: null },
   traceSteps: [],
   contextWindow: 0,
+  currentRun: null,
+  latestRunSnapshot: null,
 };
 
 // Helper to immutably update a single session's state within the record
@@ -146,6 +152,8 @@ interface AppState {
   addTraceStep: (sessionId: string, step: TraceStep) => void;
   updateTraceStep: (sessionId: string, stepId: string, updates: Partial<TraceStep>) => void;
   setTraceSteps: (sessionId: string, steps: TraceStep[]) => void;
+  setCurrentRun: (sessionId: string, run: AgentRun | null) => void;
+  setLatestRunSnapshot: (sessionId: string, snapshot: AgentRunSnapshot | null) => void;
 
   setLoading: (loading: boolean) => void;
   toggleSidebar: () => void;
@@ -531,6 +539,18 @@ export const useAppStore = create<AppState>((set) => ({
   setTraceSteps: (sessionId, steps) =>
     set((state) => ({
       sessionStates: patchSession(state.sessionStates, sessionId, { traceSteps: steps }),
+    })),
+
+  setCurrentRun: (sessionId, run) =>
+    set((state) => ({
+      sessionStates: patchSession(state.sessionStates, sessionId, { currentRun: run }),
+    })),
+
+  setLatestRunSnapshot: (sessionId, snapshot) =>
+    set((state) => ({
+      sessionStates: patchSession(state.sessionStates, sessionId, {
+        latestRunSnapshot: snapshot,
+      }),
     })),
 
   // UI actions

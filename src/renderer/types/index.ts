@@ -116,6 +116,54 @@ export interface TraceStep {
 export type TraceStepType = 'thinking' | 'text' | 'tool_call' | 'tool_result';
 export type TraceStepStatus = 'pending' | 'running' | 'completed' | 'error';
 
+export type AgentRunStatus =
+  | 'queued'
+  | 'running'
+  | 'awaiting_permission'
+  | 'cancelling'
+  | 'completed'
+  | 'failed'
+  | 'cancelled';
+
+export type AgentFailureCategory =
+  | 'provider_config'
+  | 'auth'
+  | 'rate_limit'
+  | 'network'
+  | 'timeout'
+  | 'permission_denied'
+  | 'mcp'
+  | 'sandbox'
+  | 'tool_runtime'
+  | 'loop_guard'
+  | 'cancelled'
+  | 'unknown';
+
+export interface AgentRun {
+  id: string;
+  sessionId: string;
+  userMessageId?: string;
+  status: AgentRunStatus;
+  phase: string;
+  model?: string;
+  promptPreview: string;
+  errorCategory?: AgentFailureCategory;
+  errorMessage?: string;
+  retryable: boolean;
+  startedAt: number;
+  updatedAt: number;
+  endedAt?: number;
+}
+
+export interface AgentRunSnapshot {
+  id: string;
+  runId: string;
+  sessionId: string;
+  status: AgentRunStatus;
+  snapshot: unknown;
+  createdAt: number;
+}
+
 export type ScheduleRepeatUnit = 'minute' | 'hour' | 'day';
 export type ScheduleWeekday = 0 | 1 | 2 | 3 | 4 | 5 | 6;
 
@@ -530,6 +578,8 @@ export type ServerEvent =
   | { type: 'sudo.password.dismiss'; payload: { toolUseId: string } }
   | { type: 'trace.step'; payload: { sessionId: string; step: TraceStep } }
   | { type: 'trace.update'; payload: { sessionId: string; stepId: string; updates: Partial<TraceStep> } }
+  | { type: 'run.update'; payload: { sessionId: string; run: AgentRun } }
+  | { type: 'run.snapshot'; payload: { sessionId: string; snapshot: AgentRunSnapshot } }
   | { type: 'folder.selected'; payload: { path: string } }
   | { type: 'config.status'; payload: { isConfigured: boolean; config: AppConfig } }
   | { type: 'sandbox.progress'; payload: SandboxSetupProgress }

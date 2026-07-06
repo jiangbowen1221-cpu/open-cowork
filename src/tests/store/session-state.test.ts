@@ -322,6 +322,46 @@ describe('SessionState unified store', () => {
     });
   });
 
+  describe('run state', () => {
+    it('should store current run updates per session', () => {
+      useAppStore.getState().addSession(makeSession('s1'));
+      useAppStore.getState().setCurrentRun('s1', {
+        id: 'run1',
+        sessionId: 's1',
+        status: 'running',
+        phase: 'agent_running',
+        promptPreview: 'build a report',
+        retryable: false,
+        startedAt: 1000,
+        updatedAt: 1000,
+      });
+
+      expect(useAppStore.getState().sessionStates['s1'].currentRun).toMatchObject({
+        id: 'run1',
+        status: 'running',
+        phase: 'agent_running',
+      });
+    });
+
+    it('should retain the latest recoverable run snapshot', () => {
+      useAppStore.getState().addSession(makeSession('s1'));
+      useAppStore.getState().setLatestRunSnapshot('s1', {
+        id: 'snap1',
+        runId: 'run1',
+        sessionId: 's1',
+        status: 'failed',
+        snapshot: { messages: [{ id: 'm1' }] },
+        createdAt: 2000,
+      });
+
+      expect(useAppStore.getState().sessionStates['s1'].latestRunSnapshot).toMatchObject({
+        id: 'snap1',
+        runId: 'run1',
+        status: 'failed',
+      });
+    });
+  });
+
   describe('cross-session isolation', () => {
     it('should not affect other sessions when updating one', () => {
       useAppStore.getState().addSession(makeSession('s1'));

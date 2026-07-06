@@ -212,6 +212,14 @@ export function useIPC() {
             });
             break;
 
+          case 'run.update':
+            store.setCurrentRun(event.payload.sessionId, event.payload.run);
+            break;
+
+          case 'run.snapshot':
+            store.setLatestRunSnapshot(event.payload.sessionId, event.payload.snapshot);
+            break;
+
           case 'permission.request':
             store.setPendingPermission(event.payload);
             break;

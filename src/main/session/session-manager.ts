@@ -23,6 +23,8 @@ import type {
   TextContent,
   TraceStep,
   FileAttachmentContent,
+  AgentRun,
+  AgentRunSnapshot,
 } from '../../renderer/types';
 import type { DatabaseInstance, TraceStepRow } from '../db/database';
 import { PathResolver } from '../sandbox/path-resolver';
@@ -57,6 +59,9 @@ import {
 } from './session-title-utils';
 import { generateTitleWithClaudeSdk } from '../claude/claude-sdk-one-shot';
 import { buildScheduledTaskTitle } from '../../shared/schedule/task-title';
+import { AgentRunStore, type AgentRunRow, type AgentRunStatus } from '../run/run-store';
+import { buildRunSnapshot } from '../run/run-snapshot';
+import { classifyAgentFailure } from '../claude/tool-failure-classifier';
 
 interface AgentRunner {
   run(session: Session, prompt: string, existingMessages: Message[]): Promise<void>;
@@ -89,6 +94,7 @@ export class SessionManager {
   private sessionTitleAttempts: Set<string> = new Set();
   private titleGenerationTokens: Map<string, symbol> = new Map();
   private messageCache: Map<string, Message[]> = new Map();
+  private runStore?: AgentRunStore;
   private static readonly MAX_CACHE_SIZE = 100;
 
   constructor(
@@ -98,9 +104,17 @@ export class SessionManager {
     extensionManager?: AgentRuntimeExtensionManager
   ) {
     this.db = db;
+    if (db.raw) {
+      try {
+        this.runStore = new AgentRunStore(db.raw);
+      } catch (error) {
+        logWarn('[SessionManager] Failed to initialize run store; continuing without run state:', error);
+      }
+    }
     this.sendToRenderer = (event) => {
       if (event.type === 'trace.step') {
         this.saveTraceStep(event.payload.sessionId, event.payload.step);
+        this.updateActiveRunPhase(event.payload.sessionId, this.phaseFromTraceStep(event.payload.step));
       }
       if (event.type === 'trace.update') {
         this.updateTraceStep(event.payload.stepId, event.payload.updates);
@@ -697,8 +711,41 @@ export class SessionManager {
           });
         }
 
-        // Run the agent
-        await this.agentRunner.run(session, enhancedPrompt, messagesForContext);
+        const run = this.startRun({
+          session,
+          userMessageId: userMessage.id,
+          prompt: enhancedPrompt,
+        });
+        if (run) {
+          this.updateRun(run.id, { phase: 'agent_running' });
+        }
+
+        try {
+          // Run the agent
+          await this.agentRunner.run(session, enhancedPrompt, messagesForContext);
+
+          if (run) {
+            const current = this.runStore?.get(run.id);
+            if (current && current.status !== 'cancelled') {
+              this.runStore?.complete(run.id);
+              this.emitRunUpdate(this.runStore?.get(run.id));
+            }
+            this.saveRunSnapshot(session.id, run.id);
+          }
+        } catch (error) {
+          if (run) {
+            const current = this.runStore?.get(run.id);
+            if (current?.status === 'cancelled') {
+              this.emitRunUpdate(current);
+            } else {
+              const failure = classifyAgentFailure(error);
+              this.runStore?.fail(run.id, failure);
+              this.emitRunUpdate(this.runStore?.get(run.id));
+            }
+            this.saveRunSnapshot(session.id, run.id);
+          }
+          throw error;
+        }
 
         if (this.extensionManager) {
           const stableMessages = this.getMessages(session.id);
@@ -930,6 +977,11 @@ export class SessionManager {
   stopSession(sessionId: string): void {
     log('[SessionManager] Stopping session:', sessionId);
     this.titleGenerationTokens.delete(sessionId);
+    const cancelledRun = this.runStore?.cancelActiveBySession(sessionId);
+    this.emitRunUpdate(cancelledRun);
+    if (cancelledRun) {
+      this.saveRunSnapshot(sessionId, cancelledRun.id);
+    }
     this.agentRunner.cancel(sessionId);
     // Cancel any pending sudo password requests for this session
     for (const [toolUseId, entry] of this.pendingSudoPasswords) {
@@ -947,6 +999,104 @@ export class SessionManager {
     this.promptQueues.delete(sessionId);
     this.messageCache.delete(sessionId);
     this.updateSessionStatus(sessionId, 'idle');
+  }
+
+  private startRun(input: {
+    session: Session;
+    userMessageId: string;
+    prompt: string;
+  }): AgentRunRow | undefined {
+    if (!this.runStore) return undefined;
+    const run = this.runStore.start({
+      sessionId: input.session.id,
+      userMessageId: input.userMessageId,
+      prompt: input.prompt,
+      model: input.session.model,
+    });
+    this.emitRunUpdate(run);
+    return run;
+  }
+
+  private updateRun(runId: string, updates: { status?: AgentRunStatus; phase?: string; model?: string }): void {
+    if (!this.runStore) return;
+    this.runStore.update(runId, updates);
+    this.emitRunUpdate(this.runStore.get(runId));
+  }
+
+  private updateActiveRunPhase(sessionId: string, phase: string | undefined): void {
+    if (!phase || !this.runStore) return;
+    const run = this.runStore.getActiveBySession(sessionId);
+    if (!run || run.phase === phase) return;
+    this.updateRun(run.id, { phase });
+  }
+
+  private phaseFromTraceStep(step: TraceStep): string | undefined {
+    if (step.type === 'tool_call') {
+      return step.toolName ? `tool:${step.toolName}` : 'tool_execution';
+    }
+    if (step.type === 'thinking') {
+      return 'reasoning';
+    }
+    return undefined;
+  }
+
+  private emitRunUpdate(run: AgentRunRow | undefined): void {
+    if (!run) return;
+    this.sendToRenderer({
+      type: 'run.update',
+      payload: { sessionId: run.session_id, run: this.toAgentRun(run) },
+    });
+  }
+
+  private saveRunSnapshot(sessionId: string, runId: string): void {
+    if (!this.runStore) return;
+    const session = this.loadSession(sessionId);
+    const run = this.runStore.get(runId);
+    if (!session || !run) return;
+    const snapshot = this.runStore.saveSnapshot({
+      runId,
+      sessionId,
+      status: run.status,
+      snapshot: buildRunSnapshot({
+        session,
+        run,
+        messages: this.getMessages(sessionId),
+        traceSteps: this.getTraceSteps(sessionId),
+      }),
+    });
+    this.sendToRenderer({
+      type: 'run.snapshot',
+      payload: { sessionId, snapshot: this.toAgentRunSnapshot(snapshot) },
+    });
+  }
+
+  private toAgentRun(run: AgentRunRow): AgentRun {
+    return {
+      id: run.id,
+      sessionId: run.session_id,
+      ...(run.user_message_id ? { userMessageId: run.user_message_id } : {}),
+      status: run.status,
+      phase: run.phase,
+      ...(run.model ? { model: run.model } : {}),
+      promptPreview: run.prompt_preview,
+      ...(run.error_category ? { errorCategory: run.error_category } : {}),
+      ...(run.error_message ? { errorMessage: run.error_message } : {}),
+      retryable: run.retryable === 1,
+      startedAt: run.started_at,
+      updatedAt: run.updated_at,
+      ...(run.ended_at ? { endedAt: run.ended_at } : {}),
+    };
+  }
+
+  private toAgentRunSnapshot(snapshot: import('../run/run-store').AgentRunSnapshot): AgentRunSnapshot {
+    return {
+      id: snapshot.id,
+      runId: snapshot.runId,
+      sessionId: snapshot.sessionId,
+      status: snapshot.status,
+      snapshot: snapshot.snapshot,
+      createdAt: snapshot.createdAt,
+    };
   }
 
   // Delete a session
