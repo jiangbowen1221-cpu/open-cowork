@@ -596,7 +596,9 @@
       "assetName": "maiahman-gilbot-wealth-engine-1.0.0.zip",
       "downloadUrl": "https://dl.cocoloop.cn/bss/skills/maiahman-gilbot-wealth-engine-1.0.0.zip",
       "redistributionLicenseStatus": "unverified",
-      "status": "already_installed"
+      "status": "already_installed",
+      "normalizedSkillWrapper": true,
+      "notes": "Original SKILL.md was not plain Markdown and is preserved in COCOLOOP_ORIGINAL_SKILL.md."
     },
     {
       "id": "15294",
@@ -1337,7 +1339,9 @@
       "assetName": "maiahman-gilbot-wealth-engine-1.0.0.zip",
       "downloadUrl": "https://dl.cocoloop.cn/bss/skills/maiahman-gilbot-wealth-engine-1.0.0.zip",
       "redistributionLicenseStatus": "unverified",
-      "status": "already_installed"
+      "status": "already_installed",
+      "normalizedSkillWrapper": true,
+      "notes": "Original SKILL.md was not plain Markdown and is preserved in COCOLOOP_ORIGINAL_SKILL.md."
     },
     {
       "id": "15294",
