@@ -4,7 +4,7 @@
  * AI query execution engine (1514 lines).
  *
  * Responsibilities:
- * - Runs AI conversations via the Open Cowork agent SDK (createAgentSession)
+ * - Runs AI conversations via the 阿拉丁智能系统 agent SDK (createAgentSession)
  * - Routes providers via pi-ai SDK for model resolution
  * - Bridges MCP tools into SDK ToolDefinition format
  * - Streams responses back as ServerEvents (stream.message, stream.partial, trace.step)
@@ -418,7 +418,7 @@ function buildMcpCustomTools(mcpManager: MCPManager): ToolDefinition[] {
             content: [{ type: 'text' as const, text: normalizedResult.text }],
             details:
               normalizedResult.images.length > 0
-                ? { openCoworkImages: normalizedResult.images }
+                ? { yumaAgentImages: normalizedResult.images }
                 : undefined,
           };
         } catch (err: unknown) {
@@ -786,13 +786,20 @@ ${hints.join('\n')}
     return this.getRuntimeSkillsDir();
   }
 
-  private getUserClaudeSkillsDir(): string {
-    return path.join(app.getPath('home'), '.claude', 'skills');
+  private getExternalUserSkillsDirs(): string[] {
+    const home = app.getPath('home');
+    return [
+      path.join(home, '.claude', 'skills'),
+      path.join(home, '.agents', 'skills'),
+      path.join(home, '.codex', 'skills'),
+    ];
   }
 
-  private syncUserSkillsToAppDir(appSkillsDir: string): void {
-    const userSkillsDir = this.getUserClaudeSkillsDir();
+  private syncUserSkillsFromDir(userSkillsDir: string, appSkillsDir: string): void {
     if (!fs.existsSync(userSkillsDir)) {
+      return;
+    }
+    if (path.resolve(userSkillsDir) === path.resolve(appSkillsDir)) {
       return;
     }
 
@@ -800,6 +807,7 @@ ${hints.join('\n')}
     for (const entry of entries) {
       if (!entry.isDirectory()) continue;
       const sourcePath = path.join(userSkillsDir, entry.name);
+      if (!fs.existsSync(path.join(sourcePath, 'SKILL.md'))) continue;
       const targetPath = path.join(appSkillsDir, entry.name);
 
       if (fs.existsSync(targetPath)) {
@@ -823,6 +831,16 @@ ${hints.join('\n')}
           logWarn('[ClaudeAgentRunner] Failed to import user skill:', entry.name, copyErr);
         }
       }
+    }
+  }
+
+  private syncUserSkillsToAppDir(appSkillsDir: string): void {
+    const seen = new Set<string>();
+    for (const userSkillsDir of this.getExternalUserSkillsDirs()) {
+      const resolved = path.resolve(userSkillsDir);
+      if (seen.has(resolved)) continue;
+      seen.add(resolved);
+      this.syncUserSkillsFromDir(userSkillsDir, appSkillsDir);
     }
   }
 
@@ -898,7 +916,7 @@ ${hints.join('\n')}
     this._skillsAdapter = skillsAdapter;
     this.extensionManager = extensionManager;
 
-    log('[ClaudeAgentRunner] Initialized with Open Cowork agent SDK');
+    log('[ClaudeAgentRunner] Initialized with 阿拉丁智能系统 agent SDK');
     log('[ClaudeAgentRunner] Skills enabled: settingSources=[user, project], Skill tool enabled');
     if (mcpManager) {
       log('[ClaudeAgentRunner] MCP support enabled');
@@ -1714,8 +1732,9 @@ ${hints.join('\n')}
 
       logTiming('after pi-ai model resolution', runStartTime);
 
-      // the agent SDK handles path sandboxing via its own tools
-      const imageCapable = true; // pi-ai models generally support images; let the model handle unsupported cases
+      // Some OpenAI-compatible relays only accept text content blocks. Respect
+      // the resolved model capability so tool/image outputs do not trigger 400s.
+      const imageCapable = Array.isArray(piModel.input) && piModel.input.includes('image');
       const effectiveCwd =
         useSandboxIsolation && sandboxPath ? sandboxPath : workingDir || process.cwd();
 
@@ -1859,6 +1878,7 @@ ${hints.join('\n')}
             prompt,
             existingMessages,
             isColdStart: !cachedSession,
+            emitTraceStep: (step) => this.sendTraceStep(session.id, step),
           })
         : { promptPrefix: undefined, customTools: [] };
 
@@ -2003,7 +2023,7 @@ ${hints.join('\n')}
                 }
 
                 if (!imageCapable) {
-                  serverEnv.OPEN_COWORK_DISABLE_IMAGE_TOOL_OUTPUT = '1';
+                  serverEnv.YUMA_AGENT_DISABLE_IMAGE_TOOL_OUTPUT = '1';
                 }
 
                 // Resolve path placeholders for presets
@@ -2082,7 +2102,7 @@ ${hints.join('\n')}
           };
         });
         log('[ClaudeAgentRunner] Final mcpServers summary:', safeStringify(mcpServersSummary, 2));
-        if (process.env.COWORK_LOG_SDK_MESSAGES_FULL === '1') {
+        if (process.env.YUMA_AGENT_LOG_SDK_MESSAGES_FULL === '1') {
           log('[ClaudeAgentRunner] Final mcpServers config:', safeStringify(mcpServers, 2));
         }
       }
@@ -2098,23 +2118,18 @@ This is an isolated sandbox environment. Use ${VIRTUAL_WORKSPACE_PATH} as the ro
             ? `<workspace_info>Your current workspace is: ${workingDir}</workspace_info>`
             : '';
 
-      const coworkAppendPrompt = [
-        'You are an Open Cowork assistant. Be concise, accurate, and tool-capable.',
+      const yumaAgentAppendPrompt = [
+        'You are an 阿拉丁智能系统 assistant. Be concise, accurate, and tool-capable.',
         `CRITICAL BEHAVIORAL RULES:
 1. CHAT FIRST: By default, respond to the user in plain text within the conversation. Do NOT create, write, or edit files unless the user explicitly asks you to (e.g., "create a file", "write this to...", "edit the code", "save as...", mentions a specific file path, or describes code changes they want applied). For questions, summaries, explanations, analysis, and general conversation — always reply directly in chat text.
 2. When a request is actionable, proceed immediately with reasonable assumptions. If you need clarification, ask briefly in plain text.
 3. For relative time windows like "within two days" in browsing or research tasks, assume the most recent two relevant publication days unless the user explicitly defines another date range.
 4. For bracketed placeholders like [Agent], [Topic], etc., treat the word inside brackets as the literal search keyword unless the user says otherwise.
-5. When given a task, START DOING IT. Do not restate the task, do not list what you will do, do not ask for confirmation. Just execute.`,
+5. When given a task, START DOING IT. Do not restate the task, do not list what you will do, do not ask for confirmation. Just execute.
+6. Artifact output rule: when the user asks for Word/Excel/PDF/PowerPoint, .docx/.xlsx/.pdf/.pptx, a report file, a spreadsheet, a template-based export, or says "导出/生成文件/保存为", create the real requested file(s) in the workspace. Do not answer with Markdown-only unless the user explicitly asks for Markdown. After creating files, verify they exist and include their paths in the final response.
+7. Attachment parsing rule: when attached files include Office documents, PDFs, spreadsheets, images, audio, video, or other binary assets, inspect them with format-aware tools or scripts before drawing conclusions. Do not treat binary files as raw text. For spreadsheets, preserve formulas and check calculations; for PDFs/Office files, extract structured text/tables where possible and state any parsing limits.`,
         workspaceInfoPrompt,
-        `<citation_requirements>
-If your answer uses linkable content from MCP tools, include a "Sources:" section and otherwise use standard Markdown links: [Title](https://claude.ai/chat/URL).
-</citation_requirements>`,
-        `<tool_behavior>
-Tool routing:
-- If user explicitly asks to use Chrome/browser/web navigation, prioritize Chrome MCP tools (mcp__Chrome__*) over generic WebSearch/WebFetch.
-- Use WebSearch/WebFetch only when Chrome MCP is unavailable or the user explicitly asks for generic web search.
-</tool_behavior>`,
+        ...(extensionResult.systemPromptSections || []),
         this.getBundledPathHints(),
       ]
         .filter((section): section is string => Boolean(section && section.trim()))
@@ -2217,7 +2232,7 @@ Tool routing:
         const resourceLoader = new DefaultResourceLoader({
           cwd: effectiveCwd,
           additionalSkillPaths: skillPaths,
-          appendSystemPrompt: coworkAppendPrompt,
+          appendSystemPrompt: yumaAgentAppendPrompt,
         });
         await resourceLoader.reload();
 
@@ -2653,7 +2668,7 @@ Tool routing:
               }
 
               const msg = event.message;
-              if (process.env.COWORK_LOG_SDK_MESSAGES_FULL === '1') {
+              if (process.env.YUMA_AGENT_LOG_SDK_MESSAGES_FULL === '1') {
                 log('[ClaudeAgentRunner] message_end raw message:', safeStringify(msg, 2));
               }
               const resolvedPayload = resolveMessageEndPayload({

@@ -1,6 +1,7 @@
 import type Database from 'better-sqlite3';
 import { randomUUID } from 'node:crypto';
 import type { AgentFailureCategory } from '../claude/tool-failure-classifier';
+import type { TaskKind, WorkflowPhase } from '../workflow/task-workflow';
 
 export type AgentRunStatus =
   | 'queued'
@@ -25,6 +26,10 @@ export interface AgentRunRow {
   started_at: number;
   updated_at: number;
   ended_at: number | null;
+  task_kind: TaskKind | null;
+  workflow_phase: WorkflowPhase | null;
+  workflow_attempt: number;
+  workflow_summary_json: string | null;
 }
 
 export interface AgentRunSnapshotRow {
@@ -50,6 +55,7 @@ export interface StartRunInput {
   userMessageId?: string;
   prompt: string;
   model?: string | null;
+  taskKind?: TaskKind | null;
 }
 
 export interface RunFailureInput {
@@ -63,6 +69,13 @@ export interface SaveSnapshotInput {
   sessionId: string;
   status: AgentRunStatus;
   snapshot: unknown;
+}
+
+export interface UpdateWorkflowInput {
+  taskKind?: TaskKind | null;
+  workflowPhase?: WorkflowPhase | null;
+  workflowAttempt?: number;
+  workflowSummary?: unknown;
 }
 
 function previewPrompt(prompt: string): string {
@@ -85,9 +98,27 @@ export function ensureAgentRunSchema(database: Database.Database): void {
       started_at INTEGER NOT NULL,
       updated_at INTEGER NOT NULL,
       ended_at INTEGER,
+      task_kind TEXT,
+      workflow_phase TEXT,
+      workflow_attempt INTEGER NOT NULL DEFAULT 0,
+      workflow_summary_json TEXT,
       FOREIGN KEY (session_id) REFERENCES sessions(id) ON DELETE CASCADE
     )
   `);
+
+  for (const statement of [
+    'ALTER TABLE agent_runs ADD COLUMN task_kind TEXT',
+    'ALTER TABLE agent_runs ADD COLUMN workflow_phase TEXT',
+    'ALTER TABLE agent_runs ADD COLUMN workflow_attempt INTEGER NOT NULL DEFAULT 0',
+    'ALTER TABLE agent_runs ADD COLUMN workflow_summary_json TEXT',
+  ]) {
+    try {
+      database.exec(statement);
+    } catch {
+      // Existing installs may already have the column. SQLite has no broad
+      // ADD COLUMN IF NOT EXISTS support, so duplicate-column errors are safe.
+    }
+  }
 
   database.exec(`
     CREATE TABLE IF NOT EXISTS run_snapshots (
@@ -134,14 +165,19 @@ export class AgentRunStore {
       started_at: now,
       updated_at: now,
       ended_at: null,
+      task_kind: input.taskKind ?? null,
+      workflow_phase: input.taskKind && input.taskKind !== 'general' ? 'plan' : null,
+      workflow_attempt: 0,
+      workflow_summary_json: null,
     };
 
     this.database
       .prepare(
         `INSERT INTO agent_runs (
           id, session_id, user_message_id, status, phase, model, prompt_preview,
-          error_category, error_message, retryable, started_at, updated_at, ended_at
-        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+          error_category, error_message, retryable, started_at, updated_at, ended_at,
+          task_kind, workflow_phase, workflow_attempt, workflow_summary_json
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
       )
       .run(
         run.id,
@@ -156,7 +192,11 @@ export class AgentRunStore {
         run.retryable,
         run.started_at,
         run.updated_at,
-        run.ended_at
+        run.ended_at,
+        run.task_kind,
+        run.workflow_phase,
+        run.workflow_attempt,
+        run.workflow_summary_json
       );
 
     return run;
@@ -193,6 +233,34 @@ export class AgentRunStore {
         updates.status ?? existing.status,
         updates.phase ?? existing.phase,
         updates.model ?? existing.model,
+        Date.now(),
+        id
+      );
+  }
+
+  updateWorkflow(id: string, updates: UpdateWorkflowInput): void {
+    const existing = this.get(id);
+    if (!existing) return;
+    const workflowSummary =
+      updates.workflowSummary === undefined
+        ? existing.workflow_summary_json
+        : JSON.stringify(updates.workflowSummary);
+
+    this.database
+      .prepare(
+        `UPDATE agent_runs
+         SET task_kind = ?,
+             workflow_phase = ?,
+             workflow_attempt = ?,
+             workflow_summary_json = ?,
+             updated_at = ?
+         WHERE id = ?`
+      )
+      .run(
+        updates.taskKind === undefined ? existing.task_kind : updates.taskKind,
+        updates.workflowPhase === undefined ? existing.workflow_phase : updates.workflowPhase,
+        updates.workflowAttempt === undefined ? existing.workflow_attempt : updates.workflowAttempt,
+        workflowSummary,
         Date.now(),
         id
       );

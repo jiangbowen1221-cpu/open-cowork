@@ -4,8 +4,13 @@ import path from 'node:path';
 
 const agentRunnerPath = path.resolve(process.cwd(), 'src/main/claude/agent-runner.ts');
 const agentRunnerContent = readFileSync(agentRunnerPath, 'utf8');
+const runtimeConfigPath = path.resolve(
+  process.cwd(),
+  'src/main/runtime/runtime-config-extension.ts'
+);
+const runtimeConfigContent = readFileSync(runtimeConfigPath, 'utf8');
 
-describe('ClaudeAgentRunner Open Cowork SDK integration', () => {
+describe('ClaudeAgentRunner 驭马智能体 SDK integration', () => {
   it('avoids dynamic re-import shadowing for config store singletons', () => {
     expect(agentRunnerContent).toContain(
       "import { mcpConfigStore } from '../mcp/mcp-config-store'"
@@ -24,9 +29,10 @@ describe('ClaudeAgentRunner Open Cowork SDK integration', () => {
   });
 
   it('uses standard markdown link guidance for sources citations', () => {
-    expect(agentRunnerContent).toContain(
+    expect(runtimeConfigContent).toContain(
       'otherwise use standard Markdown links: [Title](https://claude.ai/chat/URL)'
     );
+    expect(agentRunnerContent).toContain('...(extensionResult.systemPromptSections || [])');
   });
 
   it('avoids duplicating the current user prompt in contextual history assembly', () => {
@@ -41,7 +47,9 @@ describe('ClaudeAgentRunner Open Cowork SDK integration', () => {
 
   it('keeps MCP server logging compact unless full debug logging is enabled', () => {
     expect(agentRunnerContent).toContain("log('[ClaudeAgentRunner] Final mcpServers summary:'");
-    expect(agentRunnerContent).toContain("if (process.env.COWORK_LOG_SDK_MESSAGES_FULL === '1') {");
+    expect(agentRunnerContent).toContain(
+      "if (process.env.YUMA_AGENT_LOG_SDK_MESSAGES_FULL === '1') {"
+    );
     expect(agentRunnerContent).toContain("log('[ClaudeAgentRunner] Final mcpServers config:'");
   });
 
@@ -52,7 +60,9 @@ describe('ClaudeAgentRunner Open Cowork SDK integration', () => {
     );
     expect(agentRunnerContent).toContain("'[ClaudeAgentRunner] Event: message_end'");
     expect(agentRunnerContent).toContain('messageUpdateCounts: getStreamEventSummary()');
-    expect(agentRunnerContent).toContain("if (process.env.COWORK_LOG_SDK_MESSAGES_FULL === '1') {");
+    expect(agentRunnerContent).toContain(
+      "if (process.env.YUMA_AGENT_LOG_SDK_MESSAGES_FULL === '1') {"
+    );
     expect(agentRunnerContent).toContain("'[ClaudeAgentRunner] message_end raw message:'");
   });
 
@@ -67,7 +77,7 @@ describe('ClaudeAgentRunner Open Cowork SDK integration', () => {
 
   it('uses pi DefaultResourceLoader with additionalSkillPaths and appendSystemPrompt', () => {
     expect(agentRunnerContent).toContain('additionalSkillPaths: skillPaths');
-    expect(agentRunnerContent).toContain('appendSystemPrompt: coworkAppendPrompt');
+    expect(agentRunnerContent).toContain('appendSystemPrompt: yumaAgentAppendPrompt');
     expect(agentRunnerContent).not.toContain('systemPromptOverride');
   });
 
@@ -111,6 +121,13 @@ describe('ClaudeAgentRunner Open Cowork SDK integration', () => {
     expect(agentRunnerContent).not.toContain(": JSON.stringify(event.result || '');");
   });
 
+  it('uses resolved model image capability instead of assuming all providers support images', () => {
+    expect(agentRunnerContent).toContain(
+      "const imageCapable = Array.isArray(piModel.input) && piModel.input.includes('image');"
+    );
+    expect(agentRunnerContent).not.toContain('const imageCapable = true');
+  });
+
   it('persists assistant model metadata for pi-ai thinking replay', () => {
     expect(agentRunnerContent).toContain('api: piModel.api');
     expect(agentRunnerContent).toContain('provider: piModel.provider');
@@ -129,5 +146,12 @@ describe('ClaudeAgentRunner Open Cowork SDK integration', () => {
       'Do NOT create, write, or edit files unless the user explicitly asks'
     );
     expect(agentRunnerContent).toContain('START DOING IT');
+  });
+
+  it('requires real Office/report artifacts and format-aware attachment parsing when requested', () => {
+    expect(agentRunnerContent).toContain('Artifact output rule');
+    expect(agentRunnerContent).toContain('Do not answer with Markdown-only');
+    expect(agentRunnerContent).toContain('Attachment parsing rule');
+    expect(agentRunnerContent).toContain('format-aware tools or scripts');
   });
 });

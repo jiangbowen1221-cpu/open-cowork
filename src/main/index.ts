@@ -12,6 +12,7 @@
  * Dependencies: session-manager, config-store, mcp-manager, sandbox-adapter,
  *               skills-manager, scheduled-task-manager, nav-server, remote-manager
  */
+import './app-paths';
 import { app, BrowserWindow, ipcMain, dialog, shell, Menu, nativeTheme, Tray } from 'electron';
 import { join, resolve, dirname, isAbsolute, basename } from 'path';
 import * as fs from 'fs';
@@ -24,7 +25,13 @@ import { PluginCatalogService } from './skills/plugin-catalog-service';
 import { PluginRuntimeService } from './skills/plugin-runtime-service';
 import { MemoryService } from './memory/memory-service';
 import { MemoryExtension } from './memory/memory-extension';
+import { LicenseService } from './license/license-service';
+import { KnowledgeService } from './enterprise/knowledge-service';
+import { KnowledgeExtension } from './enterprise/knowledge-extension';
+import { AlertWorkflowService } from './enterprise/alert-workflow-service';
+import { ReportTemplateService } from './enterprise/report-template-service';
 import { AgentRuntimeExtensionManager } from './extensions/agent-runtime-extension-manager';
+import { createDefaultRuntimeConfigExtension } from './runtime/runtime-config-extension';
 import {
   configStore,
   getPiAiModelPresets,
@@ -34,7 +41,11 @@ import {
 } from './config/config-store';
 import { runConfigApiTest } from './config/config-test-routing';
 import { listOllamaModels } from './config/ollama-api';
-import { setPermissionRules } from './config/permission-rules-store';
+import {
+  getPermissionMode,
+  setPermissionMode,
+  setPermissionRules,
+} from './config/permission-rules-store';
 import { mcpConfigStore } from './mcp/mcp-config-store';
 import { getSandboxAdapter, shutdownSandbox } from './sandbox/sandbox-adapter';
 import { SandboxSync } from './sandbox/sandbox-sync';
@@ -87,6 +98,14 @@ import {
 } from './utils/logger';
 import { listRecentWorkspaceFiles } from './utils/recent-workspace-files';
 import { buildDiagnosticsSummary } from './utils/diagnostics-summary';
+import type {
+  AlertIngestInput,
+  AlertRule,
+  KnowledgeImportInput,
+  KnowledgePermission,
+  ReportGenerationInput,
+  ReportTemplateImportInput,
+} from '../shared/enterprise-types';
 
 // Current working directory (persisted between sessions)
 let currentWorkingDir: string | null = null;
@@ -109,13 +128,53 @@ if (configStore.isConfigured()) {
 
 // Disable hardware acceleration for better compatibility
 app.disableHardwareAcceleration();
+if (process.platform === 'win32') {
+  app.setAppUserModelId('com.yumaagent.app');
+}
 
 let mainWindow: BrowserWindow | null = null;
 let sessionManager: SessionManager | null = null;
 let skillsManager: SkillsManager | null = null;
 let pluginRuntimeService: PluginRuntimeService | null = null;
 let memoryService: MemoryService | null = null;
+let licenseService: LicenseService | null = null;
+let knowledgeService: KnowledgeService | null = null;
+let alertWorkflowService: AlertWorkflowService | null = null;
+let reportTemplateService: ReportTemplateService | null = null;
 let scheduledTaskManager: ScheduledTaskManager | null = null;
+
+async function renderReportPdfWithElectron(html: string, outputPath: string): Promise<void> {
+  const pdfWindow = new BrowserWindow({
+    show: false,
+    width: 900,
+    height: 1200,
+    webPreferences: {
+      sandbox: true,
+      contextIsolation: true,
+      nodeIntegration: false,
+    },
+  });
+
+  try {
+    await pdfWindow.loadURL(`data:text/html;charset=utf-8,${encodeURIComponent(html)}`);
+    const pdfBuffer = await pdfWindow.webContents.printToPDF({
+      printBackground: true,
+      pageSize: 'A4',
+      margins: {
+        marginType: 'custom',
+        top: 0.45,
+        bottom: 0.45,
+        left: 0.45,
+        right: 0.45,
+      },
+    });
+    fs.writeFileSync(outputPath, pdfBuffer);
+  } finally {
+    if (!pdfWindow.isDestroyed()) {
+      pdfWindow.destroy();
+    }
+  }
+}
 
 function sanitizeDiagnosticBaseUrl(value: string | undefined): string | null {
   if (!value) {
@@ -283,14 +342,9 @@ function buildMacMenu() {
 function setupTray() {
   if (tray) return;
 
-  // Use .ico on Windows for proper multi-resolution tray support; fall back to .png if absent
-  const iconName =
-    process.platform === 'darwin'
-      ? 'tray-iconTemplate.png'
-      : process.platform === 'win32'
-        ? 'tray-icon.ico'
-        : 'tray-icon.png';
-  // TODO: create resources/tray-icon.ico from tray-icon.png for full Windows tray fidelity
+  // Use the colored brand icon everywhere. A *Template.png tray asset renders as
+  // a monochrome mask on macOS, which hides the provided neon icon.
+  const iconName = process.platform === 'win32' ? 'tray-icon.ico' : 'tray-icon.png';
   const iconPath = app.isPackaged
     ? join(process.resourcesPath, iconName)
     : join(__dirname, '../../resources', iconName);
@@ -310,7 +364,7 @@ function setupTray() {
   }
 
   tray = new Tray(resolvedIconPath);
-  tray.setToolTip('Open Cowork');
+  tray.setToolTip('阿拉丁智能系统');
 
   const contextMenu = Menu.buildFromTemplate([
     {
@@ -541,6 +595,7 @@ function createWindow() {
       payload: {
         isConfigured,
         config: configStore.getAll(),
+        permissionMode: getPermissionMode(),
       },
     });
 
@@ -809,10 +864,10 @@ app
     setDevLogsEnabled(enableDevLogs);
 
     // Log environment variables for debugging
-    log('=== Open Cowork Starting ===');
+    log('=== 阿拉丁智能系统 Starting ===');
     log('Config file:', configStore.getPath());
     log('Is configured:', configStore.isConfigured());
-    log('[Runtime] Using Open Cowork agent SDK for all providers');
+    log('[Runtime] Using 阿拉丁智能系统 agent SDK for all providers');
     log('Developer logs:', enableDevLogs ? 'Enabled' : 'Disabled');
     log('Environment Variables:');
     log('  ANTHROPIC_AUTH_TOKEN:', process.env.ANTHROPIC_AUTH_TOKEN ? '✓ Set' : '✗ Not set');
@@ -833,14 +888,48 @@ app
 
     // Initialize database
     const db = initDatabase();
+    licenseService = new LicenseService();
 
     pluginRuntimeService = new PluginRuntimeService(new PluginCatalogService());
     memoryService = new MemoryService(db);
-    const extensionManager = new AgentRuntimeExtensionManager([new MemoryExtension(memoryService)]);
+    knowledgeService = new KnowledgeService();
+    reportTemplateService = new ReportTemplateService({
+      pdfRenderer: renderReportPdfWithElectron,
+    });
+    void knowledgeService.seedDemoAssets().catch((error) => {
+      logError('[Enterprise] Failed to seed knowledge demo data:', error);
+    });
+    const extensionManager = new AgentRuntimeExtensionManager([
+      createDefaultRuntimeConfigExtension(),
+      new MemoryExtension(memoryService),
+      new KnowledgeExtension(knowledgeService),
+    ]);
 
     // Initialize session manager before creating an interactive window.
     // This avoids session.start racing the startup path and hitting a null manager.
     sessionManager = new SessionManager(db, sendToRenderer, pluginRuntimeService, extensionManager);
+    alertWorkflowService = new AlertWorkflowService({
+      executeWorkflow: async (event, rule, prompt) => {
+        if (!sessionManager) throw new Error('Session manager not initialized');
+        const knowledgeHint =
+          rule.knowledgeBaseIds.length > 0
+            ? `\n\n优先检索知识库 ID：${rule.knowledgeBaseIds.join(', ')}`
+            : '';
+        const session = await sessionManager.startSession(
+          `告警诊断：${event.title}`,
+          `${prompt}${knowledgeHint}`,
+          currentWorkingDir || undefined
+        );
+        sendToRenderer({
+          type: 'session.update',
+          payload: { sessionId: session.id, updates: session },
+        });
+        return session.id;
+      },
+    });
+    void alertWorkflowService.seedDemo().catch((error) => {
+      logError('[Enterprise] Failed to seed alert demo data:', error);
+    });
     skillsManager = new SkillsManager(db, {
       getConfiguredGlobalSkillsPath: () => configStore.get('globalSkillsPath') || '',
       setConfiguredGlobalSkillsPath: (nextPath: string) => {
@@ -904,6 +993,10 @@ app
     if (!isDev) {
       import('electron-updater')
         .then(({ autoUpdater }) => {
+          if (!autoUpdater?.checkForUpdatesAndNotify) {
+            log('[AutoUpdater] electron-updater loaded without autoUpdater API; skipping check');
+            return;
+          }
           autoUpdater.checkForUpdatesAndNotify().catch((err: unknown) => {
             log('[AutoUpdater] Update check failed:', err);
           });
@@ -1007,7 +1100,7 @@ app
   .catch((error) => {
     logError('[App] Startup failed:', error);
     const message = error instanceof Error ? error.message : 'Unknown startup error';
-    dialog.showErrorBox('Open Cowork 启动失败', `${message}\n\n请查看日志获取更多信息。`);
+    dialog.showErrorBox('阿拉丁智能系统 启动失败', `${message}\n\n请查看日志获取更多信息。`);
     app.quit();
   });
 
@@ -1173,6 +1266,21 @@ ipcMain.handle('get-version', () => {
     return 'unknown';
   }
 });
+
+function getLicenseService(): LicenseService {
+  if (!licenseService) {
+    licenseService = new LicenseService();
+  }
+  return licenseService;
+}
+
+ipcMain.handle('license.getStatus', () => getLicenseService().getStatus());
+
+ipcMain.handle('license.activate', (_event, licenseKey: string) =>
+  getLicenseService().activate(licenseKey)
+);
+
+ipcMain.handle('license.deactivate', () => getLicenseService().deactivate());
 
 ipcMain.handle('system.getTheme', () => {
   try {
@@ -1456,6 +1564,7 @@ const syncConfigAfterMutation = async (previousConfig: AppConfig) => {
     payload: {
       isConfigured,
       config: updatedConfig,
+      permissionMode: getPermissionMode(),
     },
   });
   log('[Config] Notified renderer of config update, isConfigured:', isConfigured);
@@ -1700,6 +1809,40 @@ ipcMain.handle('skills.install', async (_event, skillPath: string) => {
   }
 });
 
+ipcMain.handle(
+  'skills.installFromUrl',
+  async (_event, input: { url: string; name?: string; description?: string }) => {
+    try {
+      if (!skillsManager) {
+        throw new Error('SkillsManager not initialized');
+      }
+      const result = await skillsManager.installSkillFromUrl(input);
+      sessionManager?.invalidateSkillsSetup();
+      return result;
+    } catch (error) {
+      logError('[Skills] Error installing skill from URL:', error);
+      throw error;
+    }
+  }
+);
+
+ipcMain.handle(
+  'skills.createFromText',
+  async (_event, input: { name: string; description?: string; sourceText: string }) => {
+    try {
+      if (!skillsManager) {
+        throw new Error('SkillsManager not initialized');
+      }
+      const result = await skillsManager.createSkillFromText(input);
+      sessionManager?.invalidateSkillsSetup();
+      return result;
+    } catch (error) {
+      logError('[Skills] Error creating skill from text:', error);
+      throw error;
+    }
+  }
+);
+
 ipcMain.handle('skills.delete', async (_event, skillId: string) => {
   try {
     if (!skillsManager) {
@@ -1741,6 +1884,32 @@ ipcMain.handle('skills.validate', async (_event, skillPath: string) => {
   }
 });
 
+ipcMain.handle('skills.readPrompt', async (_event, skillId: string) => {
+  try {
+    if (!skillsManager) {
+      throw new Error('SkillsManager not initialized');
+    }
+    return await skillsManager.readSkillPrompt(skillId);
+  } catch (error) {
+    logError('[Skills] Error reading skill prompt:', error);
+    throw error;
+  }
+});
+
+ipcMain.handle('skills.updatePrompt', async (_event, skillId: string, content: string) => {
+  try {
+    if (!skillsManager) {
+      throw new Error('SkillsManager not initialized');
+    }
+    const result = await skillsManager.updateSkillPrompt(skillId, content);
+    sessionManager?.invalidateSkillsSetup();
+    return result;
+  } catch (error) {
+    logError('[Skills] Error updating skill prompt:', error);
+    throw error;
+  }
+});
+
 ipcMain.handle('skills.getStoragePath', async () => {
   try {
     if (!skillsManager) {
@@ -1763,6 +1932,7 @@ ipcMain.handle('skills.setStoragePath', async (_event, targetPath: string, migra
     payload: {
       isConfigured: configStore.isConfigured(),
       config: configStore.getAll(),
+      permissionMode: getPermissionMode(),
     },
   });
   return { success: true, ...result };
@@ -2103,7 +2273,7 @@ ipcMain.handle('logs.export', async () => {
     // Show save dialog
     const result = await dialog.showSaveDialog(mainWindow!, {
       title: 'Export Logs',
-      defaultPath: `opencowork-logs-${new Date().toISOString().split('T')[0]}.zip`,
+      defaultPath: `yumaagent-logs-${new Date().toISOString().split('T')[0]}.zip`,
       filters: [
         { name: 'ZIP Archive', extensions: ['zip'] },
         { name: 'All Files', extensions: ['*'] },
@@ -2180,7 +2350,7 @@ ipcMain.handle('logs.export', async () => {
       });
       archive.append(
         [
-          'Open Cowork diagnostic bundle',
+          '阿拉丁智能系统 diagnostic bundle',
           `Exported at: ${diagnosticsSummary.exportedAt}`,
           '',
           'Included files:',
@@ -2586,9 +2756,140 @@ ipcMain.handle('memory.setEnabled', (_event, enabled: boolean) => {
     payload: {
       isConfigured: configStore.isConfigured(),
       config: configStore.getAll(),
+      permissionMode: getPermissionMode(),
     },
   });
   return result;
+});
+
+ipcMain.handle('knowledge.getOverview', () => {
+  if (!knowledgeService) throw new Error('Knowledge service not initialized');
+  return knowledgeService.getOverview();
+});
+
+ipcMain.handle('knowledge.listBases', () => {
+  if (!knowledgeService) throw new Error('Knowledge service not initialized');
+  return knowledgeService.listKnowledgeBases();
+});
+
+ipcMain.handle(
+  'knowledge.createBase',
+  (_event, input: { name: string; description?: string; tags?: string[] }) => {
+    if (!knowledgeService) throw new Error('Knowledge service not initialized');
+    return knowledgeService.createKnowledgeBase(input);
+  }
+);
+
+ipcMain.handle(
+  'knowledge.listDocuments',
+  (_event, knowledgeBaseId?: string, role?: KnowledgePermission) => {
+    if (!knowledgeService) throw new Error('Knowledge service not initialized');
+    return knowledgeService.listDocuments(knowledgeBaseId, role);
+  }
+);
+
+ipcMain.handle('knowledge.importDocument', (_event, input: KnowledgeImportInput) => {
+  if (!knowledgeService) throw new Error('Knowledge service not initialized');
+  const result = knowledgeService.importDocument(input);
+  sessionManager?.clearAllCachedAgentSessions();
+  return result;
+});
+
+ipcMain.handle('knowledge.deleteDocument', (_event, documentId: string) => {
+  if (!knowledgeService) throw new Error('Knowledge service not initialized');
+  return { success: knowledgeService.deleteDocument(documentId) };
+});
+
+ipcMain.handle(
+  'knowledge.updateDocument',
+  (
+    _event,
+    documentId: string,
+    updates: {
+      name?: string;
+      version?: string;
+      source?: string;
+      permissions?: KnowledgePermission[];
+      tags?: string[];
+    }
+  ) => {
+    if (!knowledgeService) throw new Error('Knowledge service not initialized');
+    return knowledgeService.updateDocument(documentId, updates);
+  }
+);
+
+ipcMain.handle(
+  'knowledge.search',
+  (
+    _event,
+    input: {
+      query: string;
+      knowledgeBaseIds?: string[];
+      role?: KnowledgePermission;
+      limit?: number;
+    }
+  ) => {
+    if (!knowledgeService) throw new Error('Knowledge service not initialized');
+    return knowledgeService.search(input);
+  }
+);
+
+ipcMain.handle('knowledge.seedDemo', () => {
+  if (!knowledgeService) throw new Error('Knowledge service not initialized');
+  return knowledgeService.seedDemoAssets();
+});
+
+ipcMain.handle('reportTemplates.getOverview', () => {
+  if (!reportTemplateService) throw new Error('Report template service not initialized');
+  return reportTemplateService.getOverview();
+});
+
+ipcMain.handle('reportTemplates.list', () => {
+  if (!reportTemplateService) throw new Error('Report template service not initialized');
+  return reportTemplateService.listTemplates();
+});
+
+ipcMain.handle('reportTemplates.seedBuiltins', () => {
+  if (!reportTemplateService) throw new Error('Report template service not initialized');
+  return reportTemplateService.seedBuiltinTemplates();
+});
+
+ipcMain.handle('reportTemplates.import', (_event, input: ReportTemplateImportInput) => {
+  if (!reportTemplateService) throw new Error('Report template service not initialized');
+  return reportTemplateService.importTemplate(input);
+});
+
+ipcMain.handle('reportTemplates.generate', async (_event, input: ReportGenerationInput) => {
+  if (!reportTemplateService) throw new Error('Report template service not initialized');
+  return reportTemplateService.generateReport(input);
+});
+
+ipcMain.handle('alerts.listEvents', () => {
+  if (!alertWorkflowService) throw new Error('Alert workflow service not initialized');
+  return alertWorkflowService.listEvents();
+});
+
+ipcMain.handle('alerts.listRules', () => {
+  if (!alertWorkflowService) throw new Error('Alert workflow service not initialized');
+  return alertWorkflowService.listRules();
+});
+
+ipcMain.handle(
+  'alerts.saveRule',
+  (_event, input: Omit<AlertRule, 'id' | 'createdAt' | 'updatedAt'> & { id?: string }) => {
+    if (!alertWorkflowService) throw new Error('Alert workflow service not initialized');
+    return alertWorkflowService.saveRule(input);
+  }
+);
+
+ipcMain.handle('alerts.ingest', async (_event, input: AlertIngestInput) => {
+  if (!alertWorkflowService) throw new Error('Alert workflow service not initialized');
+  return alertWorkflowService.ingest(input);
+});
+
+ipcMain.handle('alerts.seedDemo', async () => {
+  if (!alertWorkflowService) throw new Error('Alert workflow service not initialized');
+  return alertWorkflowService.seedDemo();
 });
 
 ipcMain.handle('logs.write', (_event, level: 'info' | 'warn' | 'error', args: unknown[]) => {
@@ -2710,6 +3011,9 @@ async function handleClientEvent(event: ClientEvent): Promise<unknown> {
     case 'session.stop':
       return sm.stopSession(event.payload.sessionId);
 
+    case 'session.rename':
+      return sm.renameSession(event.payload.sessionId, event.payload.title);
+
     case 'session.delete':
       return sm.deleteSession(event.payload.sessionId);
 
@@ -2789,6 +3093,7 @@ async function handleClientEvent(event: ClientEvent): Promise<unknown> {
           payload: {
             isConfigured: configStore.isConfigured(),
             config: configStore.getAll(),
+            permissionMode: getPermissionMode(),
           },
         });
       }
@@ -2797,6 +3102,9 @@ async function handleClientEvent(event: ClientEvent): Promise<unknown> {
         setPermissionRules(
           (event.payload as { permissionRules: PermissionRule[] }).permissionRules
         );
+      }
+      if (typeof (event.payload as { permissionMode?: unknown }).permissionMode === 'string') {
+        setPermissionMode((event.payload as { permissionMode: string }).permissionMode);
       }
       return null;
 

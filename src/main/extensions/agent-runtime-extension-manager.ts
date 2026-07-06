@@ -4,6 +4,8 @@ import type {
   AfterSessionRunContext,
   BeforeSessionRunContext,
   BeforeSessionRunResult,
+  RuntimeEngineHint,
+  RuntimeProviderPatch,
   SessionDeletedContext,
 } from './agent-runtime-extension';
 import { logError, logWarn } from '../utils/logger';
@@ -33,9 +35,16 @@ export class AgentRuntimeExtensionManager {
     this.extensions.push(extension);
   }
 
+  getEngineHints(): RuntimeEngineHint[] {
+    return this.extensions.flatMap((extension) => extension.engineHints || []);
+  }
+
   async beforeSessionRun(context: BeforeSessionRunContext): Promise<BeforeSessionRunResult> {
     const promptPrefixes: string[] = [];
     const customTools: AgentRuntimeCustomTool[] = [];
+    const systemPromptSections: string[] = [];
+    const providerPatches: RuntimeProviderPatch[] = [];
+    const engineHints: RuntimeEngineHint[] = [];
 
     for (const extension of this.extensions) {
       if (!extension.beforeSessionRun) {
@@ -52,6 +61,17 @@ export class AgentRuntimeExtensionManager {
         if (result.customTools?.length) {
           customTools.push(...result.customTools);
         }
+        if (result.systemPromptSections?.length) {
+          systemPromptSections.push(
+            ...result.systemPromptSections.filter((section) => section.trim())
+          );
+        }
+        if (result.providerPatches?.length) {
+          providerPatches.push(...result.providerPatches);
+        }
+        if (result.engineHints?.length) {
+          engineHints.push(...result.engineHints);
+        }
       } catch (error) {
         logError(
           `[AgentRuntimeExtensionManager] beforeSessionRun failed for ${extension.name}:`,
@@ -63,6 +83,9 @@ export class AgentRuntimeExtensionManager {
     return {
       promptPrefix: promptPrefixes.join('\n\n').trim() || undefined,
       customTools: mergeCustomTools(customTools),
+      systemPromptSections,
+      providerPatches,
+      engineHints,
     };
   }
 

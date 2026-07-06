@@ -64,6 +64,42 @@ describe('AgentRunStore', () => {
       runId: run.id,
     });
   });
+
+  it('persists task workflow metadata on a run', () => {
+    const store = createStore();
+    const run = store.start({
+      sessionId: 's1',
+      prompt: '画一个 CAD 安装板',
+      taskKind: 'cad',
+    });
+
+    expect(store.get(run.id)).toMatchObject({
+      task_kind: 'cad',
+      workflow_phase: 'plan',
+      workflow_attempt: 0,
+    });
+
+    store.updateWorkflow(run.id, {
+      workflowPhase: 'verify',
+      workflowAttempt: 1,
+      workflowSummary: {
+        generatedFiles: ['plate.step'],
+        previewFiles: ['plate.png'],
+        missing: [],
+      },
+    });
+
+    expect(store.get(run.id)).toMatchObject({
+      task_kind: 'cad',
+      workflow_phase: 'verify',
+      workflow_attempt: 1,
+    });
+    expect(JSON.parse(String(store.get(run.id)?.workflow_summary_json))).toMatchObject({
+      generatedFiles: ['plate.step'],
+      previewFiles: ['plate.png'],
+      missing: [],
+    });
+  });
 });
 
 type RunRow = Record<string, unknown>;
@@ -94,6 +130,10 @@ function createFakeDatabase() {
               started_at,
               updated_at,
               ended_at,
+              task_kind,
+              workflow_phase,
+              workflow_attempt,
+              workflow_summary_json,
             ] = args;
             runs.set(String(id), {
               id,
@@ -109,6 +149,10 @@ function createFakeDatabase() {
               started_at,
               updated_at,
               ended_at,
+              task_kind,
+              workflow_phase,
+              workflow_attempt,
+              workflow_summary_json,
             });
             return;
           }
@@ -154,6 +198,25 @@ function createFakeDatabase() {
               retryable: 0,
               updated_at,
               ended_at,
+            });
+            return;
+          }
+
+          if (normalized.startsWith('UPDATE agent_runs SET task_kind = ?')) {
+            const [
+              task_kind,
+              workflow_phase,
+              workflow_attempt,
+              workflow_summary_json,
+              updated_at,
+              id,
+            ] = args;
+            Object.assign(runs.get(String(id)) ?? {}, {
+              task_kind,
+              workflow_phase,
+              workflow_attempt,
+              workflow_summary_json,
+              updated_at,
             });
             return;
           }

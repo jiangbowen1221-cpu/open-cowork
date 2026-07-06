@@ -62,6 +62,15 @@ import { buildScheduledTaskTitle } from '../../shared/schedule/task-title';
 import { AgentRunStore, type AgentRunRow, type AgentRunStatus } from '../run/run-store';
 import { buildRunSnapshot } from '../run/run-snapshot';
 import { classifyAgentFailure } from '../claude/tool-failure-classifier';
+import { RunnerAgentEngine, type AgentEngine, type AgentEngineName } from '../engine/agent-engine';
+import { chooseAgentEngine } from '../engine/agent-engine-router';
+import {
+  buildWorkflowPromptPrefix,
+  classifyTaskKind,
+  getWorkflowPolicy,
+  type TaskKind,
+} from '../workflow/task-workflow';
+import { evaluateCadWorkflow } from '../workflow/cad-workflow';
 
 interface AgentRunner {
   run(session: Session, prompt: string, existingMessages: Message[]): Promise<void>;
@@ -79,6 +88,7 @@ export class SessionManager {
   private pathResolver: PathResolver;
   private sandboxAdapter: SandboxAdapter;
   private agentRunner!: AgentRunner;
+  private agentEngines: Map<AgentEngineName, AgentEngine> = new Map();
   private mcpManager: MCPManager;
   private pluginRuntimeService?: PluginRuntimeService;
   private extensionManager?: AgentRuntimeExtensionManager;
@@ -108,13 +118,19 @@ export class SessionManager {
       try {
         this.runStore = new AgentRunStore(db.raw);
       } catch (error) {
-        logWarn('[SessionManager] Failed to initialize run store; continuing without run state:', error);
+        logWarn(
+          '[SessionManager] Failed to initialize run store; continuing without run state:',
+          error
+        );
       }
     }
     this.sendToRenderer = (event) => {
       if (event.type === 'trace.step') {
         this.saveTraceStep(event.payload.sessionId, event.payload.step);
-        this.updateActiveRunPhase(event.payload.sessionId, this.phaseFromTraceStep(event.payload.step));
+        this.updateActiveRunPhase(
+          event.payload.sessionId,
+          this.phaseFromTraceStep(event.payload.step)
+        );
       }
       if (event.type === 'trace.update') {
         this.updateTraceStep(event.payload.stepId, event.payload.updates);
@@ -141,8 +157,38 @@ export class SessionManager {
    * Can be called to recreate runner when config changes
    */
   private createAgentRunner(): void {
-    this.agentRunner = this.createClaudeAgentRunner();
-    log('[SessionManager] Using Open Cowork agent runner');
+    const runner = this.createClaudeAgentRunner();
+    this.agentRunner = runner;
+    this.agentEngines = new Map([['pi', new RunnerAgentEngine('pi', runner)]]);
+    log('[SessionManager] Using 阿拉丁智能系统 agent runner');
+  }
+
+  private getAgentEngine(taskKind: TaskKind): AgentEngine {
+    const engineName = chooseAgentEngine({
+      taskKind,
+      engineHints: this.extensionManager?.getEngineHints(),
+    });
+    const selected = this.agentEngines.get(engineName);
+    if (selected) {
+      return selected;
+    }
+    logWarn(`[SessionManager] Agent engine ${engineName} is not registered; falling back to pi`);
+    const fallback = this.agentEngines.get('pi');
+    if (fallback) {
+      return fallback;
+    }
+    const runner = new RunnerAgentEngine('pi', this.agentRunner);
+    this.agentEngines.set('pi', runner);
+    return runner;
+  }
+
+  private runAgentTask(
+    session: Session,
+    prompt: string,
+    existingMessages: Message[],
+    taskKind: TaskKind
+  ): Promise<void> {
+    return this.getAgentEngine(taskKind).run(session, prompt, existingMessages);
   }
 
   private createClaudeAgentRunner(): ClaudeAgentRunner {
@@ -296,7 +342,7 @@ export class SessionManager {
   ): Session {
     const now = Date.now();
     // Prefer frontend-provided cwd; fallback to env vars if provided
-    const envCwd = process.env.COWORK_WORKDIR || process.env.WORKDIR || process.env.DEFAULT_CWD;
+    const envCwd = process.env.YUMA_AGENT_WORKDIR || process.env.WORKDIR || process.env.DEFAULT_CWD;
     const effectiveCwd = cwd || envCwd;
     const resolvedMemoryEnabled =
       typeof memoryEnabled === 'boolean'
@@ -384,6 +430,18 @@ export class SessionManager {
   }
 
   // List all sessions
+  private safeParseArray<T = unknown>(value: string | null | undefined): T[] {
+    if (!value) {
+      return [];
+    }
+    try {
+      const parsed = JSON.parse(value);
+      return Array.isArray(parsed) ? (parsed as T[]) : [];
+    } catch {
+      return [];
+    }
+  }
+
   listSessions(): Session[] {
     const rows = this.db.sessions.getAll();
 
@@ -711,18 +769,58 @@ export class SessionManager {
           });
         }
 
+        const taskKind = classifyTaskKind(enhancedPrompt);
+        const workflowPolicy = getWorkflowPolicy(taskKind);
+        const workflowPrefix = buildWorkflowPromptPrefix(taskKind);
+        const workflowPrompt = workflowPrefix
+          ? `${workflowPrefix}\n\n${enhancedPrompt}`
+          : enhancedPrompt;
+
         const run = this.startRun({
           session,
           userMessageId: userMessage.id,
-          prompt: enhancedPrompt,
+          prompt: workflowPrompt,
+          taskKind,
         });
         if (run) {
           this.updateRun(run.id, { phase: 'agent_running' });
+          this.updateRunWorkflow(run.id, { workflowPhase: 'execute' });
         }
 
         try {
           // Run the agent
-          await this.agentRunner.run(session, enhancedPrompt, messagesForContext);
+          await this.runAgentTask(session, workflowPrompt, messagesForContext, taskKind);
+
+          if (run && taskKind === 'cad') {
+            this.updateRunWorkflow(run.id, { workflowPhase: 'verify' });
+            let cadEvaluation = evaluateCadWorkflow({
+              traceSteps: this.getTraceSteps(session.id),
+              messages: this.getMessages(session.id),
+            });
+
+            if (!cadEvaluation.passed && workflowPolicy.maxRepairAttempts > 0) {
+              this.updateRunWorkflow(run.id, {
+                workflowPhase: 'repair',
+                workflowAttempt: 1,
+                workflowSummary: cadEvaluation,
+              });
+              await this.runAgentTask(
+                session,
+                `${workflowPrefix}\n\n${cadEvaluation.repairPrompt}`,
+                this.getMessages(session.id),
+                taskKind
+              );
+              cadEvaluation = evaluateCadWorkflow({
+                traceSteps: this.getTraceSteps(session.id),
+                messages: this.getMessages(session.id),
+              });
+            }
+
+            this.updateRunWorkflow(run.id, {
+              workflowPhase: cadEvaluation.passed ? 'complete' : 'verify',
+              workflowSummary: cadEvaluation,
+            });
+          }
 
           if (run) {
             const current = this.runStore?.get(run.id);
@@ -1005,6 +1103,7 @@ export class SessionManager {
     session: Session;
     userMessageId: string;
     prompt: string;
+    taskKind?: TaskKind;
   }): AgentRunRow | undefined {
     if (!this.runStore) return undefined;
     const run = this.runStore.start({
@@ -1012,12 +1111,16 @@ export class SessionManager {
       userMessageId: input.userMessageId,
       prompt: input.prompt,
       model: input.session.model,
+      taskKind: input.taskKind,
     });
     this.emitRunUpdate(run);
     return run;
   }
 
-  private updateRun(runId: string, updates: { status?: AgentRunStatus; phase?: string; model?: string }): void {
+  private updateRun(
+    runId: string,
+    updates: { status?: AgentRunStatus; phase?: string; model?: string }
+  ): void {
     if (!this.runStore) return;
     this.runStore.update(runId, updates);
     this.emitRunUpdate(this.runStore.get(runId));
@@ -1028,6 +1131,15 @@ export class SessionManager {
     const run = this.runStore.getActiveBySession(sessionId);
     if (!run || run.phase === phase) return;
     this.updateRun(run.id, { phase });
+  }
+
+  private updateRunWorkflow(
+    runId: string,
+    updates: Parameters<AgentRunStore['updateWorkflow']>[1]
+  ): void {
+    if (!this.runStore) return;
+    this.runStore.updateWorkflow(runId, updates);
+    this.emitRunUpdate(this.runStore.get(runId));
   }
 
   private phaseFromTraceStep(step: TraceStep): string | undefined {
@@ -1079,6 +1191,12 @@ export class SessionManager {
       phase: run.phase,
       ...(run.model ? { model: run.model } : {}),
       promptPreview: run.prompt_preview,
+      ...(run.task_kind ? { taskKind: run.task_kind } : {}),
+      ...(run.workflow_phase ? { workflowPhase: run.workflow_phase } : {}),
+      workflowAttempt: run.workflow_attempt,
+      ...(run.workflow_summary_json
+        ? { workflowSummary: this.parseRunWorkflowSummary(run.workflow_summary_json) }
+        : {}),
       ...(run.error_category ? { errorCategory: run.error_category } : {}),
       ...(run.error_message ? { errorMessage: run.error_message } : {}),
       retryable: run.retryable === 1,
@@ -1088,7 +1206,17 @@ export class SessionManager {
     };
   }
 
-  private toAgentRunSnapshot(snapshot: import('../run/run-store').AgentRunSnapshot): AgentRunSnapshot {
+  private parseRunWorkflowSummary(raw: string): unknown {
+    try {
+      return JSON.parse(raw);
+    } catch {
+      return undefined;
+    }
+  }
+
+  private toAgentRunSnapshot(
+    snapshot: import('../run/run-store').AgentRunSnapshot
+  ): AgentRunSnapshot {
     return {
       id: snapshot.id,
       runId: snapshot.runId,
@@ -1189,12 +1317,53 @@ export class SessionManager {
       log('[SessionTitle] Skip title update for deleted session:', sessionId);
       return false;
     }
-    this.db.sessions.update(sessionId, { title });
+    const updatedAt = Date.now();
+    this.db.sessions.update(sessionId, { title, updated_at: updatedAt });
     this.sendToRenderer({
       type: 'session.update',
-      payload: { sessionId, updates: { title } },
+      payload: { sessionId, updates: { title, updatedAt } },
     });
     return true;
+  }
+
+  renameSession(sessionId: string, title: string): Session {
+    const normalizedTitle = title.trim().replace(/\s+/g, ' ');
+    if (!normalizedTitle) {
+      throw new Error('Session title cannot be empty');
+    }
+    if (normalizedTitle.length > 120) {
+      throw new Error('Session title cannot exceed 120 characters');
+    }
+
+    const existing = this.db.sessions.get(sessionId);
+    if (!existing) {
+      throw new Error('Session not found');
+    }
+
+    const updatedAt = Date.now();
+    this.db.sessions.update(sessionId, { title: normalizedTitle, updated_at: updatedAt });
+    this.sendToRenderer({
+      type: 'session.update',
+      payload: {
+        sessionId,
+        updates: { title: normalizedTitle, updatedAt },
+      },
+    });
+
+    return {
+      id: existing.id,
+      title: normalizedTitle,
+      claudeSessionId: existing.claude_session_id || undefined,
+      openaiThreadId: existing.openai_thread_id || undefined,
+      status: existing.status as Session['status'],
+      cwd: existing.cwd || undefined,
+      mountedPaths: this.safeParseArray(existing.mounted_paths),
+      allowedTools: this.safeParseArray(existing.allowed_tools),
+      memoryEnabled: existing.memory_enabled === 1,
+      model: existing.model || undefined,
+      createdAt: existing.created_at,
+      updatedAt,
+    };
   }
 
   // Update session's working directory
@@ -1278,11 +1447,23 @@ export class SessionManager {
       role: row.role as Message['role'],
       content: this.normalizeContent(row.content),
       timestamp: row.timestamp,
-      tokenUsage: row.token_usage ? JSON.parse(row.token_usage) : undefined,
+      tokenUsage: this.normalizeTokenUsage(row.token_usage),
       executionTimeMs: row.execution_time_ms ?? undefined,
     }));
     this.messageCache.set(sessionId, messages);
     return [...messages];
+  }
+
+  private normalizeTokenUsage(raw: string | null): Message['tokenUsage'] | undefined {
+    if (!raw) {
+      return undefined;
+    }
+    try {
+      return JSON.parse(raw) as Message['tokenUsage'];
+    } catch (error) {
+      logWarn('[SessionManager] Ignoring malformed token_usage in message row:', error);
+      return undefined;
+    }
   }
 
   private normalizeContent(raw: string): ContentBlock[] {
