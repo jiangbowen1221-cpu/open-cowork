@@ -1,0 +1,19 @@
+{
+  "id": "10274",
+  "directory": "cocoloop-sales-zoho-crm-10274",
+  "category": "销售",
+  "categorySlug": "sales",
+  "sourceTag": "sales",
+  "sourceUrl": "https://hub.cocoloop.cn/skills/10274",
+  "title": "Zoho CRM",
+  "subtitle": "Zoho CRM 全模块 API 集成方案",
+  "description": "Maton 官方提供的 Zoho CRM API 集成方案，支持托管 OAuth 认证，实现线索、联系人、商机等全模块 CRUD 操作，适合企业销售自动化场景。",
+  "creator": "byungkyu",
+  "bssLevel": "S",
+  "sourceTrust": "",
+  "version": "",
+  "assetName": "byungkyu-zoho-crm-1.0.5.zip",
+  "downloadUrl": "https://dl.cocoloop.cn/bss/skills/byungkyu-zoho-crm-1.0.5.zip",
+  "redistributionLicenseStatus": "unverified",
+  "status": "installed"
+}

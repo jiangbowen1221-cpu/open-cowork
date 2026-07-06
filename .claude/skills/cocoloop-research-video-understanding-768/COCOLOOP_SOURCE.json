@@ -1,0 +1,19 @@
+{
+  "id": "768",
+  "directory": "cocoloop-research-video-understanding-768",
+  "category": "教育科研",
+  "categorySlug": "research",
+  "sourceTag": "education-research",
+  "sourceUrl": "https://hub.cocoloop.cn/skills/768",
+  "title": "video-understanding",
+  "subtitle": "AI 驱动的全平台视频智能解析",
+  "description": "基于 Google Gemini 多模态 AI 的视频理解工具，支持 1000+ 站点视频下载与智能分析，一键获取转录、描述与问答结果。",
+  "creator": "bill492",
+  "bssLevel": "A",
+  "sourceTrust": "",
+  "version": "",
+  "assetName": "video-understanding.zip",
+  "downloadUrl": "https://dl.cocoloop.cn/bss/skills/video-understanding.zip",
+  "redistributionLicenseStatus": "unverified",
+  "status": "installed"
+}

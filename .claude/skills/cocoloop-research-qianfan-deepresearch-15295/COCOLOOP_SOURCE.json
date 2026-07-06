@@ -1,0 +1,19 @@
+{
+  "id": "15295",
+  "directory": "cocoloop-research-qianfan-deepresearch-15295",
+  "category": "教育科研",
+  "categorySlug": "research",
+  "sourceTag": "education-research",
+  "sourceUrl": "https://hub.cocoloop.cn/skills/15295",
+  "title": "qianfan-deepresearch",
+  "subtitle": "一键生成专业深度研究报告",
+  "description": "依托百度千帆 DeepResearch Agent，自动生成结构化深度研究报告，覆盖从创建会话到获取下载链接的全流程，极大提升调研效率。",
+  "creator": "ide-rea",
+  "bssLevel": "S",
+  "sourceTrust": "",
+  "version": "",
+  "assetName": "ide-rea-deepresearch-conversation-1.1.4.zip",
+  "downloadUrl": "https://dl.cocoloop.cn/bss/skills/ide-rea-deepresearch-conversation-1.1.4.zip",
+  "redistributionLicenseStatus": "unverified",
+  "status": "installed"
+}

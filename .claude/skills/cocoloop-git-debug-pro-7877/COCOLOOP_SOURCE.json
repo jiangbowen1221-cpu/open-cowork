@@ -1,0 +1,19 @@
+{
+  "id": "7877",
+  "directory": "cocoloop-git-debug-pro-7877",
+  "category": "Git",
+  "categorySlug": "git",
+  "sourceTag": "git",
+  "sourceUrl": "https://hub.cocoloop.cn/skills/7877",
+  "title": "Debug Pro",
+  "subtitle": "系统化调试方法论与多语言速查手册",
+  "description": "系统化七步调试方法论，覆盖多语言调试命令与常见错误排查，纯文档零风险，开发者必备调试手册。",
+  "creator": "cmanfre7",
+  "bssLevel": "S",
+  "sourceTrust": "",
+  "version": "",
+  "assetName": "cmanfre7-debug-pro-1.0.0.zip",
+  "downloadUrl": "https://dl.cocoloop.cn/bss/skills/cmanfre7-debug-pro-1.0.0.zip",
+  "redistributionLicenseStatus": "unverified",
+  "status": "installed"
+}

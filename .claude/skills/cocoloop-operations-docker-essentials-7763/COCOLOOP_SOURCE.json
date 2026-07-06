@@ -1,0 +1,19 @@
+{
+  "id": "7763",
+  "directory": "cocoloop-operations-docker-essentials-7763",
+  "category": "运维",
+  "categorySlug": "operations",
+  "sourceTag": "devops",
+  "sourceUrl": "https://hub.cocoloop.cn/skills/7763",
+  "title": "Docker Essentials",
+  "subtitle": "Docker 命令速查与最佳实践",
+  "description": "Docker 官方文档级容器命令速查手册，覆盖生命周期管理、调试排查、镜像构建及 Compose 编排，零代码执行风险，适合开发运维快速上手。",
+  "creator": "arnarsson",
+  "bssLevel": "S",
+  "sourceTrust": "",
+  "version": "",
+  "assetName": "arnarsson-docker-essentials-1.0.0.zip",
+  "downloadUrl": "https://dl.cocoloop.cn/bss/skills/arnarsson-docker-essentials-1.0.0.zip",
+  "redistributionLicenseStatus": "unverified",
+  "status": "installed"
+}

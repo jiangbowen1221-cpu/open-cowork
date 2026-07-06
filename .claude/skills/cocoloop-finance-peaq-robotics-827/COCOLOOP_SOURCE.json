@@ -1,0 +1,19 @@
+{
+  "id": "827",
+  "directory": "cocoloop-finance-peaq-robotics-827",
+  "category": "财务",
+  "categorySlug": "finance",
+  "sourceTag": "finance-accounting",
+  "sourceUrl": "https://hub.cocoloop.cn/skills/827",
+  "title": "peaq-robotics",
+  "subtitle": "机器人区块链身份与资金管家",
+  "description": "peaq官方开源的ROS 2区块链集成工具，支持机器人DID身份管理、链上存储、访问控制及USDT转账，为机器人物联网提供去中心化身份与资金结算能力。",
+  "creator": "lavish0000",
+  "bssLevel": "B",
+  "sourceTrust": "",
+  "version": "",
+  "assetName": "peaq-robotics.zip",
+  "downloadUrl": "https://dl.cocoloop.cn/bss/skills/peaq-robotics.zip",
+  "redistributionLicenseStatus": "unverified",
+  "status": "installed"
+}

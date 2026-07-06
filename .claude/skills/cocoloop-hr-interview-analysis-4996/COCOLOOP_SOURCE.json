@@ -1,0 +1,19 @@
+{
+  "id": "4996",
+  "directory": "cocoloop-hr-interview-analysis-4996",
+  "category": "人力资源",
+  "categorySlug": "hr",
+  "sourceTag": "human-resources",
+  "sourceUrl": "https://hub.cocoloop.cn/skills/4996",
+  "title": "interview-analysis",
+  "subtitle": "顶尖专家协同的深度识人引擎",
+  "description": "基于硅谷顶尖专家方法论，动态路由识别面试表演与真实能力，生成结构化评估报告。",
+  "creator": "mikonos",
+  "bssLevel": "S+",
+  "sourceTrust": "",
+  "version": "",
+  "assetName": "interview-analysis.zip",
+  "downloadUrl": "https://dl.cocoloop.cn/bss/skills/interview-analysis.zip",
+  "redistributionLicenseStatus": "unverified",
+  "status": "installed"
+}

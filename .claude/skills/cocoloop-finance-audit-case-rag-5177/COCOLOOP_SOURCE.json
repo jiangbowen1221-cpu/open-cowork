@@ -1,0 +1,19 @@
+{
+  "id": "5177",
+  "directory": "cocoloop-finance-audit-case-rag-5177",
+  "category": "财务",
+  "categorySlug": "finance",
+  "sourceTag": "finance-accounting",
+  "sourceUrl": "https://hub.cocoloop.cn/skills/5177",
+  "title": "audit-case-rag",
+  "subtitle": "商业地产审计证据本地 RAG 专家",
+  "description": "基于本地嵌入模型的审计案例 RAG 系统，支持阶段过滤与页级引用，确保敏感证据零上云，满足商业地产合规调查需求。",
+  "creator": "jack4world",
+  "bssLevel": "S",
+  "sourceTrust": "",
+  "version": "",
+  "assetName": "audit-case-rag.zip",
+  "downloadUrl": "https://dl.cocoloop.cn/bss/skills/audit-case-rag.zip",
+  "redistributionLicenseStatus": "unverified",
+  "status": "installed"
+}

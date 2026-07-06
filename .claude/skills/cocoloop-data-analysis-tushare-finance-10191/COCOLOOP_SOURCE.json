@@ -1,0 +1,19 @@
+{
+  "id": "10191",
+  "directory": "cocoloop-data-analysis-tushare-finance-10191",
+  "category": "数据分析",
+  "categorySlug": "data-analysis",
+  "sourceTag": "data-analytics",
+  "sourceUrl": "https://hub.cocoloop.cn/skills/10191",
+  "title": "tushare-finance",
+  "subtitle": "全方位中国金融市场数据终端",
+  "description": "基于Tushare Pro官方API的个人开发者维护技能，一键获取A股、港股、美股、宏观经济等220+类金融数据，助力投研分析。",
+  "creator": "stanleychanh",
+  "bssLevel": "S",
+  "sourceTrust": "",
+  "version": "",
+  "assetName": "stanleychanh-tushare-finance-2.0.6.zip",
+  "downloadUrl": "https://dl.cocoloop.cn/bss/skills/stanleychanh-tushare-finance-2.0.6.zip",
+  "redistributionLicenseStatus": "unverified",
+  "status": "installed"
+}

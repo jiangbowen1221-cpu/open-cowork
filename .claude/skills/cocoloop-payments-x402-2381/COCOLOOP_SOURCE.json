@@ -1,0 +1,19 @@
+{
+  "id": "2381",
+  "directory": "cocoloop-payments-x402-2381",
+  "category": "支付",
+  "categorySlug": "payments",
+  "sourceTag": "pay",
+  "sourceUrl": "https://hub.cocoloop.cn/skills/2381",
+  "title": "x402",
+  "subtitle": "AI 代理的即时加密支付引擎",
+  "description": "基于 Coinbase x402 协议的 HTTP 原生加密支付技能，支持 AI 代理自动使用 USDC 支付 API 费用，实现无摩擦的链上结算。",
+  "creator": "LumenFromTheFuture",
+  "bssLevel": "S",
+  "sourceTrust": "",
+  "version": "",
+  "assetName": "x402.zip",
+  "downloadUrl": "https://dl.cocoloop.cn/bss/skills/x402.zip",
+  "redistributionLicenseStatus": "unverified",
+  "status": "installed"
+}

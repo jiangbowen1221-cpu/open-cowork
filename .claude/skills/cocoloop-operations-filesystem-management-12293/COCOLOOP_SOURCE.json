@@ -1,0 +1,19 @@
+{
+  "id": "12293",
+  "directory": "cocoloop-operations-filesystem-management-12293",
+  "category": "运维",
+  "categorySlug": "operations",
+  "sourceTag": "devops",
+  "sourceUrl": "https://hub.cocoloop.cn/skills/12293",
+  "title": "Filesystem Management",
+  "subtitle": "智能文件管理 · 安全批量操作",
+  "description": "Clawdbot 专用文件系统管理工具，支持智能过滤、批量操作与安全校验，适合开发运维场景。",
+  "creator": "gtrusler",
+  "bssLevel": "A",
+  "sourceTrust": "",
+  "version": "",
+  "assetName": "gtrusler-clawdbot-filesystem-1.0.2.zip",
+  "downloadUrl": "https://dl.cocoloop.cn/bss/skills/gtrusler-clawdbot-filesystem-1.0.2.zip",
+  "redistributionLicenseStatus": "unverified",
+  "status": "installed"
+}

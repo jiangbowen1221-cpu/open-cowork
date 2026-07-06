@@ -1,0 +1,19 @@
+{
+  "id": "12414",
+  "directory": "cocoloop-marketing-video-cog-12414",
+  "category": "市场",
+  "categorySlug": "marketing",
+  "sourceTag": "marketing",
+  "sourceUrl": "https://hub.cocoloop.cn/skills/12414",
+  "title": "Video Cog",
+  "subtitle": "4分钟AI长视频，一提示全自动生成",
+  "description": "AI长视频生成工具，单提示自动生成4分钟营销视频、产品演示、口播视频等，支持脚本、配音、配乐、剪辑全流程自动化。",
+  "creator": "nitishgargiitd",
+  "bssLevel": "S",
+  "sourceTrust": "",
+  "version": "",
+  "assetName": "nitishgargiitd-video-cog-1.0.13.zip",
+  "downloadUrl": "https://dl.cocoloop.cn/bss/skills/nitishgargiitd-video-cog-1.0.13.zip",
+  "redistributionLicenseStatus": "unverified",
+  "status": "installed"
+}

@@ -1,0 +1,19 @@
+{
+  "id": "7057",
+  "directory": "cocoloop-sales-data-enricher-7057",
+  "category": "销售",
+  "categorySlug": "sales",
+  "sourceTag": "sales",
+  "sourceUrl": "https://hub.cocoloop.cn/skills/7057",
+  "title": "data-enricher",
+  "subtitle": "高效线索数据丰富与标准化工具",
+  "description": "基于 Hunter.io 的线索数据丰富方案，自动发现高置信度邮箱并标准化输出，助力销售精准获客。",
+  "creator": "visualdeptcreative",
+  "bssLevel": "A",
+  "sourceTrust": "",
+  "version": "",
+  "assetName": "data-enricher.zip",
+  "downloadUrl": "https://dl.cocoloop.cn/bss/skills/data-enricher.zip",
+  "redistributionLicenseStatus": "unverified",
+  "status": "installed"
+}

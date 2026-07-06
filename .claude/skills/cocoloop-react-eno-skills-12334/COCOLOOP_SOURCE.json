@@ -1,0 +1,19 @@
+{
+  "id": "12334",
+  "directory": "cocoloop-react-eno-skills-12334",
+  "category": "React",
+  "categorySlug": "react",
+  "sourceTag": "react",
+  "sourceUrl": "https://hub.cocoloop.cn/skills/12334",
+  "title": "Eno Skills",
+  "subtitle": "五维度量化诊断，输出重构路线图",
+  "description": "专业前端架构诊断工具，基于10年架构师经验，对Vue/React/Angular等项目进行五维度量化评估，输出可落地的重构方案",
+  "creator": "wscats",
+  "bssLevel": "S+",
+  "sourceTrust": "",
+  "version": "",
+  "assetName": "wscats-eno-1.0.0.zip",
+  "downloadUrl": "https://dl.cocoloop.cn/bss/skills/wscats-eno-1.0.0.zip",
+  "redistributionLicenseStatus": "unverified",
+  "status": "installed"
+}

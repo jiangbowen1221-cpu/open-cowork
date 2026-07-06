@@ -1,0 +1,19 @@
+{
+  "id": "10318",
+  "directory": "cocoloop-marketing-copywriter-10318",
+  "category": "市场",
+  "categorySlug": "marketing",
+  "sourceTag": "marketing",
+  "sourceUrl": "https://hub.cocoloop.cn/skills/10318",
+  "title": "copywriter",
+  "subtitle": "产品文案写作公式库",
+  "description": "专为产品团队打造的UX文案与营销写作系统，提供按钮、错误提示、CTA等场景的标准化公式，提升转化率与用户理解。",
+  "creator": "killerapp",
+  "bssLevel": "S+",
+  "sourceTrust": "",
+  "version": "",
+  "assetName": "killerapp-copywriter-1.1.0.zip",
+  "downloadUrl": "https://dl.cocoloop.cn/bss/skills/killerapp-copywriter-1.1.0.zip",
+  "redistributionLicenseStatus": "unverified",
+  "status": "installed"
+}

@@ -1,0 +1,19 @@
+{
+  "id": "10223",
+  "directory": "cocoloop-business-operations-fathom-10223",
+  "category": "运营",
+  "categorySlug": "business-operations",
+  "sourceTag": "operations",
+  "sourceUrl": "https://hub.cocoloop.cn/skills/10223",
+  "title": "Fathom",
+  "subtitle": "智能会议数据管家",
+  "description": "依托Maton平台代理OAuth认证，一站式获取Fathom会议录制、转录、摘要并管理Webhook，高效沉淀会议价值。",
+  "creator": "byungkyu",
+  "bssLevel": "S",
+  "sourceTrust": "",
+  "version": "",
+  "assetName": "byungkyu-fathom-api-1.0.6.zip",
+  "downloadUrl": "https://dl.cocoloop.cn/bss/skills/byungkyu-fathom-api-1.0.6.zip",
+  "redistributionLicenseStatus": "unverified",
+  "status": "installed"
+}

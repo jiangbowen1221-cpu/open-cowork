@@ -1,0 +1,19 @@
+{
+  "id": "107",
+  "directory": "cocoloop-backend-crypto-payments-ecommerce-107",
+  "category": "后端",
+  "categorySlug": "backend",
+  "sourceTag": "backend",
+  "sourceUrl": "https://hub.cocoloop.cn/skills/107",
+  "title": "crypto-payments-ecommerce",
+  "subtitle": "零手续费全球加密收款方案",
+  "description": "PayRam自托管加密支付指南，帮助电商零手续费接受全球USDT/USDC付款，无需KYC或第三方账户，年省数万美元处理费。",
+  "creator": "BuddhaSource",
+  "bssLevel": "S",
+  "sourceTrust": "",
+  "version": "",
+  "assetName": "crypto-payments-ecommerce.zip",
+  "downloadUrl": "https://dl.cocoloop.cn/bss/skills/crypto-payments-ecommerce.zip",
+  "redistributionLicenseStatus": "unverified",
+  "status": "installed"
+}

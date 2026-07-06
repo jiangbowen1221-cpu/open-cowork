@@ -1,0 +1,19 @@
+{
+  "id": "10235",
+  "directory": "cocoloop-documents-pdf-extract-10235",
+  "category": "文档处理",
+  "categorySlug": "documents",
+  "sourceTag": "docs",
+  "sourceUrl": "https://hub.cocoloop.cn/skills/10235",
+  "title": "Pdf Extract",
+  "subtitle": "LLM 友好的PDF文本提取",
+  "description": "基于系统工具 poppler-utils 的本地 PDF 提取 Skill，将文档转为纯文本供 LLM 处理，数据完全不出本地。",
+  "creator": "xejrax",
+  "bssLevel": "S+",
+  "sourceTrust": "",
+  "version": "",
+  "assetName": "xejrax-pdf-extract-1.0.0.zip",
+  "downloadUrl": "https://dl.cocoloop.cn/bss/skills/xejrax-pdf-extract-1.0.0.zip",
+  "redistributionLicenseStatus": "unverified",
+  "status": "installed"
+}

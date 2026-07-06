@@ -1,0 +1,19 @@
+{
+  "id": "9366",
+  "directory": "cocoloop-database-data-model-designer-9366",
+  "category": "数据库",
+  "categorySlug": "database",
+  "sourceTag": "database",
+  "sourceUrl": "https://hub.cocoloop.cn/skills/9366",
+  "title": "Data Model Designer",
+  "subtitle": "建筑工程数据模型智能设计",
+  "description": "面向建筑工程的数据模型设计工具，通过Python类生成实体关系图、SQL架构与JSON Schema，解决行业数据碎片化问题。",
+  "creator": "datadrivenconstruction",
+  "bssLevel": "S+",
+  "sourceTrust": "",
+  "version": "",
+  "assetName": "datadrivenconstruction-data-model-designer-2.1.0.zip",
+  "downloadUrl": "https://dl.cocoloop.cn/bss/skills/datadrivenconstruction-data-model-designer-2.1.0.zip",
+  "redistributionLicenseStatus": "unverified",
+  "status": "installed"
+}

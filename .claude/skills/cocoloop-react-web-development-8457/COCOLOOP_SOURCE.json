@@ -1,0 +1,19 @@
+{
+  "id": "8457",
+  "directory": "cocoloop-react-web-development-8457",
+  "category": "React",
+  "categorySlug": "react",
+  "sourceTag": "react",
+  "sourceUrl": "https://hub.cocoloop.cn/skills/8457",
+  "title": "Web Development",
+  "subtitle": "全栈开发实战手册 · 从代码到上线",
+  "description": "涵盖前端开发全栈技能，从HTML/CSS基础到React/Next.js框架选型，包含部署、性能优化与安全防护的最佳实践指南。",
+  "creator": "ivangdavila",
+  "bssLevel": "S+",
+  "sourceTrust": "",
+  "version": "",
+  "assetName": "ivangdavila-web-1.0.0.zip",
+  "downloadUrl": "https://dl.cocoloop.cn/bss/skills/ivangdavila-web-1.0.0.zip",
+  "redistributionLicenseStatus": "unverified",
+  "status": "installed"
+}

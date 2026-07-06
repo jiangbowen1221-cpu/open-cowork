@@ -1,0 +1,19 @@
+{
+  "id": "8492",
+  "directory": "cocoloop-testing-api-development-8492",
+  "category": "测试",
+  "categorySlug": "testing",
+  "sourceTag": "testing",
+  "sourceUrl": "https://hub.cocoloop.cn/skills/8492",
+  "title": "API Development",
+  "subtitle": "全栈API开发脚手架与测试套件",
+  "description": "全栈API开发利器：从curl测试到OpenAPI文档生成，覆盖REST/GraphQL脚手架搭建、mock服务、自动化测试与性能调试完整生命周期。",
+  "creator": "gitgoodordietrying",
+  "bssLevel": "S",
+  "sourceTrust": "",
+  "version": "",
+  "assetName": "gitgoodordietrying-api-dev-1.0.0.zip",
+  "downloadUrl": "https://dl.cocoloop.cn/bss/skills/gitgoodordietrying-api-dev-1.0.0.zip",
+  "redistributionLicenseStatus": "unverified",
+  "status": "installed"
+}

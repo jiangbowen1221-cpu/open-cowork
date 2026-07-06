@@ -1,0 +1,19 @@
+{
+  "id": "1449",
+  "directory": "cocoloop-payments-blinko-1449",
+  "category": "支付",
+  "categorySlug": "payments",
+  "sourceTag": "pay",
+  "sourceUrl": "https://hub.cocoloop.cn/skills/1449",
+  "title": "blinko",
+  "subtitle": "链上 Plinko 自动化博弈工具",
+  "description": "由 Bearish 开发的链上 Plinko 游戏客户端，基于 Abstract 链实现可验证公平的 commit-reveal 机制，支持自动化下注与结算，但涉及真实 ETH 资金风险。",
+  "creator": "tolibear",
+  "bssLevel": "A",
+  "sourceTrust": "",
+  "version": "",
+  "assetName": "blinko.zip",
+  "downloadUrl": "https://dl.cocoloop.cn/bss/skills/blinko.zip",
+  "redistributionLicenseStatus": "unverified",
+  "status": "installed"
+}

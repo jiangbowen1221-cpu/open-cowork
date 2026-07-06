@@ -1,0 +1,19 @@
+{
+  "id": "10174",
+  "directory": "cocoloop-development-word-docx-10174",
+  "category": "开发",
+  "categorySlug": "development",
+  "sourceTag": "development-engineering",
+  "sourceUrl": "https://hub.cocoloop.cn/skills/10174",
+  "title": "Word / DOCX",
+  "subtitle": "专业 Word 文档的可靠管家",
+  "description": "基于 OOXML 底层架构的 DOCX 编辑指南，解决样式漂移与兼容难题，保障格式稳定。",
+  "creator": "ivangdavila",
+  "bssLevel": "S+",
+  "sourceTrust": "",
+  "version": "",
+  "assetName": "ivangdavila-word-docx-1.0.2.zip",
+  "downloadUrl": "https://dl.cocoloop.cn/bss/skills/ivangdavila-word-docx-1.0.2.zip",
+  "redistributionLicenseStatus": "unverified",
+  "status": "installed"
+}

@@ -1,0 +1,19 @@
+{
+  "id": "6326",
+  "directory": "cocoloop-finance-ipo-alert-6326",
+  "category": "财务",
+  "categorySlug": "finance",
+  "sourceTag": "finance-accounting",
+  "sourceUrl": "https://hub.cocoloop.cn/skills/6326",
+  "title": "ipo-alert",
+  "subtitle": "韩国新股申购智能提醒助手",
+  "description": "基于韩国38.co.kr官方数据，自动监控公募股认购与新上市日程，提供D-1/当日智能提醒及周度汇总，助投资者精准把握韩股打新时机。",
+  "creator": "garibong-labs",
+  "bssLevel": "A",
+  "sourceTrust": "",
+  "version": "",
+  "assetName": "ipo-alert.zip",
+  "downloadUrl": "https://dl.cocoloop.cn/bss/skills/ipo-alert.zip",
+  "redistributionLicenseStatus": "unverified",
+  "status": "installed"
+}

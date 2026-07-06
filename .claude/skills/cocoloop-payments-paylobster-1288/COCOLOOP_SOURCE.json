@@ -1,0 +1,19 @@
+{
+  "id": "1288",
+  "directory": "cocoloop-payments-paylobster-1288",
+  "category": "支付",
+  "categorySlug": "payments",
+  "sourceTag": "pay",
+  "sourceUrl": "https://hub.cocoloop.cn/skills/1288",
+  "title": "paylobster",
+  "subtitle": "AI 代理的链上金融操作系统",
+  "description": "Base L2 上的自主代理金融操作系统，提供托管支付、流支付、跨链桥接等完整 DeFi 功能，需私钥授权进行链上资金操作。",
+  "creator": "itsGustav",
+  "bssLevel": "A",
+  "sourceTrust": "",
+  "version": "",
+  "assetName": "paylobster.zip",
+  "downloadUrl": "https://dl.cocoloop.cn/bss/skills/paylobster.zip",
+  "redistributionLicenseStatus": "unverified",
+  "status": "installed"
+}

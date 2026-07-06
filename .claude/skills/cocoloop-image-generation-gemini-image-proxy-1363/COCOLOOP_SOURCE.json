@@ -1,0 +1,19 @@
+{
+  "id": "1363",
+  "directory": "cocoloop-image-generation-gemini-image-proxy-1363",
+  "category": "图片生成",
+  "categorySlug": "image-generation",
+  "sourceTag": "image-gen",
+  "sourceUrl": "https://hub.cocoloop.cn/skills/1363",
+  "title": "gemini-image-proxy",
+  "subtitle": "极简部署的 Gemini 图像生成器",
+  "description": "基于 OpenAI SDK 调用 Gemini 3 Pro Image API 的轻量级图片生成与编辑工具，代码简洁无隐藏逻辑，适合受限环境部署。",
+  "creator": "YspCoder",
+  "bssLevel": "A",
+  "sourceTrust": "",
+  "version": "",
+  "assetName": "gemini-image-proxy.zip",
+  "downloadUrl": "https://dl.cocoloop.cn/bss/skills/gemini-image-proxy.zip",
+  "redistributionLicenseStatus": "unverified",
+  "status": "installed"
+}

@@ -1,0 +1,19 @@
+{
+  "id": "7703",
+  "directory": "cocoloop-productivity-news-summary-7703",
+  "category": "效率",
+  "categorySlug": "productivity",
+  "sourceTag": "productivity",
+  "sourceUrl": "https://hub.cocoloop.cn/skills/7703",
+  "title": "News Summary",
+  "subtitle": "全球要闻，一听即达",
+  "description": "聚合BBC、Reuters等权威信源RSS，一键生成新闻摘要与语音播报，信息获取高效便捷",
+  "creator": "joargp",
+  "bssLevel": "A",
+  "sourceTrust": "",
+  "version": "",
+  "assetName": "joargp-news-summary-1.0.1.zip",
+  "downloadUrl": "https://dl.cocoloop.cn/bss/skills/joargp-news-summary-1.0.1.zip",
+  "redistributionLicenseStatus": "unverified",
+  "status": "installed"
+}

@@ -1,0 +1,19 @@
+{
+  "id": "8219",
+  "directory": "cocoloop-git-git-workflows-8219",
+  "category": "Git",
+  "categorySlug": "git",
+  "sourceTag": "git",
+  "sourceUrl": "https://hub.cocoloop.cn/skills/8219",
+  "title": "Git Workflows",
+  "subtitle": "高级 Git 工作流完全指南",
+  "description": "专业级Git高级操作指南，涵盖交互式变基、二分法调试、工作树并行开发、reflog恢复、子树/子模块管理等核心工作流，适合需要精细化版本控制的开发团队。",
+  "creator": "gitgoodordietrying",
+  "bssLevel": "S",
+  "sourceTrust": "",
+  "version": "",
+  "assetName": "gitgoodordietrying-git-workflows-1.0.0.zip",
+  "downloadUrl": "https://dl.cocoloop.cn/bss/skills/gitgoodordietrying-git-workflows-1.0.0.zip",
+  "redistributionLicenseStatus": "unverified",
+  "status": "installed"
+}

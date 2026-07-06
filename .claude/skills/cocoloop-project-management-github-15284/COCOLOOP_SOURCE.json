@@ -1,0 +1,19 @@
+{
+  "id": "15284",
+  "directory": "cocoloop-project-management-github-15284",
+  "category": "项目管理",
+  "categorySlug": "project-management",
+  "sourceTag": "project-program-management",
+  "sourceUrl": "https://hub.cocoloop.cn/skills/15284",
+  "title": "GitHub",
+  "subtitle": "智能 GitHub 自动化连接器",
+  "description": "依托 Maton 的托管 OAuth 代理，安全访问 GitHub API 以管理仓库、议题与 PR，让智能体实现版本控制与协作流程自动化。",
+  "creator": "byungkyu",
+  "bssLevel": "A",
+  "sourceTrust": "",
+  "version": "",
+  "assetName": "byungkyu-github-api-1.0.6.zip",
+  "downloadUrl": "https://dl.cocoloop.cn/bss/skills/byungkyu-github-api-1.0.6.zip",
+  "redistributionLicenseStatus": "unverified",
+  "status": "installed"
+}

@@ -1,0 +1,19 @@
+{
+  "id": "6157",
+  "directory": "cocoloop-payments-compact-state-6157",
+  "category": "支付",
+  "categorySlug": "payments",
+  "sourceTag": "pay",
+  "sourceUrl": "https://hub.cocoloop.cn/skills/6157",
+  "title": "compact-state",
+  "subtitle": "Base链上自主代理协作网络",
+  "description": "基于ERC-8004和Base区块链的自主代理网络，为AI提供链上身份、持久记忆与协作治理能力，实现代理间USDC支付与声誉系统。",
+  "creator": "402goose",
+  "bssLevel": "B",
+  "sourceTrust": "",
+  "version": "",
+  "assetName": "compact-state.zip",
+  "downloadUrl": "https://dl.cocoloop.cn/bss/skills/compact-state.zip",
+  "redistributionLicenseStatus": "unverified",
+  "status": "installed"
+}

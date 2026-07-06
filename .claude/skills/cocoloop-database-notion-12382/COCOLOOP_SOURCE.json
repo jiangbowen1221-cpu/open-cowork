@@ -1,0 +1,19 @@
+{
+  "id": "12382",
+  "directory": "cocoloop-database-notion-12382",
+  "category": "数据库",
+  "categorySlug": "database",
+  "sourceTag": "database",
+  "sourceUrl": "https://hub.cocoloop.cn/skills/12382",
+  "title": "Notion",
+  "subtitle": "一站式 Notion API 托管集成方案",
+  "description": "通过托管 OAuth 安全连接 Notion，支持数据库查询、页面管理和内容块操作，简化企业知识库自动化集成。",
+  "creator": "byungkyu",
+  "bssLevel": "S",
+  "sourceTrust": "",
+  "version": "",
+  "assetName": "byungkyu-notion-api-skill-1.0.7.zip",
+  "downloadUrl": "https://dl.cocoloop.cn/bss/skills/byungkyu-notion-api-skill-1.0.7.zip",
+  "redistributionLicenseStatus": "unverified",
+  "status": "installed"
+}

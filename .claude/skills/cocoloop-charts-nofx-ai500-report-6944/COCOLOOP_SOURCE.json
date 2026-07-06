@@ -1,0 +1,19 @@
+{
+  "id": "6944",
+  "directory": "cocoloop-charts-nofx-ai500-report-6944",
+  "category": "图表",
+  "categorySlug": "charts",
+  "sourceTag": "chart",
+  "sourceUrl": "https://hub.cocoloop.cn/skills/6944",
+  "title": "nofx-ai500-report",
+  "subtitle": "加密货币AI智能投研监控",
+  "description": "基于NOFX AI500评分系统，自动化生成专业级加密货币市场情报报告，实时监控选币变化、机构资金流向及多时间框架技术指标，为交易者提供数据驱动的决策支持。",
+  "creator": "tinkle-community",
+  "bssLevel": "S",
+  "sourceTrust": "",
+  "version": "",
+  "assetName": "nofx-ai500-report.zip",
+  "downloadUrl": "https://dl.cocoloop.cn/bss/skills/nofx-ai500-report.zip",
+  "redistributionLicenseStatus": "unverified",
+  "status": "installed"
+}

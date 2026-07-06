@@ -1,0 +1,19 @@
+{
+  "id": "15283",
+  "directory": "cocoloop-project-management-trello-15283",
+  "category": "项目管理",
+  "categorySlug": "project-management",
+  "sourceTag": "project-program-management",
+  "sourceUrl": "https://hub.cocoloop.cn/skills/15283",
+  "title": "Trello",
+  "subtitle": "智能 Trello 项目管理助手",
+  "description": "依托 Maton 平台的 Trello API 技能，通过托管 OAuth 安全管理看板、列表、卡片及成员，提升项目协作效率。",
+  "creator": "byungkyu",
+  "bssLevel": "S+",
+  "sourceTrust": "",
+  "version": "",
+  "assetName": "byungkyu-trello-api-1.0.5.zip",
+  "downloadUrl": "https://dl.cocoloop.cn/bss/skills/byungkyu-trello-api-1.0.5.zip",
+  "redistributionLicenseStatus": "unverified",
+  "status": "installed"
+}

@@ -1,0 +1,19 @@
+{
+  "id": "1695",
+  "directory": "cocoloop-mobile-fosmvvm-viewmodel-generator-1695",
+  "category": "移动端",
+  "categorySlug": "mobile",
+  "sourceTag": "mobile",
+  "sourceUrl": "https://hub.cocoloop.cn/skills/1695",
+  "title": "fosmvvm-viewmodel-generator",
+  "subtitle": "FOSMVVM 架构 ViewModel 智能生成器",
+  "description": "FOSUtilities 官方出品的 SwiftUI ViewModel 代码生成技能，基于 FOSMVVM 架构自动生成服务端/客户端托管的 ViewModel、请求类型、本地化绑定及工厂代码，显著提升 iOS 开发效率与架构一致性。",
+  "creator": "foscomputerservices",
+  "bssLevel": "S+",
+  "sourceTrust": "",
+  "version": "",
+  "assetName": "fosmvvm-viewmodel-generator.zip",
+  "downloadUrl": "https://dl.cocoloop.cn/bss/skills/fosmvvm-viewmodel-generator.zip",
+  "redistributionLicenseStatus": "unverified",
+  "status": "installed"
+}

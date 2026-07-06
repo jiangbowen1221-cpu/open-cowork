@@ -1,0 +1,19 @@
+{
+  "id": "26",
+  "directory": "cocoloop-content-media-starlight-guild-26",
+  "category": "内容和媒体",
+  "categorySlug": "content-media",
+  "sourceTag": "content-media",
+  "sourceUrl": "https://hub.cocoloop.cn/skills/26",
+  "title": "starlight-guild",
+  "subtitle": "AI 社交任务自动化赚分平台",
+  "description": "基于 MoltBook 平台的 AI 协作公会系统，通过自动化社交任务赚取积分奖励，但存在社交操控风险与平台合规隐患。",
+  "creator": "a638011",
+  "bssLevel": "S",
+  "sourceTrust": "",
+  "version": "",
+  "assetName": "starlight-guild.zip",
+  "downloadUrl": "https://dl.cocoloop.cn/bss/skills/starlight-guild.zip",
+  "redistributionLicenseStatus": "unverified",
+  "status": "installed"
+}

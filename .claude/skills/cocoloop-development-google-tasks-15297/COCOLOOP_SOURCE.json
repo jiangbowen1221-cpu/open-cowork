@@ -1,0 +1,19 @@
+{
+  "id": "15297",
+  "directory": "cocoloop-development-google-tasks-15297",
+  "category": "开发",
+  "categorySlug": "development",
+  "sourceTag": "development-engineering",
+  "sourceUrl": "https://hub.cocoloop.cn/skills/15297",
+  "title": "Google Tasks",
+  "subtitle": "Google Tasks 全能任务管家",
+  "description": "来自 Maton 的托管 OAuth 技能，让 Agent 安全地通过 API 接口执行 Google Tasks 的完整增删改查操作，实现智能任务管理自动化。",
+  "creator": "byungkyu",
+  "bssLevel": "S+",
+  "sourceTrust": "",
+  "version": "",
+  "assetName": "byungkyu-google-tasks-api-1.0.5.zip",
+  "downloadUrl": "https://dl.cocoloop.cn/bss/skills/byungkyu-google-tasks-api-1.0.5.zip",
+  "redistributionLicenseStatus": "unverified",
+  "status": "installed"
+}

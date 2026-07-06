@@ -1,0 +1,19 @@
+{
+  "id": "7762",
+  "directory": "cocoloop-operations-git-essentials-7762",
+  "category": "运维",
+  "categorySlug": "operations",
+  "sourceTag": "devops",
+  "sourceUrl": "https://hub.cocoloop.cn/skills/7762",
+  "title": "Git Essentials",
+  "subtitle": "开发者必备的 Git 命令速查手册",
+  "description": "Git 官方命令参考指南，覆盖分支管理、协作工作流与高级操作，开发者版本控制必备工具。",
+  "creator": "arnarsson",
+  "bssLevel": "S+",
+  "sourceTrust": "",
+  "version": "",
+  "assetName": "arnarsson-git-essentials-1.0.0.zip",
+  "downloadUrl": "https://dl.cocoloop.cn/bss/skills/arnarsson-git-essentials-1.0.0.zip",
+  "redistributionLicenseStatus": "unverified",
+  "status": "installed"
+}

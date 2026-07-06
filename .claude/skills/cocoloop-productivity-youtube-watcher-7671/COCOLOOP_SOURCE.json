@@ -1,0 +1,19 @@
+{
+  "id": "7671",
+  "directory": "cocoloop-productivity-youtube-watcher-7671",
+  "category": "效率",
+  "categorySlug": "productivity",
+  "sourceTag": "productivity",
+  "sourceUrl": "https://hub.cocoloop.cn/skills/7671",
+  "title": "YouTube Watcher",
+  "subtitle": "视频字幕一键提取，秒读长视频精华",
+  "description": "一键提取YouTube视频字幕，支持内容摘要、问答分析和信息提取，让长视频秒变可读文档",
+  "creator": "michaelgathara",
+  "bssLevel": "S",
+  "sourceTrust": "",
+  "version": "",
+  "assetName": "michaelgathara-youtube-watcher-1.0.0.zip",
+  "downloadUrl": "https://dl.cocoloop.cn/bss/skills/michaelgathara-youtube-watcher-1.0.0.zip",
+  "redistributionLicenseStatus": "unverified",
+  "status": "installed"
+}

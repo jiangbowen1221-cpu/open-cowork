@@ -1,0 +1,19 @@
+{
+  "id": "5660",
+  "directory": "cocoloop-design-chat-ui-5660",
+  "category": "设计",
+  "categorySlug": "design",
+  "sourceTag": "design",
+  "sourceUrl": "https://hub.cocoloop.cn/skills/5660",
+  "title": "chat-ui",
+  "subtitle": "React 聊天界面构建积木",
+  "description": "基于 shadcn/ui 的 React 聊天组件库，提供消息容器、输入框等积木式 UI 元素，助开发者快速构建 AI 对话界面。",
+  "creator": "okaris",
+  "bssLevel": "S",
+  "sourceTrust": "",
+  "version": "",
+  "assetName": "chat-ui.zip",
+  "downloadUrl": "https://dl.cocoloop.cn/bss/skills/chat-ui.zip",
+  "redistributionLicenseStatus": "unverified",
+  "status": "installed"
+}

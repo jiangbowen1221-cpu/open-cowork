@@ -1,0 +1,19 @@
+{
+  "id": "12416",
+  "directory": "cocoloop-testing-systematic-debugging-12416",
+  "category": "测试",
+  "categorySlug": "testing",
+  "sourceTag": "testing",
+  "sourceUrl": "https://hub.cocoloop.cn/skills/12416",
+  "title": "Systematic Debugging",
+  "subtitle": "五阶段根因调试，告别症状修补",
+  "description": "五阶段系统化调试框架，强制先根因调查再修复，杜绝症状修补，95%首修成功率",
+  "creator": "runesleo",
+  "bssLevel": "S+",
+  "sourceTrust": "",
+  "version": "",
+  "assetName": "runesleo-runesleo-systematic-debugging-3.0.0.zip",
+  "downloadUrl": "https://dl.cocoloop.cn/bss/skills/runesleo-runesleo-systematic-debugging-3.0.0.zip",
+  "redistributionLicenseStatus": "unverified",
+  "status": "installed"
+}

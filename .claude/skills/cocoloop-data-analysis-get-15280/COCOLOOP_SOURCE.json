@@ -1,0 +1,19 @@
+{
+  "id": "15280",
+  "directory": "cocoloop-data-analysis-get-15280",
+  "category": "数据分析",
+  "categorySlug": "data-analysis",
+  "sourceTag": "data-analytics",
+  "sourceUrl": "https://hub.cocoloop.cn/skills/15280",
+  "title": "Get笔记",
+  "subtitle": "智能个人笔记与知识管家",
+  "description": "依托Get笔记开放API，实现个人笔记的智能保存、语义搜索与知识库管理，让信息随手记、随时找。",
+  "creator": "iswalle",
+  "bssLevel": "S",
+  "sourceTrust": "",
+  "version": "",
+  "assetName": "iswalle-getnote-1.8.3.zip",
+  "downloadUrl": "https://dl.cocoloop.cn/bss/skills/iswalle-getnote-1.8.3.zip",
+  "redistributionLicenseStatus": "unverified",
+  "status": "installed"
+}

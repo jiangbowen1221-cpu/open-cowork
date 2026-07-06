@@ -1,0 +1,19 @@
+{
+  "id": "5265",
+  "directory": "cocoloop-health-pregnancy-tracker-5265",
+  "category": "健康",
+  "categorySlug": "health",
+  "sourceTag": "healthcare-life-sciences",
+  "sourceUrl": "https://hub.cocoloop.cn/skills/5265",
+  "title": "pregnancy-tracker",
+  "subtitle": "全程陪伴的孕期智能助手",
+  "description": "Clawd官方团队开发的本地隐私型孕期追踪工具，提供周周发育指南、症状记录与产检提醒，让准妈妈安心记录珍贵孕期时光。",
+  "creator": "jhillin8",
+  "bssLevel": "S+",
+  "sourceTrust": "",
+  "version": "",
+  "assetName": "pregnancy-tracker.zip",
+  "downloadUrl": "https://dl.cocoloop.cn/bss/skills/pregnancy-tracker.zip",
+  "redistributionLicenseStatus": "unverified",
+  "status": "installed"
+}

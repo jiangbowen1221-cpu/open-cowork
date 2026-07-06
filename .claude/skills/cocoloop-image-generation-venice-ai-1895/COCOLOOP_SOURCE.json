@@ -1,0 +1,19 @@
+{
+  "id": "1895",
+  "directory": "cocoloop-image-generation-venice-ai-1895",
+  "category": "图片生成",
+  "categorySlug": "image-generation",
+  "sourceTag": "image-gen",
+  "sourceUrl": "https://hub.cocoloop.cn/skills/1895",
+  "title": "venice-ai",
+  "subtitle": "私密无审查的全能 AI 创作平台",
+  "description": "基于 Venice AI 平台的完整多模态 AI 技能，提供私密无审查的文本、图像、视频、语音生成能力，零数据保留保障敏感数据处理安全。",
+  "creator": "jonisjongithub",
+  "bssLevel": "A",
+  "sourceTrust": "",
+  "version": "",
+  "assetName": "venice-ai.zip",
+  "downloadUrl": "https://dl.cocoloop.cn/bss/skills/venice-ai.zip",
+  "redistributionLicenseStatus": "unverified",
+  "status": "installed"
+}

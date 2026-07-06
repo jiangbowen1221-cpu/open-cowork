@@ -1,0 +1,19 @@
+{
+  "id": "423",
+  "directory": "cocoloop-charts-crypto-price-423",
+  "category": "图表",
+  "categorySlug": "charts",
+  "sourceTag": "chart",
+  "sourceUrl": "https://hub.cocoloop.cn/skills/423",
+  "title": "crypto-price",
+  "subtitle": "实时币价与专业K线一键生成",
+  "description": "基于 CoinGecko 和 Hyperliquid 双数据源，为加密货币投资者提供实时价格查询与专业 K 线图表生成，数据缓存 5 分钟保障效率。",
+  "creator": "evgyur",
+  "bssLevel": "S",
+  "sourceTrust": "",
+  "version": "",
+  "assetName": "crypto-price.zip",
+  "downloadUrl": "https://dl.cocoloop.cn/bss/skills/crypto-price.zip",
+  "redistributionLicenseStatus": "unverified",
+  "status": "installed"
+}

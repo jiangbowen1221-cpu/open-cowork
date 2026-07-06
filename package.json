@@ -72,7 +72,8 @@
     "clean": "rimraf dist dist-electron dist-mcp dist-wsl-agent dist-lima-agent .bundle-resources release",
     "deploy:local": "bash scripts/deploy-local.sh",
     "build:win:customer:online": "node scripts/build-windows-customer-online.js",
-    "license-server:vercel-secrets": "node scripts/create-vercel-license-secrets.js"
+    "license-server:vercel-secrets": "node scripts/create-vercel-license-secrets.js",
+    "skills:import-cocoloop": "node scripts/import-cocoloop-skills.js"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^0.39.0",

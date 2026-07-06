@@ -1,0 +1,19 @@
+{
+  "id": "6694",
+  "directory": "cocoloop-legal-firmenbuchat-6694",
+  "category": "法律",
+  "categorySlug": "legal",
+  "sourceTag": "legal",
+  "sourceUrl": "https://hub.cocoloop.cn/skills/6694",
+  "title": "firmenbuchat",
+  "subtitle": "奥地利官方企业注册信息查询工具",
+  "description": "对接奥地利官方Firmenbuch，CLI快速查询企业注册信息、法律文件及变更记录，满足商业尽调与合规需求。",
+  "creator": "pasogott",
+  "bssLevel": "S",
+  "sourceTrust": "",
+  "version": "",
+  "assetName": "firmenbuchat.zip",
+  "downloadUrl": "https://dl.cocoloop.cn/bss/skills/firmenbuchat.zip",
+  "redistributionLicenseStatus": "unverified",
+  "status": "installed"
+}

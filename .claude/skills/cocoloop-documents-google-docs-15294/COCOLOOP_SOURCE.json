@@ -1,0 +1,19 @@
+{
+  "id": "15294",
+  "directory": "cocoloop-documents-google-docs-15294",
+  "category": "文档处理",
+  "categorySlug": "documents",
+  "sourceTag": "docs",
+  "sourceUrl": "https://hub.cocoloop.cn/skills/15294",
+  "title": "Google Docs",
+  "subtitle": "智能 Google Docs 管家",
+  "description": "借助 Maton 提供的托管 OAuth API，让 AI 助手能够安全地在你的 Google Docs 中创建、编辑和格式化文档，实现高效文档自动化。",
+  "creator": "byungkyu",
+  "bssLevel": "A",
+  "sourceTrust": "",
+  "version": "",
+  "assetName": "byungkyu-google-docs-1.0.7.zip",
+  "downloadUrl": "https://dl.cocoloop.cn/bss/skills/byungkyu-google-docs-1.0.7.zip",
+  "redistributionLicenseStatus": "unverified",
+  "status": "installed"
+}

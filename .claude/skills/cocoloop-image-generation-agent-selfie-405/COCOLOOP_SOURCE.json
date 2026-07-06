@@ -1,0 +1,19 @@
+{
+  "id": "405",
+  "directory": "cocoloop-image-generation-agent-selfie-405",
+  "category": "图片生成",
+  "categorySlug": "image-generation",
+  "sourceTag": "image-gen",
+  "sourceUrl": "https://hub.cocoloop.cn/skills/405",
+  "title": "agent-selfie",
+  "subtitle": "AI 代理专属形象设计师",
+  "description": "基于 Google Gemini API 的 AI 代理自画像生成器，支持情绪主题与风格演化，为 AI 代理快速创建专业头像与视觉身份。",
+  "creator": "IISweetHeartII",
+  "bssLevel": "S",
+  "sourceTrust": "",
+  "version": "",
+  "assetName": "agent-selfie.zip",
+  "downloadUrl": "https://dl.cocoloop.cn/bss/skills/agent-selfie.zip",
+  "redistributionLicenseStatus": "unverified",
+  "status": "installed"
+}

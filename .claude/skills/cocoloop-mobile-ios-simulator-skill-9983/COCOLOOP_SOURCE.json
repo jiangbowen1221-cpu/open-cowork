@@ -1,0 +1,19 @@
+{
+  "id": "9983",
+  "directory": "cocoloop-mobile-ios-simulator-skill-9983",
+  "category": "移动端",
+  "categorySlug": "mobile",
+  "sourceTag": "mobile",
+  "sourceUrl": "https://hub.cocoloop.cn/skills/9983",
+  "title": "iOS Simulator Skill",
+  "subtitle": "iOS 模拟器自动化与 UI 探针",
+  "description": "基于 simctl 与 idb 的 Node.js CLI 封装，支持 iOS 模拟器生命周期管理、应用安装启动、UI 无障碍自动化及截图录屏。专为 AI 代理设计，输出结构化 JSON，需 macOS + Xcode 环境。",
+  "creator": "tristanmanchester",
+  "bssLevel": "S",
+  "sourceTrust": "",
+  "version": "",
+  "assetName": "tristanmanchester-ios-simulator-0.1.2.zip",
+  "downloadUrl": "https://dl.cocoloop.cn/bss/skills/tristanmanchester-ios-simulator-0.1.2.zip",
+  "redistributionLicenseStatus": "unverified",
+  "status": "installed"
+}

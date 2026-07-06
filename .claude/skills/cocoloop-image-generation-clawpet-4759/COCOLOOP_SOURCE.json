@@ -1,0 +1,19 @@
+{
+  "id": "4759",
+  "directory": "cocoloop-image-generation-clawpet-4759",
+  "category": "图片生成",
+  "categorySlug": "image-generation",
+  "sourceTag": "image-gen",
+  "sourceUrl": "https://hub.cocoloop.cn/skills/4759",
+  "title": "clawpet",
+  "subtitle": "温馨陪伴的虚拟宠物管家",
+  "description": "基于 OpenClaw 生态的虚拟宠物伴侣，通过本地脚本安全领养、互动并生成 AI 宠物写真，为用户提供低门槛的情感陪伴体验。",
+  "creator": "yazelin",
+  "bssLevel": "S",
+  "sourceTrust": "",
+  "version": "",
+  "assetName": "clawpet.zip",
+  "downloadUrl": "https://dl.cocoloop.cn/bss/skills/clawpet.zip",
+  "redistributionLicenseStatus": "unverified",
+  "status": "installed"
+}

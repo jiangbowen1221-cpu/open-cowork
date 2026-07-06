@@ -1,0 +1,19 @@
+{
+  "id": "8858",
+  "directory": "cocoloop-backend-api-tester-8858",
+  "category": "后端",
+  "categorySlug": "backend",
+  "sourceTag": "backend",
+  "sourceUrl": "https://hub.cocoloop.cn/skills/8858",
+  "title": "Api Tester",
+  "subtitle": "零依赖 HTTP 请求神器",
+  "description": "零依赖 HTTP 客户端，支持 GET/POST/PUT/DELETE 请求与自动 JSON 解析，适用于 API 测试与健康检查",
+  "creator": "wanng-ide",
+  "bssLevel": "A",
+  "sourceTrust": "",
+  "version": "",
+  "assetName": "wanng-ide-api-tester-1.0.0.zip",
+  "downloadUrl": "https://dl.cocoloop.cn/bss/skills/wanng-ide-api-tester-1.0.0.zip",
+  "redistributionLicenseStatus": "unverified",
+  "status": "installed"
+}

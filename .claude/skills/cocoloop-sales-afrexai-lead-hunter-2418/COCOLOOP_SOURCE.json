@@ -1,0 +1,19 @@
+{
+  "id": "2418",
+  "directory": "cocoloop-sales-afrexai-lead-hunter-2418",
+  "category": "销售",
+  "categorySlug": "sales",
+  "sourceTag": "sales",
+  "sourceUrl": "https://hub.cocoloop.cn/skills/2418",
+  "title": "afrexai-lead-hunter",
+  "subtitle": "AI 驱动的 B2B 销售线索引擎",
+  "description": "AfrexAI 出品的 B2B 销售线索生成方法论，提供从 ICP 定义、多源发现、数据丰富到智能评分和个性化外联的完整 SDR 工作流，帮助销售团队系统化拓展客户。",
+  "creator": "1kalin",
+  "bssLevel": "S+",
+  "sourceTrust": "",
+  "version": "",
+  "assetName": "afrexai-lead-hunter.zip",
+  "downloadUrl": "https://dl.cocoloop.cn/bss/skills/afrexai-lead-hunter.zip",
+  "redistributionLicenseStatus": "unverified",
+  "status": "installed"
+}

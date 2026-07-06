@@ -1,0 +1,19 @@
+{
+  "id": "5256",
+  "directory": "cocoloop-health-mindfulness-meditation-5256",
+  "category": "健康",
+  "categorySlug": "health",
+  "sourceTag": "healthcare-life-sciences",
+  "sourceUrl": "https://hub.cocoloop.cn/skills/5256",
+  "title": "mindfulness-meditation",
+  "subtitle": "个人冥想教练与正念习惯养成",
+  "description": "clawd-team 开发的本地优先冥想指导技能，提供多种冥想类型与习惯追踪，数据零上传保障隐私，助力建立稳定正念练习。",
+  "creator": "jhillin8",
+  "bssLevel": "A",
+  "sourceTrust": "",
+  "version": "",
+  "assetName": "mindfulness-meditation.zip",
+  "downloadUrl": "https://dl.cocoloop.cn/bss/skills/mindfulness-meditation.zip",
+  "redistributionLicenseStatus": "unverified",
+  "status": "installed"
+}

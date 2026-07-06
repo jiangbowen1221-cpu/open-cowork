@@ -1,0 +1,19 @@
+{
+  "id": "5165",
+  "directory": "cocoloop-charts-dashboard-5165",
+  "category": "图表",
+  "categorySlug": "charts",
+  "sourceTag": "chart",
+  "sourceUrl": "https://hub.cocoloop.cn/skills/5165",
+  "title": "Dashboard",
+  "subtitle": "本地托管的智能数据看板构建器",
+  "description": "面向技术用户的本地仪表盘架构指南，通过脚本自动化实现零成本数据可视化，强调安全合规与视觉 QA 标准。",
+  "creator": "Unknown",
+  "bssLevel": "S",
+  "sourceTrust": "",
+  "version": "",
+  "assetName": "dashboard.zip",
+  "downloadUrl": "https://dl.cocoloop.cn/bss/skills/dashboard.zip",
+  "redistributionLicenseStatus": "unverified",
+  "status": "installed"
+}

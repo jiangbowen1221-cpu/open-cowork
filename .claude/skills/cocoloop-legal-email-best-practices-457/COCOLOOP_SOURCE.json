@@ -1,0 +1,19 @@
+{
+  "id": "457",
+  "directory": "cocoloop-legal-email-best-practices-457",
+  "category": "法律",
+  "categorySlug": "legal",
+  "sourceTag": "legal",
+  "sourceUrl": "https://hub.cocoloop.cn/skills/457",
+  "title": "email-best-practices",
+  "subtitle": "专业邮件系统开发指南",
+  "description": "Resend 官方出品的邮件系统开发指南，涵盖送达率优化、合规认证与可靠性架构，帮助开发者构建专业级邮件服务。",
+  "creator": "christina-de-martinez",
+  "bssLevel": "S",
+  "sourceTrust": "",
+  "version": "",
+  "assetName": "email-best-practices.zip",
+  "downloadUrl": "https://dl.cocoloop.cn/bss/skills/email-best-practices.zip",
+  "redistributionLicenseStatus": "unverified",
+  "status": "installed"
+}

@@ -1,0 +1,19 @@
+{
+  "id": "10385",
+  "directory": "cocoloop-database-airtable-10385",
+  "category": "数据库",
+  "categorySlug": "database",
+  "sourceTag": "database",
+  "sourceUrl": "https://hub.cocoloop.cn/skills/10385",
+  "title": "Airtable",
+  "subtitle": "Airtable 托管 API 一键接入",
+  "description": "通过 Maton 代理访问 Airtable API，支持 OAuth 托管与完整 CRUD 操作，简化数据库集成流程。",
+  "creator": "byungkyu",
+  "bssLevel": "S+",
+  "sourceTrust": "",
+  "version": "",
+  "assetName": "byungkyu-airtable-1.0.7.zip",
+  "downloadUrl": "https://dl.cocoloop.cn/bss/skills/byungkyu-airtable-1.0.7.zip",
+  "redistributionLicenseStatus": "unverified",
+  "status": "installed"
+}

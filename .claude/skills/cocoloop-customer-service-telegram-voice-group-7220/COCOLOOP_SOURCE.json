@@ -1,0 +1,19 @@
+{
+  "id": "7220",
+  "directory": "cocoloop-customer-service-telegram-voice-group-7220",
+  "category": "客服",
+  "categorySlug": "customer-service",
+  "sourceTag": "customer-support",
+  "sourceUrl": "https://hub.cocoloop.cn/skills/7220",
+  "title": "telegram-voice-group",
+  "subtitle": "Telegram 智能语音播报助手",
+  "description": "基于 Edge-TTS 与 FFmpeg 的 Telegram 群组语音播报工具，支持话题级上下文隔离，适用于社区自动化通知，但存在命令注入风险需谨慎使用。",
+  "creator": "sanwecn",
+  "bssLevel": "S",
+  "sourceTrust": "",
+  "version": "",
+  "assetName": "telegram-voice-group.zip",
+  "downloadUrl": "https://dl.cocoloop.cn/bss/skills/telegram-voice-group.zip",
+  "redistributionLicenseStatus": "unverified",
+  "status": "installed"
+}

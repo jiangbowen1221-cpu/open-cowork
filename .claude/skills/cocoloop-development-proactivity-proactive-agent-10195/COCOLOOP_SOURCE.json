@@ -1,0 +1,19 @@
+{
+  "id": "10195",
+  "directory": "cocoloop-development-proactivity-proactive-agent-10195",
+  "category": "开发",
+  "categorySlug": "development",
+  "sourceTag": "development-engineering",
+  "sourceUrl": "https://hub.cocoloop.cn/skills/10195",
+  "title": "Proactivity (Proactive Agent)",
+  "subtitle": "先知先觉的智能搭档",
+  "description": "来自Clawic社区的主动式Agent增强技能，让AI能预判需求、保持工作节奏并自我优化，打造永不掉线的操作型伙伴。",
+  "creator": "ivangdavila",
+  "bssLevel": "S+",
+  "sourceTrust": "",
+  "version": "",
+  "assetName": "ivangdavila-proactivity-1.0.1.zip",
+  "downloadUrl": "https://dl.cocoloop.cn/bss/skills/ivangdavila-proactivity-1.0.1.zip",
+  "redistributionLicenseStatus": "unverified",
+  "status": "installed"
+}

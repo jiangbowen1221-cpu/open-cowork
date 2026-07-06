@@ -1,0 +1,19 @@
+{
+  "id": "14505",
+  "directory": "cocoloop-database-notion-manager-14505",
+  "category": "数据库",
+  "categorySlug": "database",
+  "sourceTag": "database",
+  "sourceUrl": "https://hub.cocoloop.cn/skills/14505",
+  "title": "Notion Manager",
+  "subtitle": "Notion 工作空间命令行管家",
+  "description": "官方支持的 Notion CLI 工具，支持页面/数据库/区块的增删改查，需配置 API Token，适合开发者自动化工作流。",
+  "creator": "willykinfoussia",
+  "bssLevel": "S",
+  "sourceTrust": "",
+  "version": "",
+  "assetName": "willykinfoussia-notion-cli-0.0.1.zip",
+  "downloadUrl": "https://dl.cocoloop.cn/bss/skills/willykinfoussia-notion-cli-0.0.1.zip",
+  "redistributionLicenseStatus": "unverified",
+  "status": "installed"
+}

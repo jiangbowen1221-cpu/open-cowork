@@ -1,0 +1,19 @@
+{
+  "id": "2188",
+  "directory": "cocoloop-research-units-2188",
+  "category": "教育科研",
+  "categorySlug": "research",
+  "sourceTag": "education-research",
+  "sourceUrl": "https://hub.cocoloop.cn/skills/2188",
+  "title": "units",
+  "subtitle": "精准安全的单位换算专家",
+  "description": "基于成熟开源工具 GNU Units 的单位转换技能，支持物理量、温度、货币等精准换算，零代码风险、完全透明可审计。",
+  "creator": "Asleep123",
+  "bssLevel": "S+",
+  "sourceTrust": "",
+  "version": "",
+  "assetName": "units.zip",
+  "downloadUrl": "https://dl.cocoloop.cn/bss/skills/units.zip",
+  "redistributionLicenseStatus": "unverified",
+  "status": "installed"
+}

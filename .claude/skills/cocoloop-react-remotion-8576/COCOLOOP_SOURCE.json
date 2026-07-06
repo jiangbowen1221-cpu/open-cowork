@@ -1,0 +1,19 @@
+{
+  "id": "8576",
+  "directory": "cocoloop-react-remotion-8576",
+  "category": "React",
+  "categorySlug": "react",
+  "sourceTag": "react",
+  "sourceUrl": "https://hub.cocoloop.cn/skills/8576",
+  "title": "Remotion",
+  "subtitle": "用React编写专业级视频",
+  "description": "React生态顶级视频编程框架Remotion的最佳实践指南，覆盖动画、音频、3D、字幕等25+专业场景。",
+  "creator": "am-will",
+  "bssLevel": "S+",
+  "sourceTrust": "",
+  "version": "",
+  "assetName": "am-will-remotion-1.0.1.zip",
+  "downloadUrl": "https://dl.cocoloop.cn/bss/skills/am-will-remotion-1.0.1.zip",
+  "redistributionLicenseStatus": "unverified",
+  "status": "installed"
+}

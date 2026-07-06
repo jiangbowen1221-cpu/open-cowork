@@ -1,0 +1,19 @@
+{
+  "id": "14408",
+  "directory": "cocoloop-productivity-gmail-14408",
+  "category": "效率",
+  "categorySlug": "productivity",
+  "sourceTag": "productivity",
+  "sourceUrl": "https://hub.cocoloop.cn/skills/14408",
+  "title": "Gmail",
+  "subtitle": "零配置 OAuth，安全操控 Gmail",
+  "description": "通过 Maton 托管 OAuth 安全访问 Gmail API，实现邮件收发、标签管理与草稿操作，需显式确认写操作。",
+  "creator": "byungkyu",
+  "bssLevel": "S+",
+  "sourceTrust": "",
+  "version": "",
+  "assetName": "byungkyu-gmail-1.0.7.zip",
+  "downloadUrl": "https://dl.cocoloop.cn/bss/skills/byungkyu-gmail-1.0.7.zip",
+  "redistributionLicenseStatus": "unverified",
+  "status": "installed"
+}

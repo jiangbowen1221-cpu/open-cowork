@@ -1,0 +1,19 @@
+{
+  "id": "10220",
+  "directory": "cocoloop-data-analysis-us-stock-analysis-10220",
+  "category": "数据分析",
+  "categorySlug": "data-analysis",
+  "sourceTag": "data-analytics",
+  "sourceUrl": "https://hub.cocoloop.cn/skills/10220",
+  "title": "Us Stock Analysis",
+  "subtitle": "专业美股分析助手",
+  "description": "基于多维度分析框架的美股研究技能，可自动获取实时行情，提供基本面、技术面及综合投资评估。",
+  "creator": "veeramanikandanr48",
+  "bssLevel": "S",
+  "sourceTrust": "",
+  "version": "",
+  "assetName": "veeramanikandanr48-us-stock-analysis-0.1.1.zip",
+  "downloadUrl": "https://dl.cocoloop.cn/bss/skills/veeramanikandanr48-us-stock-analysis-0.1.1.zip",
+  "redistributionLicenseStatus": "unverified",
+  "status": "installed"
+}

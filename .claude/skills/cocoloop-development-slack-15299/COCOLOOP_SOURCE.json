@@ -1,0 +1,19 @@
+{
+  "id": "15299",
+  "directory": "cocoloop-development-slack-15299",
+  "category": "开发",
+  "categorySlug": "development",
+  "sourceTag": "development-engineering",
+  "sourceUrl": "https://hub.cocoloop.cn/skills/15299",
+  "title": "Slack",
+  "subtitle": "Slack智能工作流自动化助手",
+  "description": "基于Maton托管OAuth的Slack API集成，实现消息、频道、用户管理的自动化，提升团队协作效率。",
+  "creator": "byungkyu",
+  "bssLevel": "S",
+  "sourceTrust": "",
+  "version": "",
+  "assetName": "byungkyu-slack-api-1.0.10.zip",
+  "downloadUrl": "https://dl.cocoloop.cn/bss/skills/byungkyu-slack-api-1.0.10.zip",
+  "redistributionLicenseStatus": "unverified",
+  "status": "installed"
+}

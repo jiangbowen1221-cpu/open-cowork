@@ -1,0 +1,19 @@
+{
+  "id": "8561",
+  "directory": "cocoloop-react-shadcn-ui-8561",
+  "category": "React",
+  "categorySlug": "react",
+  "sourceTag": "react",
+  "sourceUrl": "https://hub.cocoloop.cn/skills/8561",
+  "title": "Shadcn Ui",
+  "subtitle": "可复制粘贴的 React UI 架构方案",
+  "description": "基于 Radix UI 与 Tailwind CSS 的可复用组件方案，代码完全可控，配套表单验证与主题系统，适合构建现代 React 应用界面。",
+  "creator": "jgarrison929",
+  "bssLevel": "S+",
+  "sourceTrust": "",
+  "version": "",
+  "assetName": "jgarrison929-shadcn-ui-1.0.0.zip",
+  "downloadUrl": "https://dl.cocoloop.cn/bss/skills/jgarrison929-shadcn-ui-1.0.0.zip",
+  "redistributionLicenseStatus": "unverified",
+  "status": "installed"
+}

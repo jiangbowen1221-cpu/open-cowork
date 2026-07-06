@@ -1,0 +1,19 @@
+{
+  "id": "8852",
+  "directory": "cocoloop-documents-second-brain-turn-conversations-into-lasting-knowledge-8852",
+  "category": "文档处理",
+  "categorySlug": "documents",
+  "sourceTag": "docs",
+  "sourceUrl": "https://hub.cocoloop.cn/skills/8852",
+  "title": "Second Brain: Turn conversations into lasting knowledge",
+  "subtitle": "构建复合增长的私人知识库",
+  "description": "基于 Ensue 平台的个人知识管理技能，帮您结构化保存可检索的概念、工具与经验，让知识随用随取。",
+  "creator": "christinetyip",
+  "bssLevel": "S",
+  "sourceTrust": "",
+  "version": "",
+  "assetName": "christinetyip-second-brain-0.1.4.zip",
+  "downloadUrl": "https://dl.cocoloop.cn/bss/skills/christinetyip-second-brain-0.1.4.zip",
+  "redistributionLicenseStatus": "unverified",
+  "status": "installed"
+}

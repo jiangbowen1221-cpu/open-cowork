@@ -1,0 +1,19 @@
+{
+  "id": "11181",
+  "directory": "cocoloop-legal-signnow-11181",
+  "category": "法律",
+  "categorySlug": "legal",
+  "sourceTag": "legal",
+  "sourceUrl": "https://hub.cocoloop.cn/skills/11181",
+  "title": "SignNow",
+  "subtitle": "安全高效的电子签名管家",
+  "description": "基于Maton网关托管OAuth的SignNow电子签名技能，用于发送、签署和管理文档，自动处理繁琐的签名流程以提升效率。",
+  "creator": "byungkyu",
+  "bssLevel": "A",
+  "sourceTrust": "",
+  "version": "",
+  "assetName": "byungkyu-signnow-1.0.3.zip",
+  "downloadUrl": "https://dl.cocoloop.cn/bss/skills/byungkyu-signnow-1.0.3.zip",
+  "redistributionLicenseStatus": "unverified",
+  "status": "installed"
+}

@@ -1,0 +1,19 @@
+{
+  "id": "5456",
+  "directory": "cocoloop-payments-niche-5456",
+  "category": "支付",
+  "categorySlug": "payments",
+  "sourceTag": "pay",
+  "sourceUrl": "https://hub.cocoloop.cn/skills/5456",
+  "title": "niche",
+  "subtitle": "P2P交易卡市场，定金托管安全购",
+  "description": "基于 Base Sepolia 的 P2P 交易卡市场，支持部分 USDC 定金托管与面对面验货，确保买卖双方安全交易。",
+  "creator": "ClementSutjiatma",
+  "bssLevel": "A",
+  "sourceTrust": "",
+  "version": "",
+  "assetName": "niche.zip",
+  "downloadUrl": "https://dl.cocoloop.cn/bss/skills/niche.zip",
+  "redistributionLicenseStatus": "unverified",
+  "status": "installed"
+}

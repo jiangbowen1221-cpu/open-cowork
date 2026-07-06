@@ -1,0 +1,19 @@
+{
+  "id": "7684",
+  "directory": "cocoloop-productivity-automation-workflows-7684",
+  "category": "效率",
+  "categorySlug": "productivity",
+  "sourceTag": "productivity",
+  "sourceUrl": "https://hub.cocoloop.cn/skills/7684",
+  "title": "Automation Workflows",
+  "subtitle": "一人企业的时间杠杆系统",
+  "description": "专为个体创业者设计的无代码自动化工作流指南，系统性涵盖机会识别、工具选型（Zapier/Make/n8n）、ROI计算与维护策略，帮助一人企业实现规模化运营。",
+  "creator": "jk-0001",
+  "bssLevel": "S+",
+  "sourceTrust": "",
+  "version": "",
+  "assetName": "jk-0001-automation-workflows-0.1.0.zip",
+  "downloadUrl": "https://dl.cocoloop.cn/bss/skills/jk-0001-automation-workflows-0.1.0.zip",
+  "redistributionLicenseStatus": "unverified",
+  "status": "installed"
+}

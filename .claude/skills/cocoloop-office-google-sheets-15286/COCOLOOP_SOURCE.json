@@ -1,0 +1,19 @@
+{
+  "id": "15286",
+  "directory": "cocoloop-office-google-sheets-15286",
+  "category": "办公",
+  "categorySlug": "office",
+  "sourceTag": "office",
+  "sourceUrl": "https://hub.cocoloop.cn/skills/15286",
+  "title": "Google Sheets",
+  "subtitle": "智能云端表格管家",
+  "description": "基于Maton AI托管的Google Sheets API技能，提供安全OAuth连接，助你高效读写格式化电子表格。",
+  "creator": "byungkyu",
+  "bssLevel": "S",
+  "sourceTrust": "",
+  "version": "",
+  "assetName": "byungkyu-google-sheets-1.0.8.zip",
+  "downloadUrl": "https://dl.cocoloop.cn/bss/skills/byungkyu-google-sheets-1.0.8.zip",
+  "redistributionLicenseStatus": "unverified",
+  "status": "installed"
+}

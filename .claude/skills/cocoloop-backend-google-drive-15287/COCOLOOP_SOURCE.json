@@ -1,0 +1,19 @@
+{
+  "id": "15287",
+  "directory": "cocoloop-backend-google-drive-15287",
+  "category": "后端",
+  "categorySlug": "backend",
+  "sourceTag": "backend",
+  "sourceUrl": "https://hub.cocoloop.cn/skills/15287",
+  "title": "Google Drive",
+  "subtitle": "高效智能的云端文件管家",
+  "description": "Maton 提供的 Google Drive API 托管技能，可安全便捷地管理云端文件，提升办公与数据协同效率。",
+  "creator": "byungkyu",
+  "bssLevel": "A",
+  "sourceTrust": "",
+  "version": "",
+  "assetName": "byungkyu-google-drive-1.0.8.zip",
+  "downloadUrl": "https://dl.cocoloop.cn/bss/skills/byungkyu-google-drive-1.0.8.zip",
+  "redistributionLicenseStatus": "unverified",
+  "status": "installed"
+}

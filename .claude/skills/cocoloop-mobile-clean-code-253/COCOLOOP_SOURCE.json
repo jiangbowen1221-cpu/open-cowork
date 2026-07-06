@@ -1,0 +1,19 @@
+{
+  "id": "253",
+  "directory": "cocoloop-mobile-clean-code-253",
+  "category": "移动端",
+  "categorySlug": "mobile",
+  "sourceTag": "mobile",
+  "sourceUrl": "https://hub.cocoloop.cn/skills/253",
+  "title": "clean-code",
+  "subtitle": "务实简洁的 AI 编码规范指南",
+  "description": "来自 GitHub 开源仓库的 AI 编码规范指南，通过 SRP/DRY/KISS 等原则指导 AI 生成简洁、可维护的代码，提升开发效率与代码质量。",
+  "creator": "gabrielsubtil",
+  "bssLevel": "S",
+  "sourceTrust": "",
+  "version": "",
+  "assetName": "clean-code.zip",
+  "downloadUrl": "https://dl.cocoloop.cn/bss/skills/clean-code.zip",
+  "redistributionLicenseStatus": "unverified",
+  "status": "installed"
+}

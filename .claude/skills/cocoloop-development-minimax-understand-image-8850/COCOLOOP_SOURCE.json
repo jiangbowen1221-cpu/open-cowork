@@ -1,0 +1,19 @@
+{
+  "id": "8850",
+  "directory": "cocoloop-development-minimax-understand-image-8850",
+  "category": "开发",
+  "categorySlug": "development",
+  "sourceTag": "development-engineering",
+  "sourceUrl": "https://hub.cocoloop.cn/skills/8850",
+  "title": "minimax-understand-image",
+  "subtitle": "MiniMax驱动的图像理解专家",
+  "description": "基于MiniMax官方MCP服务的图像理解技能，可精准识别图片中的物体、文字与场景，为日常分析提供便捷的AI视觉支持。",
+  "creator": "thincher",
+  "bssLevel": "A",
+  "sourceTrust": "",
+  "version": "",
+  "assetName": "thincher-minimax-understand-image-1.0.3.zip",
+  "downloadUrl": "https://dl.cocoloop.cn/bss/skills/thincher-minimax-understand-image-1.0.3.zip",
+  "redistributionLicenseStatus": "unverified",
+  "status": "installed"
+}

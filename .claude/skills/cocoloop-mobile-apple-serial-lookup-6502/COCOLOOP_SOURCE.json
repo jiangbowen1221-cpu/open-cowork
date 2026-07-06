@@ -1,0 +1,19 @@
+{
+  "id": "6502",
+  "directory": "cocoloop-mobile-apple-serial-lookup-6502",
+  "category": "移动端",
+  "categorySlug": "mobile",
+  "sourceTag": "mobile",
+  "sourceUrl": "https://hub.cocoloop.cn/skills/6502",
+  "title": "apple-serial-lookup",
+  "subtitle": "Apple 设备序列号智能解码",
+  "description": "基于本地解码库与权威数据源，快速识别 Apple 设备型号、生产信息及技术规格，助力设备验真与配置查询。",
+  "creator": "siatrial",
+  "bssLevel": "S+",
+  "sourceTrust": "",
+  "version": "",
+  "assetName": "apple-serial-lookup.zip",
+  "downloadUrl": "https://dl.cocoloop.cn/bss/skills/apple-serial-lookup.zip",
+  "redistributionLicenseStatus": "unverified",
+  "status": "installed"
+}

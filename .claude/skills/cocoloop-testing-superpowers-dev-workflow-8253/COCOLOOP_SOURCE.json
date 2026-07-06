@@ -1,0 +1,19 @@
+{
+  "id": "8253",
+  "directory": "cocoloop-testing-superpowers-dev-workflow-8253",
+  "category": "测试",
+  "categorySlug": "testing",
+  "sourceTag": "testing",
+  "sourceUrl": "https://hub.cocoloop.cn/skills/8253",
+  "title": "Superpowers Dev Workflow",
+  "subtitle": "子代理驱动的 TDD 全流程引擎",
+  "description": "Spec-first TDD 开发流程引擎，通过子代理协作实现从需求分析到代码交付的全自动化软件构建，强制测试驱动与代码审查，适合复杂功能开发。",
+  "creator": "wlshlad85",
+  "bssLevel": "S",
+  "sourceTrust": "",
+  "version": "",
+  "assetName": "wlshlad85-superpowers-1.0.0.zip",
+  "downloadUrl": "https://dl.cocoloop.cn/bss/skills/wlshlad85-superpowers-1.0.0.zip",
+  "redistributionLicenseStatus": "unverified",
+  "status": "installed"
+}

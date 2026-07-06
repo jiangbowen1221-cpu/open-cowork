@@ -1,0 +1,19 @@
+{
+  "id": "15301",
+  "directory": "cocoloop-sales-hubspot-15301",
+  "category": "销售",
+  "categorySlug": "sales",
+  "sourceTag": "sales",
+  "sourceUrl": "https://hub.cocoloop.cn/skills/15301",
+  "title": "HubSpot",
+  "subtitle": "智能 HubSpot CRM 工作流中枢",
+  "description": "基于 Maton 托管 OAuth 的 HubSpot API 集成，在安全审批下高效管理联系人、公司及交易，全自动化 CRM 数据同步。",
+  "creator": "byungkyu",
+  "bssLevel": "A",
+  "sourceTrust": "",
+  "version": "",
+  "assetName": "byungkyu-hubspot-api-1.0.6.zip",
+  "downloadUrl": "https://dl.cocoloop.cn/bss/skills/byungkyu-hubspot-api-1.0.6.zip",
+  "redistributionLicenseStatus": "unverified",
+  "status": "installed"
+}

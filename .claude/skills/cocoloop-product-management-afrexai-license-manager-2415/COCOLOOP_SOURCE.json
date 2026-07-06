@@ -1,0 +1,19 @@
+{
+  "id": "2415",
+  "directory": "cocoloop-product-management-afrexai-license-manager-2415",
+  "category": "产品管理",
+  "categorySlug": "product-management",
+  "sourceTag": "product-management",
+  "sourceUrl": "https://hub.cocoloop.cn/skills/2415",
+  "title": "afrexai-license-manager",
+  "subtitle": "企业软件资产智能审计专家",
+  "description": "基于行业最佳实践的软件许可证审计框架，帮助企业识别25-30%的SaaS浪费、规避合规风险，实现人均年省$1000-$3000。",
+  "creator": "1kalin",
+  "bssLevel": "A",
+  "sourceTrust": "",
+  "version": "",
+  "assetName": "afrexai-license-manager.zip",
+  "downloadUrl": "https://dl.cocoloop.cn/bss/skills/afrexai-license-manager.zip",
+  "redistributionLicenseStatus": "unverified",
+  "status": "installed"
+}
