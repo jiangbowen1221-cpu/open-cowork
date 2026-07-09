@@ -1,0 +1,169 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "operation-task.schema.json",
+  "title": "Operation Task",
+  "type": "object",
+  "required": [
+    "task_basic_info",
+    "airspaces",
+    "target_areas",
+    "target_refs",
+    "equipment_requirements"
+  ],
+  "properties": {
+    "task_basic_info": {
+      "type": "object",
+      "required": [
+        "task_name",
+        "task_type",
+        "phase_ref",
+        "baseline_time_range",
+        "task_requirements"
+      ],
+      "properties": {
+        "phase_ref": { "type": "string" },
+        "task_type": {
+          "enum": [
+            "普查",
+            "详察",
+            "持续监视",
+            "干扰压制",
+            "隐蔽侦查",
+            "引导打击",
+            "毁伤评估",
+            "微型集群",
+            "临机侦查",
+            "临机打击",
+            "区域集结",
+            "其他"
+          ]
+        },
+        "task_name": { "type": "string" },
+        "baseline_time_range": { "type": "string" },
+        "actual_time_range": { "type": "string" },
+        "task_requirements": { "type": "string" }
+      },
+      "additionalProperties": false
+    },
+    "airspaces": {
+      "type": "array",
+      "items": {
+        "$ref": "#/definitions/taskArea"
+      }
+    },
+    "target_areas": {
+      "type": "array",
+      "items": {
+        "$ref": "#/definitions/taskArea"
+      }
+    },
+    "target_refs": {
+      "type": "array",
+      "items": { "type": "string" }
+    },
+    "force_refs": {
+      "type": "array",
+      "items": { "type": "string" }
+    },
+    "equipment_requirements": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["requirement", "reason"],
+        "properties": {
+          "requirement": { "type": "string" },
+          "reason": { "type": "string" },
+          "required": { "type": "boolean" }
+        },
+        "additionalProperties": false
+      }
+    },
+    "equipment_assignments": {
+      "type": "array",
+      "items": {
+        "$ref": "#/definitions/equipmentAssignment"
+      }
+    }
+  },
+  "additionalProperties": false,
+  "definitions": {
+    "coordinate": {
+      "type": "object",
+      "required": ["longitude", "latitude"],
+      "properties": {
+        "longitude": { "type": "number" },
+        "latitude": { "type": "number" },
+        "height_m": { "type": ["number", "null"] },
+        "source_text": { "type": "string" }
+      },
+      "additionalProperties": false
+    },
+    "geometry": {
+      "type": "object",
+      "required": ["shape"],
+      "properties": {
+        "shape": {
+          "enum": ["点", "线", "多边形", "圆形", "网格", "未知"]
+        },
+        "points": {
+          "type": "array",
+          "items": {
+            "$ref": "#/definitions/coordinate"
+          }
+        }
+      },
+      "additionalProperties": false
+    },
+    "taskArea": {
+      "type": "object",
+      "required": ["area_type", "area_name", "geometry"],
+      "properties": {
+        "area_type": {
+          "enum": ["飞行通道", "任务空域", "起降区", "干扰任务区", "打击任务区", "监视任务区"]
+        },
+        "area_code": { "type": "string" },
+        "area_name": { "type": "string" },
+        "geometry": {
+          "$ref": "#/definitions/geometry"
+        },
+        "height_range_m": {
+          "type": "object",
+          "properties": {
+            "min": { "type": ["number", "null"] },
+            "max": { "type": ["number", "null"] }
+          },
+          "additionalProperties": false
+        },
+        "baseline_time_range": { "type": "string" },
+        "actual_time_range": { "type": "string" },
+        "description": { "type": "string" }
+      },
+      "additionalProperties": false
+    },
+    "equipmentAssignment": {
+      "type": "object",
+      "required": ["equipment_id", "equipment_name", "reason", "needs_human_review"],
+      "properties": {
+        "equipment_id": { "type": "string" },
+        "equipment_name": { "type": "string" },
+        "equipment_code": { "type": "string" },
+        "equipment_type": { "type": "string" },
+        "payloads": {
+          "type": "array",
+          "items": { "type": "string" }
+        },
+        "matched_requirements": {
+          "type": "array",
+          "items": { "type": "string" }
+        },
+        "unmet_requirements": {
+          "type": "array",
+          "items": { "type": "string" }
+        },
+        "reason": { "type": "string" },
+        "needs_human_review": { "type": "boolean" }
+      },
+      "additionalProperties": false
+    }
+  }
+}

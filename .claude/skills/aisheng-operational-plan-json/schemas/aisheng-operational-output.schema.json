@@ -1,0 +1,114 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "aisheng-operational-output.schema.json",
+  "title": "Aisheng Operational JSON Output",
+  "type": "object",
+  "required": [
+    "schema_version",
+    "source_summary",
+    "operation_plan",
+    "operation_tasks",
+    "task_templates",
+    "missing_fields",
+    "validation_report"
+  ],
+  "properties": {
+    "schema_version": {
+      "const": "aisheng-operational-json/v1"
+    },
+    "source_summary": {
+      "type": "object",
+      "required": ["documents", "equipment_sources", "assumptions"],
+      "properties": {
+        "documents": {
+          "type": "array",
+          "items": { "type": "string" }
+        },
+        "equipment_sources": {
+          "type": "array",
+          "items": { "type": "string" }
+        },
+        "assumptions": {
+          "type": "array",
+          "items": { "type": "string" }
+        }
+      },
+      "additionalProperties": true
+    },
+    "operation_plan": {
+      "$ref": "operation-plan.schema.json"
+    },
+    "operation_tasks": {
+      "type": "array",
+      "items": {
+        "$ref": "operation-task.schema.json"
+      }
+    },
+    "task_templates": {
+      "type": "array",
+      "items": {
+        "$ref": "task-template.schema.json"
+      }
+    },
+    "missing_fields": {
+      "type": "array",
+      "items": {
+        "$ref": "#/definitions/missingField"
+      }
+    },
+    "validation_report": {
+      "$ref": "#/definitions/validationReport"
+    }
+  },
+  "additionalProperties": false,
+  "definitions": {
+    "missingField": {
+      "type": "object",
+      "required": ["path", "type", "severity", "message"],
+      "properties": {
+        "path": { "type": "string" },
+        "type": {
+          "enum": ["missing", "conflict", "invalid", "inferred"]
+        },
+        "severity": {
+          "enum": ["required", "warning", "info"]
+        },
+        "message": { "type": "string" },
+        "suggested_question": { "type": "string" }
+      },
+      "additionalProperties": false
+    },
+    "validationReport": {
+      "type": "object",
+      "required": [
+        "is_valid_json",
+        "schema_checked",
+        "blocking_issue_count",
+        "warning_count",
+        "checks"
+      ],
+      "properties": {
+        "is_valid_json": { "type": "boolean" },
+        "schema_checked": { "type": "boolean" },
+        "blocking_issue_count": { "type": "integer", "minimum": 0 },
+        "warning_count": { "type": "integer", "minimum": 0 },
+        "checks": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": ["name", "status", "message"],
+            "properties": {
+              "name": { "type": "string" },
+              "status": {
+                "enum": ["pass", "warning", "fail"]
+              },
+              "message": { "type": "string" }
+            },
+            "additionalProperties": false
+          }
+        }
+      },
+      "additionalProperties": false
+    }
+  }
+}
