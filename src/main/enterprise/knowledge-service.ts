@@ -11,6 +11,7 @@ import type {
   KnowledgePermission,
   KnowledgeSearchResult,
 } from '../../shared/enterprise-types';
+import { extractKnowledgeText } from './knowledge-extraction';
 
 interface KnowledgeState {
   knowledgeBases: KnowledgeBase[];
@@ -27,6 +28,7 @@ const EMPTY_STATE: KnowledgeState = { knowledgeBases: [], documents: [], chunks:
 const EMBEDDING_DIMENSIONS = 192;
 const CHUNK_TARGET_CHARS = 900;
 const CHUNK_OVERLAP_LINES = 2;
+const MAX_CHUNKS_PER_DOCUMENT = 2_500;
 
 function sha256(value: string | Buffer): string {
   return crypto.createHash('sha256').update(value).digest('hex');
@@ -74,174 +76,11 @@ function lexicalSimilarity(query: string, text: string): number {
   return matches / queryTokens.size;
 }
 
-function safeJsonParse(content: string): string {
-  try {
-    return JSON.stringify(JSON.parse(content), null, 2);
-  } catch {
-    return content;
-  }
-}
-
-function extractPdfText(buffer: Buffer): string {
-  const latinFragments = buffer
-    .toString('latin1')
-    .match(/\((?:\\.|[^\\)]){3,}\)/g)
-    ?.map((fragment) =>
-      fragment
-        .slice(1, -1)
-        .replace(/\\([()\\])/g, '$1')
-        .replace(/\\n/g, '\n')
-        .replace(/\\r/g, '\n')
-    );
-  return latinFragments?.join('\n') || '';
-}
-
-function decodeXmlText(value: string): string {
-  return value
-    .replace(/<!\[CDATA\[([\s\S]*?)\]\]>/g, '$1')
-    .replace(/&lt;/g, '<')
-    .replace(/&gt;/g, '>')
-    .replace(/&amp;/g, '&')
-    .replace(/&quot;/g, '"')
-    .replace(/&apos;/g, "'")
-    .replace(/&#(\d+);/g, (_match, code) => String.fromCodePoint(Number(code)))
-    .replace(/&#x([0-9a-f]+);/gi, (_match, code) => String.fromCodePoint(parseInt(code, 16)));
-}
-
-function extractXmlTextTags(xml: string, tagName = 't'): string[] {
-  const pattern = new RegExp(`<[^>]*:${tagName}[^>]*>([\\s\\S]*?)<\\/[^>]*:${tagName}>|<${tagName}[^>]*>([\\s\\S]*?)<\\/${tagName}>`, 'gi');
-  const values: string[] = [];
-  for (const match of xml.matchAll(pattern)) {
-    const text = decodeXmlText((match[1] ?? match[2] ?? '').replace(/<[^>]+>/g, ''));
-    if (text.trim()) values.push(text.trim());
-  }
-  return values;
-}
-
-async function extractXlsxText(buffer: Buffer): Promise<string> {
-  const JSZip = (await import('jszip')).default;
-  const zip = await JSZip.loadAsync(buffer);
-  const sharedXml = await zip.file('xl/sharedStrings.xml')?.async('string');
-  const sharedStrings = sharedXml ? extractXmlTextTags(sharedXml, 't') : [];
-  const sheetNames = Object.keys(zip.files)
-    .filter((name) => /^xl\/worksheets\/sheet\d+\.xml$/i.test(name))
-    .sort((left, right) => left.localeCompare(right, undefined, { numeric: true }));
-  const sections: string[] = [];
-
-  for (const sheetName of sheetNames) {
-    const xml = await zip.file(sheetName)?.async('string');
-    if (!xml) continue;
-    const lines: string[] = [];
-    for (const rowMatch of xml.matchAll(/<row\b[^>]*>([\s\S]*?)<\/row>/gi)) {
-      const cells: string[] = [];
-      for (const cellMatch of rowMatch[1].matchAll(/<c\b([^>]*)>([\s\S]*?)<\/c>/gi)) {
-        const attrs = cellMatch[1];
-        const body = cellMatch[2];
-        const ref = attrs.match(/\br="([^"]+)"/)?.[1] || '';
-        const type = attrs.match(/\bt="([^"]+)"/)?.[1] || '';
-        const formula = body.match(/<f[^>]*>([\s\S]*?)<\/f>/i)?.[1];
-        const value = body.match(/<v[^>]*>([\s\S]*?)<\/v>/i)?.[1];
-        const inline = extractXmlTextTags(body, 't').join(' ');
-        let text = '';
-        if (formula) {
-          text = `=${decodeXmlText(formula)}`;
-          if (value) text += ` (cached: ${decodeXmlText(value)})`;
-        } else if (type === 's' && value) {
-          text = sharedStrings[Number(value)] || '';
-        } else {
-          text = inline || (value ? decodeXmlText(value) : '');
-        }
-        if (text.trim()) cells.push(ref ? `${ref}: ${text.trim()}` : text.trim());
-      }
-      if (cells.length) lines.push(cells.join(' | '));
-    }
-    if (lines.length) sections.push(`${path.basename(sheetName, '.xml')}\n${lines.join('\n')}`);
-  }
-
-  return sections.join('\n\n');
-}
-
-async function extractPptxText(buffer: Buffer): Promise<string> {
-  const JSZip = (await import('jszip')).default;
-  const zip = await JSZip.loadAsync(buffer);
-  const slideNames = Object.keys(zip.files)
-    .filter((name) => /^ppt\/slides\/slide\d+\.xml$/i.test(name))
-    .sort((left, right) => left.localeCompare(right, undefined, { numeric: true }));
-  const slides: string[] = [];
-  for (const slideName of slideNames) {
-    const xml = await zip.file(slideName)?.async('string');
-    if (!xml) continue;
-    const text = extractXmlTextTags(xml, 't').join('\n');
-    if (text.trim()) slides.push(`${path.basename(slideName, '.xml')}\n${text}`);
-  }
-  return slides.join('\n\n');
-}
-
-function binaryAssetText(kind: string, filePath: string): string {
-  return `[${kind} asset: ${path.basename(filePath)}. The original file is stored in the knowledge asset library. Local text indexing does not yet include ${kind.toLowerCase()} transcription/OCR; use a multimodal/OCR/ASR pipeline for full semantic extraction.]`;
-}
-
-async function extractText(filePath: string): Promise<{ text: string; mimeType: string }> {
-  const extension = path.extname(filePath).toLowerCase();
-  const buffer = fs.readFileSync(filePath);
-  if (extension === '.pdf') {
-    let text = '';
-    try {
-      const pdfParseModule = await import('pdf-parse');
-      const parsed = await pdfParseModule.default(buffer);
-      text = parsed.text;
-    } catch {
-      text = extractPdfText(buffer);
-    }
-    return {
-      text: text || `[PDF asset: ${path.basename(filePath)}. Text extraction returned no content.]`,
-      mimeType: 'application/pdf',
-    };
-  }
-  if (extension === '.docx') {
-    const mammoth = await import('mammoth');
-    const parsed = await mammoth.extractRawText({ buffer });
-    return { text: parsed.value, mimeType: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document' };
-  }
-  if (extension === '.xlsx' || extension === '.xlsm') {
-    const text = await extractXlsxText(buffer);
-    return {
-      text: text || `[Spreadsheet asset: ${path.basename(filePath)}. No textual cells were extracted.]`,
-      mimeType: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
-    };
-  }
-  if (extension === '.pptx') {
-    const text = await extractPptxText(buffer);
-    return {
-      text: text || `[Presentation asset: ${path.basename(filePath)}. No slide text was extracted.]`,
-      mimeType: 'application/vnd.openxmlformats-officedocument.presentationml.presentation',
-    };
-  }
-  if (['.png', '.jpg', '.jpeg', '.gif', '.webp', '.bmp', '.tif', '.tiff'].includes(extension)) {
-    return { text: binaryAssetText('Image', filePath), mimeType: `image/${extension.slice(1).replace('jpg', 'jpeg')}` };
-  }
-  if (['.mp3', '.wav', '.m4a', '.aac', '.flac', '.ogg'].includes(extension)) {
-    return { text: binaryAssetText('Audio', filePath), mimeType: `audio/${extension.slice(1)}` };
-  }
-  if (['.mp4', '.mov', '.avi', '.mkv', '.webm'].includes(extension)) {
-    return { text: binaryAssetText('Video', filePath), mimeType: `video/${extension.slice(1)}` };
-  }
-  const raw = buffer.toString('utf8').replace(/\0/g, '');
-  if (extension === '.json') return { text: safeJsonParse(raw), mimeType: 'application/json' };
-  if (extension === '.csv') return { text: raw, mimeType: 'text/csv' };
-  if (extension === '.md') return { text: raw, mimeType: 'text/markdown' };
-  return { text: raw, mimeType: 'text/plain' };
-}
-
-function chunkText(
-  knowledgeBaseId: string,
-  documentId: string,
-  text: string
-): KnowledgeChunk[] {
+function chunkText(knowledgeBaseId: string, documentId: string, text: string): KnowledgeChunk[] {
   const lines = text.replace(/\r\n/g, '\n').split('\n');
   const chunks: KnowledgeChunk[] = [];
   let start = 0;
-  while (start < lines.length) {
+  while (start < lines.length && chunks.length < MAX_CHUNKS_PER_DOCUMENT) {
     let end = start;
     let length = 0;
     while (end < lines.length && (length < CHUNK_TARGET_CHARS || end === start)) {
@@ -322,7 +161,10 @@ export class KnowledgeService {
     return item;
   }
 
-  listDocuments(knowledgeBaseId?: string, role: KnowledgePermission = 'admin'): KnowledgeDocument[] {
+  listDocuments(
+    knowledgeBaseId?: string,
+    role: KnowledgePermission = 'admin'
+  ): KnowledgeDocument[] {
     return this.readState()
       .documents.filter(
         (item) =>
@@ -354,8 +196,11 @@ export class KnowledgeService {
     const safeFilename = `${documentId}-${path.basename(input.filePath).replace(/[^a-zA-Z0-9._-]/g, '_')}`;
     const assetPath = path.join(this.assetsRoot, safeFilename);
     fs.copyFileSync(input.filePath, assetPath);
-    const extracted = await extractText(input.filePath);
-    const chunks = chunkText(input.knowledgeBaseId, documentId, extracted.text);
+    const extracted = await extractKnowledgeText(input.filePath);
+    const chunks =
+      extracted.health === 'ready'
+        ? chunkText(input.knowledgeBaseId, documentId, extracted.text)
+        : [];
     const timestamp = this.now();
     const document: KnowledgeDocument = {
       id: documentId,
@@ -370,6 +215,9 @@ export class KnowledgeService {
       permissions: input.permissions?.length ? input.permissions : ['admin', 'member'],
       tags: input.tags || [],
       chunkCount: chunks.length,
+      extractionHealth: extracted.health,
+      extractionWarnings: extracted.warnings,
+      extractionMetrics: extracted.metrics,
       createdAt: timestamp,
       updatedAt: timestamp,
     };
@@ -408,7 +256,8 @@ export class KnowledgeService {
     if (updates.version !== undefined && updates.version.trim()) {
       document.version = updates.version.trim();
     }
-    if (updates.source !== undefined && updates.source.trim()) document.source = updates.source.trim();
+    if (updates.source !== undefined && updates.source.trim())
+      document.source = updates.source.trim();
     if (updates.permissions?.length) document.permissions = [...new Set(updates.permissions)];
     if (updates.tags) document.tags = [...new Set(updates.tags)];
     document.updatedAt = this.now();
@@ -431,6 +280,7 @@ export class KnowledgeService {
         .filter(
           (document) =>
             document.permissions.includes(role) &&
+            (document.extractionHealth === undefined || document.extractionHealth === 'ready') &&
             (!input.knowledgeBaseIds?.length ||
               input.knowledgeBaseIds.includes(document.knowledgeBaseId))
         )
@@ -439,12 +289,13 @@ export class KnowledgeService {
     const queryEmbedding = createEmbedding(query);
     return state.chunks
       .filter((chunk) => allowedDocuments.has(chunk.documentId))
-      .map((chunk): KnowledgeSearchResult => {
+      .map((chunk): KnowledgeSearchResult | null => {
         const document = allowedDocuments.get(chunk.documentId)!;
         const vectorScore = Math.max(0, cosineSimilarity(queryEmbedding, chunk.embedding));
         const lexicalScore = lexicalSimilarity(query, chunk.text);
+        if (lexicalScore <= 0) return null;
         return {
-          score: Number((vectorScore * 0.65 + lexicalScore * 0.35).toFixed(6)),
+          score: Number((vectorScore * 0.35 + lexicalScore * 0.65).toFixed(6)),
           text: chunk.text,
           citation: {
             chunkId: chunk.id,
@@ -460,12 +311,15 @@ export class KnowledgeService {
           },
         };
       })
-      .filter((item) => item.score >= 0.12)
+      .filter((item): item is KnowledgeSearchResult => item !== null && item.score >= 0.08)
       .sort((a, b) => b.score - a.score)
       .slice(0, Math.min(Math.max(input.limit || 8, 1), 30));
   }
 
-  async seedDemoAssets(): Promise<{ knowledgeBase: KnowledgeBase; documents: KnowledgeDocument[] }> {
+  async seedDemoAssets(): Promise<{
+    knowledgeBase: KnowledgeBase;
+    documents: KnowledgeDocument[];
+  }> {
     const existing = this.listKnowledgeBases().find((item) => item.tags.includes('demo'));
     if (existing) {
       return { knowledgeBase: existing, documents: this.listDocuments(existing.id, 'admin') };
@@ -501,15 +355,17 @@ export class KnowledgeService {
     for (const asset of assets) {
       const filePath = path.join(demoDir, asset.name);
       fs.writeFileSync(filePath, asset.content, 'utf8');
-      documents.push(await this.importDocument({
-        knowledgeBaseId: knowledgeBase.id,
-        filePath,
-        name: asset.name,
-        version: asset.version,
-        source: `demo://${asset.name}`,
-        permissions: ['admin', 'member', 'viewer'],
-        tags: ['demo'],
-      }));
+      documents.push(
+        await this.importDocument({
+          knowledgeBaseId: knowledgeBase.id,
+          filePath,
+          name: asset.name,
+          version: asset.version,
+          source: `demo://${asset.name}`,
+          permissions: ['admin', 'member', 'viewer'],
+          tags: ['demo'],
+        })
+      );
     }
     return { knowledgeBase, documents };
   }

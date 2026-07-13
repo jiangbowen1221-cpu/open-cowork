@@ -13,6 +13,7 @@ import type {
   ReportTemplateKind,
   ReportTemplateOverview,
 } from '../../shared/enterprise-types';
+import { extractKnowledgeText } from './knowledge-extraction';
 
 interface ReportTemplateState {
   templates: ReportTemplate[];
@@ -697,13 +698,10 @@ export class ReportTemplateService {
       return parsed.value.trim() || `# ${path.basename(filePath)}\n\n{{executiveSummary}}`;
     }
     if (templateFormat === 'pdf') {
-      try {
-        const pdfParseModule = await import('pdf-parse');
-        const parsed = await pdfParseModule.default(buffer);
-        return parsed.text.trim() || `# ${path.basename(filePath)}\n\n{{executiveSummary}}`;
-      } catch {
-        return `# ${path.basename(filePath)}\n\n{{executiveSummary}}\n\n{{riskFocus}}\n\n{{actionItems}}`;
-      }
+      const extracted = await extractKnowledgeText(filePath);
+      return extracted.health === 'ready' && extracted.text.trim()
+        ? extracted.text.trim()
+        : `# ${path.basename(filePath)}\n\n{{executiveSummary}}\n\n{{riskFocus}}\n\n{{actionItems}}`;
     }
     return buffer.toString('utf8').replace(/\0/g, '').trim();
   }

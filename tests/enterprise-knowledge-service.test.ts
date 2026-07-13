@@ -136,12 +136,12 @@ describe('KnowledgeService', () => {
 
     expect(xlsxDocument.mimeType).toContain('spreadsheetml');
     expect(pptxDocument.mimeType).toContain('presentationml');
-    expect(service.search({ query: 'payment gateway risk trend', role: 'member' })[0].text).toContain(
-      'payment-gateway'
-    );
-    expect(service.search({ query: 'certificate rotation overdue', role: 'member' })[0].text).toContain(
-      'Executive risk briefing'
-    );
+    expect(
+      service.search({ query: 'payment gateway risk trend', role: 'member' })[0].text
+    ).toContain('payment-gateway');
+    expect(
+      service.search({ query: 'certificate rotation overdue', role: 'member' })[0].text
+    ).toContain('Executive risk briefing');
   });
 
   it('stores image assets with an explicit extraction limitation note', async () => {
@@ -157,10 +157,56 @@ describe('KnowledgeService', () => {
       filePath: imagePath,
       permissions: ['admin', 'member'],
     });
-    const results = service.search({ query: 'multimodal OCR pipeline', role: 'member' });
-
     expect(document.mimeType).toBe('image/png');
-    expect(results[0].text).toContain('Image asset: alarm.png');
-    expect(results[0].text).toContain('OCR');
+    expect(document.extractionHealth).toBe('limited');
+    expect(document.extractionWarnings?.join(' ')).toContain('OCR');
+    expect(service.search({ query: 'multimodal OCR pipeline', role: 'member' })).toHaveLength(0);
+  });
+
+  it('bounds large documents and rejects corrupt PDF indexes', async () => {
+    const root = fs.mkdtempSync(path.join(os.tmpdir(), 'knowledge-bounds-'));
+    roots.push(root);
+    const service = new KnowledgeService({ storageRoot: root });
+    const base = service.createKnowledgeBase({ name: 'Bounded assets' });
+    const largePath = path.join(root, 'large.txt');
+    const brokenPdfPath = path.join(root, 'broken.pdf');
+    fs.writeFileSync(largePath, `risk trend\n${'x'.repeat(3_000_000)}`);
+    fs.writeFileSync(
+      brokenPdfPath,
+      Buffer.concat([Buffer.from('%PDF-1.4'), Buffer.alloc(16_384, 1)])
+    );
+
+    const largeDocument = await service.importDocument({
+      knowledgeBaseId: base.id,
+      filePath: largePath,
+      permissions: ['admin', 'member'],
+    });
+    const rejectedDocument = await service.importDocument({
+      knowledgeBaseId: base.id,
+      filePath: brokenPdfPath,
+      permissions: ['admin', 'member'],
+    });
+
+    expect(largeDocument.chunkCount).toBeLessThanOrEqual(2_500);
+    expect(largeDocument.extractionMetrics?.extractedBytes).toBeLessThanOrEqual(2 * 1024 * 1024);
+    expect(rejectedDocument.extractionHealth).toBe('rejected');
+    expect(rejectedDocument.chunkCount).toBe(0);
+    expect(service.search({ query: 'binary looking text', role: 'member' })).toHaveLength(0);
+  });
+
+  it('requires lexical evidence before vector ranking can admit a result', async () => {
+    const root = fs.mkdtempSync(path.join(os.tmpdir(), 'knowledge-lexical-'));
+    roots.push(root);
+    const service = new KnowledgeService({ storageRoot: root });
+    const base = service.createKnowledgeBase({ name: 'Lexical gate' });
+    const filePath = path.join(root, 'source.txt');
+    fs.writeFileSync(filePath, 'payment gateway certificate rotation overdue');
+    await service.importDocument({
+      knowledgeBaseId: base.id,
+      filePath,
+      permissions: ['admin', 'member'],
+    });
+
+    expect(service.search({ query: 'unrelated weather forecast', role: 'member' })).toHaveLength(0);
   });
 });

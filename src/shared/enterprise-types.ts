@@ -1,4 +1,16 @@
 export type KnowledgePermission = 'admin' | 'member' | 'viewer';
+export type KnowledgeExtractionHealth = 'ready' | 'limited' | 'rejected';
+
+export interface KnowledgeExtractionMetrics {
+  sourceBytes: number;
+  rawExtractedBytes: number;
+  extractedBytes: number;
+  characterCount: number;
+  controlCharacterRatio: number;
+  replacementCharacterRatio: number;
+  usefulCharacterRatio: number;
+  truncated: boolean;
+}
 
 export interface KnowledgeBase {
   id: string;
@@ -22,6 +34,9 @@ export interface KnowledgeDocument {
   permissions: KnowledgePermission[];
   tags: string[];
   chunkCount: number;
+  extractionHealth?: KnowledgeExtractionHealth;
+  extractionWarnings?: string[];
+  extractionMetrics?: KnowledgeExtractionMetrics;
   createdAt: number;
   updatedAt: number;
 }
