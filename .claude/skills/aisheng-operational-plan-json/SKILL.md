@@ -1,5 +1,5 @@
 ---
-name: '西安爱生作战计划JSON生成'
+name: 'aisheng-operational-plan-json'
 description: '将作战文书、想定、情报态势、装备池和人工补充信息结构化为可校验的作战计划、作战任务、任务模板 JSON 草案。'
 category: '智能决策'
 ---
@@ -22,6 +22,18 @@ category: '智能决策'
 - 不得编造输入中不存在的战场事实、坐标、目标、装备编号或攻击结论。
 - 涉及真实任务、真实外部系统下发、真实设备控制时，必须要求人工复核。
 - 第一阶段只输出 JSON，不直接向 MQTT、UDP、HTTP 或天驭系统发送数据。
+- 不得把推断写成输入事实；所有推断都必须进入 `assumptions` 或 `missing_fields`，并说明依据。
+
+## 证据优先规则
+
+1. 用户提供了附件时，先用适合该格式的读取工具解析附件，不要把 Word、PDF 或压缩包当普通文本猜测。
+2. 当前企业知识库可能含有作战文书、情报态势、装备池或接口说明时，必须先调用 `enterprise_knowledge_search`：
+   - 第一次查询任务名称、场景、区域和目标等总体信息；
+   - 第二次查询候选装备的型号、载荷、航程、续航和通信约束；
+   - 第三次查询缺失或冲突字段，不要用常识补齐项目事实。
+3. 仅使用检索结果中的正文和来源信息。把文档名、版本、来源、chunk id、行号写入 `source_summary` 或相应对象的 `extensions.evidence`。
+4. 搜不到证据时保留为空或写入 `missing_fields`，不得换一种问法后把模型常识当成知识库证据。
+5. 装备选择必须能够追溯到装备池中的真实记录；不能确认唯一标识时标记为待人工确认。
 
 ## 工作流
 
@@ -43,10 +55,12 @@ category: '智能决策'
    - 装备必须引用装备池中存在的装备名称、编码或系统唯一标识。
    - 不能只输出“选择无人机”，要说明选择依据和未满足条件。
 
-4. 输出 JSON：
+4. 输出 JSON 文件：
    - 使用 `schemas/aisheng-operational-output.schema.json` 作为顶层结构。
    - 至少包含 `operation_plan`、`operation_tasks`、`task_templates`、`missing_fields`、`validation_report`。
    - 如果用户只要求其中一类，也仍要保留 `missing_fields` 和 `validation_report`。
+   - 必须将最终结果保存为当前工作目录根部的 `aisheng-operational-output.json`。
+   - 聊天回复只给结论、证据摘要和文件路径；不得只在聊天中粘贴 JSON 而不创建文件。
 
 5. 自检：
    - JSON 必须可解析。
@@ -57,7 +71,7 @@ category: '智能决策'
 
 ## 输出格式要求
 
-默认只输出 JSON，不夹带解释文字。用户要求解释时，先给简短说明，再给 JSON。
+默认生成并保存 `aisheng-operational-output.json`。聊天中说明证据覆盖、缺失项、Schema 校验结果和文件路径。
 
 顶层格式：
 

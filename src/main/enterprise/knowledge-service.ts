@@ -30,6 +30,13 @@ interface KnowledgeServiceOptions {
   now?: () => number;
 }
 
+interface KnowledgeSearchManyInput {
+  queries: string[];
+  knowledgeBaseIds?: string[];
+  role?: KnowledgePermission;
+  limit?: number;
+}
+
 const EMPTY_STATE: KnowledgeState = { knowledgeBases: [], documents: [], chunks: [] };
 const EMBEDDING_DIMENSIONS = 192;
 const CHUNK_TARGET_CHARS = 900;
@@ -320,6 +327,60 @@ export class KnowledgeService {
       .filter((item): item is KnowledgeSearchResult => item !== null && item.score >= 0.08)
       .sort((a, b) => b.score - a.score)
       .slice(0, Math.min(Math.max(input.limit || 8, 1), 30));
+  }
+
+  searchMany(input: KnowledgeSearchManyInput): KnowledgeSearchResult[] {
+    const queries = [...new Set(input.queries.map((query) => query.trim()).filter(Boolean))].slice(
+      0,
+      4
+    );
+    if (queries.length === 0) return [];
+
+    const limit = Math.min(Math.max(input.limit || 8, 1), 30);
+    const candidates = new Map<
+      string,
+      { result: KnowledgeSearchResult; reciprocalRank: number; queryHits: number }
+    >();
+
+    for (const query of queries) {
+      const results = this.search({
+        query,
+        knowledgeBaseIds: input.knowledgeBaseIds,
+        role: input.role,
+        limit: Math.min(Math.max(limit * 2, 8), 30),
+      });
+      results.forEach((result, index) => {
+        const key = result.citation.chunkId;
+        const existing = candidates.get(key);
+        const reciprocalRank = 1 / (60 + index + 1);
+        if (existing) {
+          existing.reciprocalRank += reciprocalRank;
+          existing.queryHits += 1;
+          if (result.score > existing.result.score) existing.result = result;
+        } else {
+          candidates.set(key, { result, reciprocalRank, queryHits: 1 });
+        }
+      });
+    }
+
+    const ranked = [...candidates.values()]
+      .map(({ result, reciprocalRank, queryHits }) => ({
+        ...result,
+        score: Number((result.score + reciprocalRank + (queryHits - 1) * 0.03).toFixed(6)),
+      }))
+      .sort((left, right) => right.score - left.score);
+
+    const perDocument = new Map<string, number>();
+    const selected: KnowledgeSearchResult[] = [];
+    for (const result of ranked) {
+      const documentId = result.citation.documentId;
+      const count = perDocument.get(documentId) || 0;
+      if (count >= 3) continue;
+      selected.push(result);
+      perDocument.set(documentId, count + 1);
+      if (selected.length >= limit) break;
+    }
+    return selected;
   }
 
   auditIndex(): KnowledgeIndexAudit {
