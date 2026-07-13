@@ -8,6 +8,7 @@ export type AgentRunStatus =
   | 'running'
   | 'awaiting_permission'
   | 'cancelling'
+  | 'interrupted'
   | 'completed'
   | 'failed'
   | 'cancelled';
@@ -30,6 +31,9 @@ export interface AgentRunRow {
   workflow_phase: WorkflowPhase | null;
   workflow_attempt: number;
   workflow_summary_json: string | null;
+  parent_run_id: string | null;
+  attempt_number: number;
+  checkpoint_reason: string | null;
 }
 
 export interface AgentRunSnapshotRow {
@@ -56,6 +60,8 @@ export interface StartRunInput {
   prompt: string;
   model?: string | null;
   taskKind?: TaskKind | null;
+  parentRunId?: string | null;
+  attemptNumber?: number;
 }
 
 export interface RunFailureInput {
@@ -102,6 +108,9 @@ export function ensureAgentRunSchema(database: Database.Database): void {
       workflow_phase TEXT,
       workflow_attempt INTEGER NOT NULL DEFAULT 0,
       workflow_summary_json TEXT,
+      parent_run_id TEXT,
+      attempt_number INTEGER NOT NULL DEFAULT 1,
+      checkpoint_reason TEXT,
       FOREIGN KEY (session_id) REFERENCES sessions(id) ON DELETE CASCADE
     )
   `);
@@ -111,6 +120,9 @@ export function ensureAgentRunSchema(database: Database.Database): void {
     'ALTER TABLE agent_runs ADD COLUMN workflow_phase TEXT',
     'ALTER TABLE agent_runs ADD COLUMN workflow_attempt INTEGER NOT NULL DEFAULT 0',
     'ALTER TABLE agent_runs ADD COLUMN workflow_summary_json TEXT',
+    'ALTER TABLE agent_runs ADD COLUMN parent_run_id TEXT',
+    'ALTER TABLE agent_runs ADD COLUMN attempt_number INTEGER NOT NULL DEFAULT 1',
+    'ALTER TABLE agent_runs ADD COLUMN checkpoint_reason TEXT',
   ]) {
     try {
       database.exec(statement);
@@ -142,6 +154,11 @@ export function ensureAgentRunSchema(database: Database.Database): void {
     CREATE INDEX IF NOT EXISTS idx_run_snapshots_session_created
     ON run_snapshots(session_id, created_at)
   `);
+
+  database.exec(`
+    CREATE INDEX IF NOT EXISTS idx_run_snapshots_run_created
+    ON run_snapshots(run_id, created_at)
+  `);
 }
 
 export class AgentRunStore {
@@ -169,6 +186,9 @@ export class AgentRunStore {
       workflow_phase: input.taskKind && input.taskKind !== 'general' ? 'plan' : null,
       workflow_attempt: 0,
       workflow_summary_json: null,
+      parent_run_id: input.parentRunId ?? null,
+      attempt_number: input.attemptNumber ?? 1,
+      checkpoint_reason: 'run_started',
     };
 
     this.database
@@ -176,8 +196,9 @@ export class AgentRunStore {
         `INSERT INTO agent_runs (
           id, session_id, user_message_id, status, phase, model, prompt_preview,
           error_category, error_message, retryable, started_at, updated_at, ended_at,
-          task_kind, workflow_phase, workflow_attempt, workflow_summary_json
-        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+          task_kind, workflow_phase, workflow_attempt, workflow_summary_json,
+          parent_run_id, attempt_number, checkpoint_reason
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
       )
       .run(
         run.id,
@@ -196,10 +217,28 @@ export class AgentRunStore {
         run.task_kind,
         run.workflow_phase,
         run.workflow_attempt,
-        run.workflow_summary_json
+        run.workflow_summary_json,
+        run.parent_run_id,
+        run.attempt_number,
+        run.checkpoint_reason
       );
 
     return run;
+  }
+
+  startLinkedAttempt(parentRunId: string, input: StartRunInput): AgentRunRow {
+    const parent = this.get(parentRunId);
+    if (!parent) throw new Error(`Parent run not found: ${parentRunId}`);
+    if (parent.session_id !== input.sessionId) {
+      throw new Error('Linked attempt must use the same session as its parent run');
+    }
+    return this.start({
+      ...input,
+      parentRunId,
+      attemptNumber: parent.attempt_number + 1,
+      taskKind: input.taskKind ?? parent.task_kind,
+      model: input.model ?? parent.model,
+    });
   }
 
   get(id: string): AgentRunRow | undefined {
@@ -218,6 +257,35 @@ export class AgentRunStore {
          LIMIT 1`
       )
       .get(sessionId) as AgentRunRow | undefined;
+  }
+
+  recoverInterruptedRuns(): AgentRunRow[] {
+    const active = this.database
+      .prepare(
+        `SELECT * FROM agent_runs
+         WHERE status IN ('queued', 'running', 'awaiting_permission', 'cancelling')`
+      )
+      .all() as AgentRunRow[];
+    const now = Date.now();
+    const statement = this.database.prepare(
+      `UPDATE agent_runs
+       SET status = 'interrupted',
+           phase = 'interrupted',
+           error_message = COALESCE(error_message, 'Application stopped before the run completed'),
+           retryable = 1,
+           checkpoint_reason = 'startup_recovery',
+           updated_at = ?,
+           ended_at = ?
+       WHERE id = ?`
+    );
+    for (const run of active) statement.run(now, now, run.id);
+    return active.map((run) => this.get(run.id)).filter((run): run is AgentRunRow => Boolean(run));
+  }
+
+  checkpoint(id: string, reason: string): void {
+    this.database
+      .prepare('UPDATE agent_runs SET checkpoint_reason = ?, updated_at = ? WHERE id = ?')
+      .run(reason, Date.now(), id);
   }
 
   update(id: string, updates: Partial<Pick<AgentRunRow, 'status' | 'phase' | 'model'>>): void {
@@ -271,7 +339,7 @@ export class AgentRunStore {
     this.database
       .prepare(
         `UPDATE agent_runs
-         SET status = 'completed', phase = 'completed', updated_at = ?, ended_at = ?
+         SET status = 'completed', phase = 'completed', checkpoint_reason = 'completed', updated_at = ?, ended_at = ?
          WHERE id = ?`
       )
       .run(now, now, id);
@@ -287,6 +355,7 @@ export class AgentRunStore {
              error_category = ?,
              error_message = ?,
              retryable = ?,
+             checkpoint_reason = 'failed',
              updated_at = ?,
              ended_at = ?
          WHERE id = ?`
@@ -306,6 +375,7 @@ export class AgentRunStore {
              error_category = 'cancelled',
              error_message = ?,
              retryable = 0,
+             checkpoint_reason = 'cancelled',
              updated_at = ?,
              ended_at = ?
          WHERE id = ?`
@@ -339,10 +409,22 @@ export class AgentRunStore {
       .prepare(
         `SELECT * FROM run_snapshots
          WHERE session_id = ?
-         ORDER BY created_at DESC
+         ORDER BY created_at DESC, rowid DESC
          LIMIT 1`
       )
       .get(sessionId) as AgentRunSnapshotRow | undefined;
+    return row ? this.mapSnapshot(row) : undefined;
+  }
+
+  getLatestSnapshotByRun(runId: string): AgentRunSnapshot | undefined {
+    const row = this.database
+      .prepare(
+        `SELECT * FROM run_snapshots
+         WHERE run_id = ?
+         ORDER BY created_at DESC, rowid DESC
+         LIMIT 1`
+      )
+      .get(runId) as AgentRunSnapshotRow | undefined;
     return row ? this.mapSnapshot(row) : undefined;
   }
 

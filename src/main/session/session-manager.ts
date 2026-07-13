@@ -61,7 +61,7 @@ import {
 import { generateTitleWithClaudeSdk } from '../claude/claude-sdk-one-shot';
 import { buildScheduledTaskTitle } from '../../shared/schedule/task-title';
 import { AgentRunStore, type AgentRunRow, type AgentRunStatus } from '../run/run-store';
-import { buildRunSnapshot } from '../run/run-snapshot';
+import { buildRecoveryPrompt, buildRunSnapshot } from '../run/run-snapshot';
 import { classifyAgentFailure } from '../claude/tool-failure-classifier';
 import { RunnerAgentEngine, type AgentEngine, type AgentEngineName } from '../engine/agent-engine';
 import { chooseAgentEngine } from '../engine/agent-engine-router';
@@ -84,6 +84,12 @@ interface AgentRunner {
   clearAllSdkSessions?(): void;
 }
 
+interface QueuedPrompt {
+  prompt: string;
+  content?: ContentBlock[];
+  resumeFromRunId?: string;
+}
+
 const WORKSPACE_MOUNT_VIRTUAL_PATH = '/mnt/workspace';
 const TITLE_GENERATION_TIMEOUT_MS = 20000;
 
@@ -99,8 +105,7 @@ export class SessionManager {
   private skillsManager?: SkillsManager;
   private extensionManager?: AgentRuntimeExtensionManager;
   private activeSessions: Map<string, AbortController> = new Map();
-  private promptQueues: Map<string, Array<{ prompt: string; content?: ContentBlock[] }>> =
-    new Map();
+  private promptQueues: Map<string, QueuedPrompt[]> = new Map();
   private pendingPermissions: Map<string, (result: PermissionResult) => void> = new Map();
   private pendingSudoPasswords: Map<
     string,
@@ -121,9 +126,11 @@ export class SessionManager {
     skillsManager?: SkillsManager
   ) {
     this.db = db;
+    let recoveredRuns: AgentRunRow[] = [];
     if (db.raw) {
       try {
         this.runStore = new AgentRunStore(db.raw);
+        recoveredRuns = this.runStore.recoverInterruptedRuns();
       } catch (error) {
         logWarn(
           '[SessionManager] Failed to initialize run store; continuing without run state:',
@@ -141,9 +148,23 @@ export class SessionManager {
       }
       if (event.type === 'trace.update') {
         this.updateTraceStep(event.payload.stepId, event.payload.updates);
+        if (
+          event.payload.updates.status === 'completed' ||
+          event.payload.updates.status === 'error'
+        ) {
+          const activeRun = this.runStore?.getActiveBySession(event.payload.sessionId);
+          if (activeRun) {
+            this.saveRunSnapshot(
+              event.payload.sessionId,
+              activeRun.id,
+              event.payload.updates.status === 'completed' ? 'tool_completed' : 'tool_failed'
+            );
+          }
+        }
       }
       sendToRenderer(event);
     };
+    for (const recoveredRun of recoveredRuns) this.emitRunUpdate(recoveredRun);
     this.pathResolver = new PathResolver();
     this.sandboxAdapter = getSandboxAdapter();
     this.pluginRuntimeService = pluginRuntimeService;
@@ -503,6 +524,22 @@ export class SessionManager {
     this.enqueuePrompt(session, prompt, content);
   }
 
+  resumeRun(runId: string): { accepted: true; sessionId: string; parentRunId: string } {
+    if (!this.runStore) throw new Error('Run recovery is unavailable');
+    const priorRun = this.runStore.get(runId);
+    if (!priorRun) throw new Error(`Run not found: ${runId}`);
+    if (!['interrupted', 'failed'].includes(priorRun.status)) {
+      throw new Error(`Run ${runId} is not resumable from status ${priorRun.status}`);
+    }
+    const snapshot = this.runStore.getLatestSnapshotByRun(runId);
+    if (!snapshot) throw new Error(`No recovery snapshot exists for run ${runId}`);
+    const session = this.loadSession(priorRun.session_id);
+    if (!session) throw new Error(`Session not found: ${priorRun.session_id}`);
+    const recoveryPrompt = buildRecoveryPrompt({ run: priorRun, snapshot: snapshot.snapshot });
+    this.enqueuePrompt(session, recoveryPrompt, undefined, runId);
+    return { accepted: true, sessionId: session.id, parentRunId: runId };
+  }
+
   async generateSessionTitleFromPrompt(prompt: string): Promise<string> {
     const normalizedPrompt = prompt.trim();
     if (!normalizedPrompt) {
@@ -731,7 +768,8 @@ export class SessionManager {
   private async processPrompt(
     session: Session,
     prompt: string,
-    content?: ContentBlock[]
+    content?: ContentBlock[],
+    resumeFromRunId?: string
   ): Promise<void> {
     const traceId = generateTraceId();
     return runWithLogContext({ sessionId: session.id, traceId }, async () => {
@@ -821,6 +859,7 @@ export class SessionManager {
           userMessageId: userMessage.id,
           prompt: workflowPrompt,
           taskKind,
+          resumeFromRunId,
         });
         if (run) {
           this.updateRun(run.id, { phase: 'agent_running' });
@@ -1059,9 +1098,14 @@ export class SessionManager {
     );
   }
 
-  private enqueuePrompt(session: Session, prompt: string, content?: ContentBlock[]): void {
+  private enqueuePrompt(
+    session: Session,
+    prompt: string,
+    content?: ContentBlock[],
+    resumeFromRunId?: string
+  ): void {
     const queue = this.promptQueues.get(session.id) || [];
-    queue.push({ prompt, content });
+    queue.push({ prompt, content, resumeFromRunId });
     this.promptQueues.set(session.id, queue);
 
     if (!this.activeSessions.has(session.id)) {
@@ -1107,7 +1151,7 @@ export class SessionManager {
             return; // finally handles cleanup
           }
 
-          await this.processPrompt(latestSession, item.prompt, item.content);
+          await this.processPrompt(latestSession, item.prompt, item.content, item.resumeFromRunId);
 
           if (controller.signal.aborted) return; // finally handles cleanup
         }
@@ -1181,16 +1225,21 @@ export class SessionManager {
     userMessageId: string;
     prompt: string;
     taskKind?: TaskKind;
+    resumeFromRunId?: string;
   }): AgentRunRow | undefined {
     if (!this.runStore) return undefined;
-    const run = this.runStore.start({
+    const startInput = {
       sessionId: input.session.id,
       userMessageId: input.userMessageId,
       prompt: input.prompt,
       model: input.session.model,
       taskKind: input.taskKind,
-    });
+    };
+    const run = input.resumeFromRunId
+      ? this.runStore.startLinkedAttempt(input.resumeFromRunId, startInput)
+      : this.runStore.start(startInput);
     this.emitRunUpdate(run);
+    this.saveRunSnapshot(input.session.id, run.id, 'run_started');
     return run;
   }
 
@@ -1200,7 +1249,10 @@ export class SessionManager {
   ): void {
     if (!this.runStore) return;
     this.runStore.update(runId, updates);
+    this.runStore.checkpoint(runId, `phase:${updates.phase || updates.status || 'updated'}`);
     this.emitRunUpdate(this.runStore.get(runId));
+    const run = this.runStore.get(runId);
+    if (run) this.saveRunSnapshot(run.session_id, runId, run.checkpoint_reason || 'phase_updated');
   }
 
   private updateActiveRunPhase(sessionId: string, phase: string | undefined): void {
@@ -1216,7 +1268,11 @@ export class SessionManager {
   ): void {
     if (!this.runStore) return;
     this.runStore.updateWorkflow(runId, updates);
+    this.runStore.checkpoint(runId, `workflow:${updates.workflowPhase || 'updated'}`);
     this.emitRunUpdate(this.runStore.get(runId));
+    const run = this.runStore.get(runId);
+    if (run)
+      this.saveRunSnapshot(run.session_id, runId, run.checkpoint_reason || 'workflow_updated');
   }
 
   private phaseFromTraceStep(step: TraceStep): string | undefined {
@@ -1237,8 +1293,9 @@ export class SessionManager {
     });
   }
 
-  private saveRunSnapshot(sessionId: string, runId: string): void {
+  private saveRunSnapshot(sessionId: string, runId: string, checkpointReason?: string): void {
     if (!this.runStore) return;
+    if (checkpointReason) this.runStore.checkpoint(runId, checkpointReason);
     const session = this.loadSession(sessionId);
     const run = this.runStore.get(runId);
     if (!session || !run) return;
@@ -1277,6 +1334,9 @@ export class SessionManager {
       ...(run.error_category ? { errorCategory: run.error_category } : {}),
       ...(run.error_message ? { errorMessage: run.error_message } : {}),
       retryable: run.retryable === 1,
+      ...(run.parent_run_id ? { parentRunId: run.parent_run_id } : {}),
+      attemptNumber: run.attempt_number,
+      ...(run.checkpoint_reason ? { checkpointReason: run.checkpoint_reason } : {}),
       startedAt: run.started_at,
       updatedAt: run.updated_at,
       ...(run.ended_at ? { endedAt: run.ended_at } : {}),

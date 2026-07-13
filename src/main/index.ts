@@ -2788,6 +2788,11 @@ ipcMain.handle('knowledge.getOverview', () => {
   return knowledgeService.getOverview();
 });
 
+ipcMain.handle('runs.resume', (_event, runId: string) => {
+  if (!sessionManager) throw new Error('Session manager not initialized');
+  return sessionManager.resumeRun(runId);
+});
+
 ipcMain.handle('knowledge.listBases', () => {
   if (!knowledgeService) throw new Error('Knowledge service not initialized');
   return knowledgeService.listKnowledgeBases();

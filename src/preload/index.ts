@@ -452,6 +452,11 @@ contextBridge.exposeInMainWorld('electronAPI', {
     runNow: (id: string): Promise<ScheduleTask | null> => ipcRenderer.invoke('schedule.runNow', id),
   },
 
+  runs: {
+    resume: (runId: string): Promise<{ accepted: true; sessionId: string; parentRunId: string }> =>
+      ipcRenderer.invoke('runs.resume', runId),
+  },
+
   memory: {
     getOverview: (cwd?: string): Promise<MemoryOverview> =>
       ipcRenderer.invoke('memory.getOverview', cwd),
@@ -770,6 +775,11 @@ declare global {
         delete: (id: string) => Promise<{ success: boolean }>;
         toggle: (id: string, enabled: boolean) => Promise<ScheduleTask | null>;
         runNow: (id: string) => Promise<ScheduleTask | null>;
+      };
+      runs: {
+        resume: (
+          runId: string
+        ) => Promise<{ accepted: true; sessionId: string; parentRunId: string }>;
       };
       memory: {
         getOverview: (cwd?: string) => Promise<MemoryOverview>;

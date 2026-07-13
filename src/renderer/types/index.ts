@@ -121,6 +121,7 @@ export type AgentRunStatus =
   | 'running'
   | 'awaiting_permission'
   | 'cancelling'
+  | 'interrupted'
   | 'completed'
   | 'failed'
   | 'cancelled';
@@ -154,6 +155,9 @@ export interface AgentRun {
   workflowPhase?: WorkflowPhase;
   workflowAttempt: number;
   workflowSummary?: unknown;
+  parentRunId?: string;
+  attemptNumber?: number;
+  checkpointReason?: string;
   errorCategory?: AgentFailureCategory;
   errorMessage?: string;
   retryable: boolean;
