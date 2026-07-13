@@ -19,6 +19,8 @@ import {
 import type {
   Skill,
   SkillPromptDocument,
+  SkillResource,
+  SkillResourceDocument,
   PluginCatalogItemV2,
   InstalledPlugin,
   PluginComponentKind,
@@ -60,6 +62,7 @@ export function SettingsSkills({ isActive }: { isActive: boolean }) {
   const [pluginToastMessage, setPluginToastMessage] = useState('');
   const [editingPrompt, setEditingPrompt] = useState<SkillPromptDocument | null>(null);
   const [editingContent, setEditingContent] = useState('');
+  const [selectedResource, setSelectedResource] = useState<SkillResourceDocument | null>(null);
   const [isPromptSaving, setIsPromptSaving] = useState(false);
   const [error, setError] = useState<LocalizedBanner | null>(null);
   const [success, setSuccess] = useState<LocalizedBanner | null>(null);
@@ -432,11 +435,36 @@ export function SettingsSkills({ isActive }: { isActive: boolean }) {
       const promptDoc = await window.electronAPI.skills.readPrompt(skill.id);
       setEditingPrompt(promptDoc);
       setEditingContent(promptDoc.content);
+      setSelectedResource(null);
     } catch (err) {
       setError({ text: err instanceof Error ? err.message : '无法读取技能提示词' });
     } finally {
       setIsPromptSaving(false);
     }
+  }
+
+  async function handleSelectResource(resource: SkillResource) {
+    if (!editingPrompt) {
+      return;
+    }
+    setIsPromptSaving(true);
+    setError(null);
+    try {
+      const document = await window.electronAPI.skills.readResource(
+        editingPrompt.skillId,
+        resource.relativePath
+      );
+      setSelectedResource(document);
+    } catch (err) {
+      setError({ text: err instanceof Error ? err.message : '无法读取技能资源文件' });
+    } finally {
+      setIsPromptSaving(false);
+    }
+  }
+
+  function closeSkillDetail() {
+    setEditingPrompt(null);
+    setSelectedResource(null);
   }
 
   async function handleSavePrompt() {
@@ -980,34 +1008,133 @@ export function SettingsSkills({ isActive }: { isActive: boolean }) {
 
       {editingPrompt && (
         <div className="fixed inset-0 z-[90] flex items-center justify-center bg-black/45 px-4">
-          <div className="w-full max-w-4xl rounded-2xl border border-border bg-surface shadow-elevated overflow-hidden">
+          <div className="flex max-h-[92vh] w-full max-w-6xl flex-col overflow-hidden rounded-2xl border border-border bg-surface shadow-elevated">
             <div className="flex items-start justify-between gap-4 border-b border-border px-5 py-4">
               <div>
-                <h3 className="text-lg font-semibold text-text-primary">编辑技能提示词</h3>
+                <h3 className="text-lg font-semibold text-text-primary">技能详情与提示词</h3>
+                <p className="mt-1 text-sm text-text-secondary">
+                  {editingPrompt.displayName || editingPrompt.name}
+                </p>
                 <p className="mt-1 text-xs text-text-muted break-all">{editingPrompt.path}</p>
               </div>
               <button
-                onClick={() => setEditingPrompt(null)}
+                onClick={closeSkillDetail}
                 className="rounded-lg p-2 text-text-muted hover:bg-surface-hover hover:text-text-primary"
                 title="关闭"
               >
                 <X className="h-4 w-4" />
               </button>
             </div>
-            <div className="space-y-3 px-5 py-4">
-              <p className="text-sm text-text-secondary">
-                这里编辑的是技能的 `SKILL.md`。保存后，模型下一次调用该技能时会读取新的提示词。
-              </p>
-              <textarea
-                value={editingContent}
-                onChange={(event) => setEditingContent(event.target.value)}
-                spellCheck={false}
-                className="h-[52vh] w-full resize-none rounded-xl border border-border bg-background px-3 py-3 font-mono text-xs leading-5 text-text-primary outline-none focus:border-accent"
-              />
+            <div className="grid min-h-0 flex-1 gap-4 overflow-y-auto px-5 py-4 lg:grid-cols-[minmax(0,1fr)_320px]">
+              <div className="min-w-0 space-y-3">
+                <div className="grid gap-2 rounded-xl border border-border bg-background p-3 text-sm sm:grid-cols-2">
+                  <div>
+                    <span className="text-text-muted">运行状态：</span>
+                    <span
+                      className={
+                        editingPrompt.runtimeStatus === 'invalid' ? 'text-error' : 'text-success'
+                      }
+                    >
+                      {editingPrompt.runtimeStatus === 'invalid' ? '不可调用' : '可调用'}
+                    </span>
+                  </div>
+                  <div className="break-all">
+                    <span className="text-text-muted">调用标识：</span>
+                    <span className="font-mono text-text-primary">{editingPrompt.name}</span>
+                  </div>
+                </div>
+
+                {(editingPrompt.validation?.errors.length ||
+                  editingPrompt.validation?.warnings.length) && (
+                  <div className="space-y-2 rounded-xl border border-warning/30 bg-warning/5 p-3 text-xs">
+                    {editingPrompt.validation?.errors.map((message) => (
+                      <div key={`error:${message}`} className="flex gap-2 text-error">
+                        <AlertCircle className="mt-0.5 h-3.5 w-3.5 shrink-0" />
+                        <span>{message}</span>
+                      </div>
+                    ))}
+                    {editingPrompt.validation?.warnings.map((message) => (
+                      <div key={`warning:${message}`} className="flex gap-2 text-warning">
+                        <AlertCircle className="mt-0.5 h-3.5 w-3.5 shrink-0" />
+                        <span>{message}</span>
+                      </div>
+                    ))}
+                  </div>
+                )}
+
+                <p className="text-sm text-text-secondary">
+                  这里编辑的是技能的 `SKILL.md`。保存后，模型下一次调用该技能时会读取新的提示词。
+                </p>
+                <textarea
+                  value={editingContent}
+                  onChange={(event) => setEditingContent(event.target.value)}
+                  spellCheck={false}
+                  className="h-[42vh] min-h-72 w-full resize-none rounded-xl border border-border bg-background px-3 py-3 font-mono text-xs leading-5 text-text-primary outline-none focus:border-accent"
+                />
+              </div>
+
+              <aside className="min-w-0 space-y-3">
+                <div className="rounded-xl border border-border bg-background p-3">
+                  <h4 className="text-sm font-medium text-text-primary">资源文件</h4>
+                  <p className="mt-1 text-xs text-text-muted">
+                    技能附带的脚本、结构约束、参考资料和示例都在这里。
+                  </p>
+                  <div className="mt-3 max-h-52 space-y-1 overflow-y-auto">
+                    {editingPrompt.resources?.length ? (
+                      editingPrompt.resources.map((resource) => (
+                        <button
+                          key={resource.relativePath}
+                          type="button"
+                          onClick={() => void handleSelectResource(resource)}
+                          className={`w-full rounded-lg border px-2.5 py-2 text-left transition-colors ${
+                            selectedResource?.relativePath === resource.relativePath
+                              ? 'border-accent bg-accent/10'
+                              : 'border-transparent hover:border-border hover:bg-surface-hover'
+                          }`}
+                        >
+                          <span className="block break-all font-mono text-xs text-text-primary">
+                            {resource.relativePath}
+                          </span>
+                          <span className="mt-1 block text-[11px] text-text-muted">
+                            {resource.kind} · {formatResourceSize(resource.size)}
+                          </span>
+                          {resource.description && (
+                            <span className="mt-1 block text-[11px] text-text-secondary">
+                              {resource.description}
+                            </span>
+                          )}
+                        </button>
+                      ))
+                    ) : (
+                      <p className="py-3 text-xs text-text-muted">该技能没有附加资源文件。</p>
+                    )}
+                  </div>
+                </div>
+
+                {selectedResource && (
+                  <div className="rounded-xl border border-border bg-background p-3">
+                    <h4 className="break-all font-mono text-xs font-medium text-text-primary">
+                      {selectedResource.relativePath}
+                    </h4>
+                    <p className="mt-1 text-[11px] text-text-muted">
+                      {selectedResource.kind} · {formatResourceSize(selectedResource.size)}
+                    </p>
+                    {selectedResource.content !== undefined ? (
+                      <pre className="mt-3 max-h-64 overflow-auto whitespace-pre-wrap break-words rounded-lg bg-surface-muted p-3 font-mono text-[11px] leading-5 text-text-secondary">
+                        {selectedResource.content}
+                      </pre>
+                    ) : (
+                      <p className="mt-3 rounded-lg bg-surface-muted p-3 text-xs text-text-muted">
+                        这是二进制资源，可确认文件存在和大小，但不在文本窗口中编辑。
+                      </p>
+                    )}
+                  </div>
+                )}
+              </aside>
             </div>
             <div className="flex justify-end gap-2 border-t border-border px-5 py-4">
               <button
-                onClick={() => setEditingPrompt(null)}
+                onClick={closeSkillDetail}
                 className="rounded-lg border border-border px-4 py-2 text-sm text-text-secondary hover:bg-surface-hover"
               >
                 取消
@@ -1072,6 +1199,9 @@ function SkillCard({
             <span className="rounded bg-surface-muted px-2 py-0.5 text-xs text-text-secondary">
               {display.category}
             </span>
+            {skill.runtimeStatus === 'invalid' && (
+              <span className="rounded bg-error/10 px-2 py-0.5 text-xs text-error">不可调用</span>
+            )}
           </div>
           <p className="text-sm text-text-muted ml-6 line-clamp-2">{display.description}</p>
           <p className="text-[11px] text-text-muted/80 ml-6 mt-1">调用标识：{skill.name}</p>
@@ -1087,7 +1217,7 @@ function SkillCard({
           </button>
           <button
             onClick={onToggleEnabled}
-            disabled={isLoading}
+            disabled={isLoading || skill.runtimeStatus === 'invalid'}
             className={`p-2 rounded-lg transition-colors ${
               skill.enabled
                 ? 'bg-success/10 text-success hover:bg-success/20'
@@ -1170,11 +1300,13 @@ function getSkillDisplay(skill: Skill): { name: string; description: string; cat
     },
     cad: {
       name: '机械 CAD 三维建模',
-      description: '生成、修改、检查和导出 STEP/STL/GLB 等机械 CAD 模型，适合结构件、装配件和参数化机械制图。',
+      description:
+        '生成、修改、检查和导出 STEP/STL/GLB 等机械 CAD 模型，适合结构件、装配件和参数化机械制图。',
     },
     'cad-viewer': {
       name: 'CAD 模型查看器',
-      description: '打开和预览 STEP、STL、DXF、URDF、SDF 等模型文件，用于检查三维模型、二维图纸和装配结构。',
+      description:
+        '打开和预览 STEP、STL、DXF、URDF、SDF 等模型文件，用于检查三维模型、二维图纸和装配结构。',
     },
     dxf: {
       name: '二维 DXF 制图',
@@ -1182,7 +1314,8 @@ function getSkillDisplay(skill: Skill): { name: string; description: string; cat
     },
     'implicit-cad': {
       name: '隐式 3D 造型',
-      description: '使用隐式建模方式生成可视化三维形体，适合快速构思复杂曲面、概念模型和轻量 3D 展示。',
+      description:
+        '使用隐式建模方式生成可视化三维形体，适合快速构思复杂曲面、概念模型和轻量 3D 展示。',
     },
     gcode: {
       name: '3D 打印 G-code',
@@ -1265,17 +1398,28 @@ function getSkillDisplay(skill: Skill): { name: string; description: string; cat
   if (dictionary[normalized]) {
     return {
       ...dictionary[normalized],
+      name: skill.displayName?.trim() || dictionary[normalized].name,
       category: skill.category?.trim() || '未分类',
     };
   }
 
   return {
-    name: toChineseSkillName(skill.name),
+    name: skill.displayName?.trim() || toChineseSkillName(skill.name),
     description: skill.description
       ? translateSkillDescription(skill.description)
       : '自定义技能，可在这里编辑提示词并用于生成报告、分析数据或执行固定工作流程。',
     category: skill.category?.trim() || '未分类',
   };
+}
+
+function formatResourceSize(size: number): string {
+  if (size < 1024) {
+    return `${size} B`;
+  }
+  if (size < 1024 * 1024) {
+    return `${(size / 1024).toFixed(1)} KB`;
+  }
+  return `${(size / 1024 / 1024).toFixed(1)} MB`;
 }
 
 function toChineseSkillName(name: string): string {

@@ -25,6 +25,7 @@ import type {
   SkillCreateFromTextInput,
   SkillInstallFromUrlInput,
   SkillInstallOperationResult,
+  SkillResourceDocument,
 } from '../../renderer/types';
 import type { DatabaseInstance } from '../db/database';
 import { log, logError, logWarn } from '../utils/logger';
@@ -921,9 +922,14 @@ export class SkillsManager {
   async readSkillPrompt(skillId: string): Promise<{
     skillId: string;
     name: string;
+    displayName?: string;
     description?: string;
     content: string;
     path: string;
+    rootPath?: string;
+    runtimeStatus?: Skill['runtimeStatus'];
+    validation?: Skill['validation'];
+    resources?: Skill['resources'];
   }> {
     await this.loadGlobalSkills();
 
@@ -941,9 +947,51 @@ export class SkillsManager {
     return {
       skillId,
       name: skill.name,
+      displayName: skill.displayName,
       description: skill.description,
       content: fs.readFileSync(skillMdPath, 'utf-8'),
       path: skillMdPath,
+      rootPath: skill.rootPath || skillDir,
+      runtimeStatus: skill.runtimeStatus,
+      validation: skill.validation,
+      resources: skill.resources,
+    };
+  }
+
+  async readSkillResource(skillId: string, relativePath: string): Promise<SkillResourceDocument> {
+    await this.loadGlobalSkills();
+    const skill = this.loadedSkills.get(skillId);
+    if (!skill) {
+      throw new Error(`Skill not found: ${skillId}`);
+    }
+
+    const skillRoot = path.resolve(this.resolveSkillDirectory(skillId));
+    if (!relativePath.trim() || path.isAbsolute(relativePath)) {
+      throw new Error('Resource path is outside the skill directory');
+    }
+    const resourcePath = path.resolve(skillRoot, relativePath);
+    if (!isPathWithinRoot(resourcePath, skillRoot)) {
+      throw new Error('Resource path is outside the skill directory');
+    }
+    if (!fs.existsSync(resourcePath) || !fs.statSync(resourcePath).isFile()) {
+      throw new Error(`Skill resource not found: ${relativePath}`);
+    }
+
+    const inspection = inspectSkillDirectory(skillRoot, skill.source || 'legacy');
+    const normalizedPath = path.relative(skillRoot, resourcePath).replace(/\\/g, '/');
+    const resource = inspection.resources.find((item) => item.relativePath === normalizedPath);
+    if (!resource) {
+      throw new Error(`Skill resource not found: ${relativePath}`);
+    }
+    if (resource.editable && resource.size > 1024 * 1024) {
+      throw new Error('Text resource is too large to preview');
+    }
+
+    return {
+      skillId,
+      rootPath: skillRoot,
+      ...resource,
+      ...(resource.editable ? { content: fs.readFileSync(resourcePath, 'utf8') } : {}),
     };
   }
 
@@ -953,9 +1001,14 @@ export class SkillsManager {
   ): Promise<{
     skillId: string;
     name: string;
+    displayName?: string;
     description?: string;
     content: string;
     path: string;
+    rootPath?: string;
+    runtimeStatus?: Skill['runtimeStatus'];
+    validation?: Skill['validation'];
+    resources?: Skill['resources'];
   }> {
     await this.loadGlobalSkills();
 

@@ -1905,6 +1905,18 @@ ipcMain.handle('skills.readPrompt', async (_event, skillId: string) => {
   }
 });
 
+ipcMain.handle('skills:readResource', async (_event, skillId: string, relativePath: string) => {
+  try {
+    if (!skillsManager) {
+      throw new Error('SkillsManager not initialized');
+    }
+    return await skillsManager.readSkillResource(skillId, relativePath);
+  } catch (error) {
+    logError('[Skills] Error reading skill resource:', error);
+    throw error;
+  }
+});
+
 ipcMain.handle('skills.updatePrompt', async (_event, skillId: string, content: string) => {
   try {
     if (!skillsManager) {

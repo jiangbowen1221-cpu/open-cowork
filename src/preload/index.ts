@@ -7,6 +7,7 @@ import type {
   ProviderPresets,
   Skill,
   SkillPromptDocument,
+  SkillResourceDocument,
   SkillCreateFromTextInput,
   SkillInstallFromUrlInput,
   SkillInstallOperationResult,
@@ -255,6 +256,8 @@ contextBridge.exposeInMainWorld('electronAPI', {
       ipcRenderer.invoke('skills.validate', skillPath),
     readPrompt: (skillId: string): Promise<SkillPromptDocument> =>
       ipcRenderer.invoke('skills.readPrompt', skillId),
+    readResource: (skillId: string, relativePath: string): Promise<SkillResourceDocument> =>
+      ipcRenderer.invoke('skills:readResource', skillId, relativePath),
     updatePrompt: (skillId: string, content: string): Promise<SkillPromptDocument> =>
       ipcRenderer.invoke('skills.updatePrompt', skillId, content),
     getStoragePath: (): Promise<string> => ipcRenderer.invoke('skills.getStoragePath'),
@@ -610,6 +613,7 @@ declare global {
         setEnabled: (skillId: string, enabled: boolean) => Promise<{ success: boolean }>;
         validate: (skillPath: string) => Promise<{ valid: boolean; errors: string[] }>;
         readPrompt: (skillId: string) => Promise<SkillPromptDocument>;
+        readResource: (skillId: string, relativePath: string) => Promise<SkillResourceDocument>;
         updatePrompt: (skillId: string, content: string) => Promise<SkillPromptDocument>;
         getStoragePath: () => Promise<string>;
         setStoragePath: (

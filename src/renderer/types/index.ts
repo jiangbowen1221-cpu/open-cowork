@@ -271,6 +271,12 @@ export interface SkillResource {
   description?: string;
 }
 
+export interface SkillResourceDocument extends SkillResource {
+  skillId: string;
+  rootPath: string;
+  content?: string;
+}
+
 export interface SkillValidation {
   errors: string[];
   warnings: string[];
@@ -279,9 +285,14 @@ export interface SkillValidation {
 export interface SkillPromptDocument {
   skillId: string;
   name: string;
+  displayName?: string;
   description?: string;
   content: string;
   path: string;
+  rootPath?: string;
+  runtimeStatus?: SkillRuntimeStatus;
+  validation?: SkillValidation;
+  resources?: SkillResource[];
 }
 
 export type SkillType = 'builtin' | 'mcp' | 'custom';
