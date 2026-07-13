@@ -29,12 +29,12 @@ import type { DatabaseInstance } from '../src/main/db/database';
 function createDbMock(): DatabaseInstance {
   const statement = { run: vi.fn() };
   return {
-    raw: {} as any,
-    sessions: {} as any,
-    messages: {} as any,
-    traceSteps: {} as any,
-    scheduledTasks: {} as any,
-    prepare: vi.fn(() => statement as any),
+    raw: {} as never,
+    sessions: {} as never,
+    messages: {} as never,
+    traceSteps: {} as never,
+    scheduledTasks: {} as never,
+    prepare: vi.fn(() => statement as never),
     exec: vi.fn(),
     pragma: vi.fn(),
     close: vi.fn(),
@@ -52,7 +52,11 @@ function createPluginDirectory(
     fs.mkdirSync(path.join(pluginRoot, '.claude-plugin'), { recursive: true });
     fs.writeFileSync(
       path.join(pluginRoot, '.claude-plugin', 'plugin.json'),
-      JSON.stringify({ name: pluginName, version: '1.0.0', description: `${pluginName} plugin` }, null, 2),
+      JSON.stringify(
+        { name: pluginName, version: '1.0.0', description: `${pluginName} plugin` },
+        null,
+        2
+      ),
       'utf8'
     );
   }
@@ -98,7 +102,9 @@ describe('SkillsManager installPluginFromDirectory', () => {
   });
 
   it('overwrites same skill when plugin is reinstalled', async () => {
-    const pluginRoot = createPluginDirectory(testRoot, 'demo-plugin', [{ name: 'alpha', description: 'Old description' }]);
+    const pluginRoot = createPluginDirectory(testRoot, 'demo-plugin', [
+      { name: 'alpha', description: 'Old description' },
+    ]);
     const manager = new SkillsManager(createDbMock());
     await manager.installPluginFromDirectory(pluginRoot);
 
@@ -111,7 +117,14 @@ describe('SkillsManager installPluginFromDirectory', () => {
     const result = await manager.installPluginFromDirectory(pluginRoot);
     expect(result.installedSkills).toEqual(['alpha']);
 
-    const installedSkillPath = path.join(testRoot, 'userData', 'claude', 'skills', 'alpha', 'SKILL.md');
+    const installedSkillPath = path.join(
+      testRoot,
+      'userData',
+      'claude',
+      'skills',
+      'alpha',
+      'SKILL.md'
+    );
     expect(fs.readFileSync(installedSkillPath, 'utf8')).toContain('New description');
   });
 
@@ -119,7 +132,9 @@ describe('SkillsManager installPluginFromDirectory', () => {
     const pluginRoot = createPluginDirectory(testRoot, 'empty-plugin', []);
     const manager = new SkillsManager(createDbMock());
 
-    await expect(manager.installPluginFromDirectory(pluginRoot)).rejects.toThrow('Plugin has no installable skills');
+    await expect(manager.installPluginFromDirectory(pluginRoot)).rejects.toThrow(
+      'Plugin has no installable skills'
+    );
   });
 
   it('installs skills even when plugin manifest is missing', async () => {
@@ -148,10 +163,11 @@ describe('SkillsManager installPluginFromDirectory', () => {
 
     const skills = await manager.listSkills({ type: 'custom' });
     const sameNameSkills = skills.filter(
-      (skill) => skill.name.toLowerCase() === 'writing hookify rules'
+      (skill) => skill.displayName?.toLowerCase() === 'writing hookify rules'
     );
 
     expect(sameNameSkills).toHaveLength(1);
+    expect(sameNameSkills[0].name).toMatch(/^[a-z0-9]+(?:-[a-z0-9]+)*$/);
     expect(sameNameSkills[0].id.startsWith('global-')).toBe(true);
   });
 });

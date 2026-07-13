@@ -104,11 +104,12 @@ describe('SkillsManager customer-facing skill install flow', () => {
     });
 
     expect(result.sourceType).toBe('web');
-    expect(result.installedSkills[0].name).toBe('Weekly Ops SOP');
+    expect(result.installedSkills[0].name).toBe('weekly-ops-sop');
+    expect(result.installedSkills[0].displayName).toBe('Weekly Ops SOP');
     expect(result.installedSkills[0].category).toBe('报告类');
 
     const skills = await manager.listSkills({ type: 'custom' });
-    const installed = skills.find((skill) => skill.name === 'Weekly Ops SOP');
+    const installed = skills.find((skill) => skill.name === 'weekly-ops-sop');
     expect(installed).toBeTruthy();
     expect(installed?.category).toBe('报告类');
   });

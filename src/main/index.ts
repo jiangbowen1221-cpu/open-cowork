@@ -21,6 +21,7 @@ import { config } from 'dotenv';
 import { initDatabase, closeDatabase } from './db/database';
 import { SessionManager } from './session/session-manager';
 import { SkillsManager } from './skills/skills-manager';
+import { SkillsRuntimeExtension } from './skills/skills-runtime-extension';
 import { PluginCatalogService } from './skills/plugin-catalog-service';
 import { PluginRuntimeService } from './skills/plugin-runtime-service';
 import { MemoryService } from './memory/memory-service';
@@ -891,6 +892,20 @@ app
     licenseService = new LicenseService();
 
     pluginRuntimeService = new PluginRuntimeService(new PluginCatalogService());
+    skillsManager = new SkillsManager(db, {
+      getConfiguredGlobalSkillsPath: () => configStore.get('globalSkillsPath') || '',
+      setConfiguredGlobalSkillsPath: (nextPath: string) => {
+        configStore.update({ globalSkillsPath: nextPath });
+      },
+      watchStorage: true,
+    });
+    skillsManager.onStorageChanged((event) => {
+      sendToRenderer({
+        type: 'skills.storageChanged',
+        payload: event,
+      });
+    });
+    await skillsManager.refreshSkills();
     memoryService = new MemoryService(db);
     knowledgeService = new KnowledgeService();
     reportTemplateService = new ReportTemplateService({
@@ -901,13 +916,20 @@ app
     });
     const extensionManager = new AgentRuntimeExtensionManager([
       createDefaultRuntimeConfigExtension(),
+      new SkillsRuntimeExtension(skillsManager),
       new MemoryExtension(memoryService),
       new KnowledgeExtension(knowledgeService),
     ]);
 
     // Initialize session manager before creating an interactive window.
     // This avoids session.start racing the startup path and hitting a null manager.
-    sessionManager = new SessionManager(db, sendToRenderer, pluginRuntimeService, extensionManager);
+    sessionManager = new SessionManager(
+      db,
+      sendToRenderer,
+      pluginRuntimeService,
+      extensionManager,
+      skillsManager
+    );
     alertWorkflowService = new AlertWorkflowService({
       executeWorkflow: async (event, rule, prompt) => {
         if (!sessionManager) throw new Error('Session manager not initialized');
@@ -929,19 +951,6 @@ app
     });
     void alertWorkflowService.seedDemo().catch((error) => {
       logError('[Enterprise] Failed to seed alert demo data:', error);
-    });
-    skillsManager = new SkillsManager(db, {
-      getConfiguredGlobalSkillsPath: () => configStore.get('globalSkillsPath') || '',
-      setConfiguredGlobalSkillsPath: (nextPath: string) => {
-        configStore.update({ globalSkillsPath: nextPath });
-      },
-      watchStorage: true,
-    });
-    skillsManager.onStorageChanged((event) => {
-      sendToRenderer({
-        type: 'skills.storageChanged',
-        payload: event,
-      });
     });
     // pi-ai handles model routing natively — no proxy warmup needed
 
