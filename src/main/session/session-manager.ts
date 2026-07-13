@@ -72,6 +72,10 @@ import {
   type TaskKind,
 } from '../workflow/task-workflow';
 import { evaluateCadWorkflow } from '../workflow/cad-workflow';
+import {
+  loadSkillArtifactContract,
+  runArtifactValidationWithRepair,
+} from '../workflow/artifact-validation';
 
 interface AgentRunner {
   run(session: Session, prompt: string, existingMessages: Message[]): Promise<void>;
@@ -691,6 +695,38 @@ export class SessionManager {
     return processedContent;
   }
 
+  private async resolveArtifactValidationTarget(prompt: string): Promise<
+    | {
+        skillRoot: string;
+        contract: NonNullable<ReturnType<typeof loadSkillArtifactContract>>;
+      }
+    | undefined
+  > {
+    if (!this.skillsManager) return undefined;
+    const normalizedPrompt = prompt.toLowerCase();
+    const candidates = (await this.skillsManager.listSkills())
+      .filter(
+        (skill) => skill.enabled && skill.runtimeStatus === 'ready' && Boolean(skill.rootPath)
+      )
+      .flatMap((skill) =>
+        [skill.name, skill.displayName, ...(skill.aliases || [])]
+          .filter((name): name is string => Boolean(name?.trim()))
+          .map((name) => ({ skill, matchedName: name.trim() }))
+      )
+      .filter(({ matchedName }) => normalizedPrompt.includes(matchedName.toLowerCase()))
+      .sort((left, right) => right.matchedName.length - left.matchedName.length);
+
+    for (const { skill } of candidates) {
+      try {
+        const contract = loadSkillArtifactContract(skill.rootPath!);
+        if (contract) return { skillRoot: skill.rootPath!, contract };
+      } catch (error) {
+        logWarn(`[SessionManager] Invalid artifact contract for skill ${skill.name}:`, error);
+      }
+    }
+    return undefined;
+  }
+
   // Process a prompt using ClaudeAgentRunner
   private async processPrompt(
     session: Session,
@@ -824,6 +860,43 @@ export class SessionManager {
               workflowPhase: cadEvaluation.passed ? 'complete' : 'verify',
               workflowSummary: cadEvaluation,
             });
+          }
+
+          const artifactTarget = await this.resolveArtifactValidationTarget(workflowPrompt);
+          if (artifactTarget && session.cwd) {
+            if (run) this.updateRunWorkflow(run.id, { workflowPhase: 'verify' });
+            const artifactResult = await runArtifactValidationWithRepair({
+              workspacePath: session.cwd,
+              skillRoot: artifactTarget.skillRoot,
+              contract: artifactTarget.contract,
+              repair: async (repairPrompt, attempt, validationReport) => {
+                if (run) {
+                  this.updateRunWorkflow(run.id, {
+                    workflowPhase: 'repair',
+                    workflowAttempt: attempt,
+                    workflowSummary: { artifactValidation: validationReport },
+                  });
+                }
+                await this.runAgentTask(
+                  session,
+                  repairPrompt,
+                  this.getMessages(session.id),
+                  taskKind
+                );
+              },
+            });
+            if (run) {
+              this.updateRunWorkflow(run.id, {
+                workflowPhase: artifactResult.report.passed ? 'complete' : 'verify',
+                workflowAttempt: artifactResult.repairAttempts,
+                workflowSummary: { artifactValidation: artifactResult.report },
+              });
+            }
+            if (!artifactResult.report.passed) {
+              throw new Error(
+                `artifact_validation_failed: ${artifactResult.report.errors.slice(0, 8).join(' | ')}`
+              );
+            }
           }
 
           if (run) {

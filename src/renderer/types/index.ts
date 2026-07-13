@@ -318,6 +318,35 @@ export interface SkillInstallOperationResult {
   sourceType: 'github' | 'web' | 'raw' | 'text';
 }
 
+export interface SkillArtifactOutputContract {
+  pattern: string;
+  schema: string;
+  required?: boolean;
+  label?: string;
+}
+
+export interface SkillArtifactContract {
+  version: 1;
+  maxRepairAttempts?: number;
+  outputs: SkillArtifactOutputContract[];
+}
+
+export interface ArtifactSchemaValidationResult {
+  path: string;
+  schemaPath: string;
+  valid: boolean;
+  errors: string[];
+}
+
+export interface ArtifactValidationReport {
+  contractFound: boolean;
+  passed: boolean;
+  matchedFiles: string[];
+  schemaResults: ArtifactSchemaValidationResult[];
+  errors: string[];
+  checkedAt: number;
+}
+
 export type PluginComponentKind = 'skills' | 'commands' | 'agents' | 'hooks' | 'mcp';
 
 export interface PluginComponentCounts {
