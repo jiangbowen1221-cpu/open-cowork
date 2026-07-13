@@ -2793,6 +2793,16 @@ ipcMain.handle('runs.resume', (_event, runId: string) => {
   return sessionManager.resumeRun(runId);
 });
 
+ipcMain.handle('runs.getLatest', (_event, sessionId: string) => {
+  if (!sessionManager) throw new Error('Session manager not initialized');
+  return sessionManager.getLatestRun(sessionId);
+});
+
+ipcMain.handle('runs.getLatestSnapshot', (_event, sessionId: string) => {
+  if (!sessionManager) throw new Error('Session manager not initialized');
+  return sessionManager.getLatestRunSnapshot(sessionId);
+});
+
 ipcMain.handle('knowledge.listBases', () => {
   if (!knowledgeService) throw new Error('Knowledge service not initialized');
   return knowledgeService.listKnowledgeBases();

@@ -259,6 +259,17 @@ export class AgentRunStore {
       .get(sessionId) as AgentRunRow | undefined;
   }
 
+  getLatestBySession(sessionId: string): AgentRunRow | undefined {
+    return this.database
+      .prepare(
+        `SELECT * FROM agent_runs
+         WHERE session_id = ?
+         ORDER BY updated_at DESC, rowid DESC
+         LIMIT 1`
+      )
+      .get(sessionId) as AgentRunRow | undefined;
+  }
+
   recoverInterruptedRuns(): AgentRunRow[] {
     const active = this.database
       .prepare(

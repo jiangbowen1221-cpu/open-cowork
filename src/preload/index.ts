@@ -32,6 +32,8 @@ import type {
   MemoryInspectSessionResult,
   LicenseStatus,
   LicenseActivationResult,
+  AgentRun,
+  AgentRunSnapshot,
 } from '../renderer/types';
 import type { DiagnosticInput, DiagnosticResult } from '../renderer/types';
 import type {
@@ -455,6 +457,10 @@ contextBridge.exposeInMainWorld('electronAPI', {
   runs: {
     resume: (runId: string): Promise<{ accepted: true; sessionId: string; parentRunId: string }> =>
       ipcRenderer.invoke('runs.resume', runId),
+    getLatest: (sessionId: string): Promise<AgentRun | null> =>
+      ipcRenderer.invoke('runs.getLatest', sessionId),
+    getLatestSnapshot: (sessionId: string): Promise<AgentRunSnapshot | null> =>
+      ipcRenderer.invoke('runs.getLatestSnapshot', sessionId),
   },
 
   memory: {
@@ -780,6 +786,8 @@ declare global {
         resume: (
           runId: string
         ) => Promise<{ accepted: true; sessionId: string; parentRunId: string }>;
+        getLatest: (sessionId: string) => Promise<AgentRun | null>;
+        getLatestSnapshot: (sessionId: string) => Promise<AgentRunSnapshot | null>;
       };
       memory: {
         getOverview: (cwd?: string) => Promise<MemoryOverview>;

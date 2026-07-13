@@ -14,6 +14,7 @@ import type {
   AgentRunSnapshot,
 } from '../types';
 import { applySessionUpdate } from '../utils/session-update';
+import { mergeAgentRun } from '../utils/run-state';
 
 export type GlobalNoticeType = 'info' | 'warning' | 'error' | 'success';
 export type GlobalNoticeAction = 'open_api_settings';
@@ -573,9 +574,14 @@ export const useAppStore = create<AppState>((set) => ({
     })),
 
   setCurrentRun: (sessionId, run) =>
-    set((state) => ({
-      sessionStates: patchSession(state.sessionStates, sessionId, { currentRun: run }),
-    })),
+    set((state) => {
+      const current = getSession(state.sessionStates, sessionId).currentRun;
+      return {
+        sessionStates: patchSession(state.sessionStates, sessionId, {
+          currentRun: run ? mergeAgentRun(current, run) : null,
+        }),
+      };
+    }),
 
   setLatestRunSnapshot: (sessionId, snapshot) =>
     set((state) => ({

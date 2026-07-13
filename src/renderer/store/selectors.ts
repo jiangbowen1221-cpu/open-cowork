@@ -16,7 +16,7 @@
 
 import { useShallow } from 'zustand/react/shallow';
 import { useAppStore } from './index';
-import type { Session, Message, TraceStep, Settings, AppConfig } from '../types';
+import type { Session, Message, TraceStep, Settings, AppConfig, AgentRun } from '../types';
 import type { GlobalNotice, SessionExecutionClock } from './index';
 
 // ---------------------------------------------------------------------------
@@ -185,6 +185,13 @@ export function useActiveTraceSteps(): TraceStep[] {
 export function useActiveContextWindow(): number | undefined {
   return useAppStore((s) =>
     s.activeSessionId ? s.sessionStates[s.activeSessionId]?.contextWindow : undefined
+  );
+}
+
+/** Returns the latest durable execution run for the active session. */
+export function useActiveAgentRun(): AgentRun | null {
+  return useAppStore((s) =>
+    s.activeSessionId ? (s.sessionStates[s.activeSessionId]?.currentRun ?? null) : null
   );
 }
 

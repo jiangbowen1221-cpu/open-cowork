@@ -827,6 +827,21 @@ export function useIPC() {
     return window.electronAPI.mcp.getServerStatus();
   }, []);
 
+  const hydrateRunState = useCallback(async (sessionId: string) => {
+    if (!isElectron) return;
+    try {
+      const [run, snapshot] = await Promise.all([
+        window.electronAPI.runs.getLatest(sessionId),
+        window.electronAPI.runs.getLatestSnapshot(sessionId),
+      ]);
+      const store = useAppStore.getState();
+      store.setCurrentRun(sessionId, run);
+      store.setLatestRunSnapshot(sessionId, snapshot);
+    } catch (error) {
+      console.error('[useIPC] Failed to hydrate run state:', error);
+    }
+  }, []);
+
   return {
     send,
     invoke,
@@ -845,6 +860,7 @@ export function useIPC() {
     getWorkingDir,
     changeWorkingDir,
     getMCPServers,
+    hydrateRunState,
     isElectron,
   };
 }

@@ -10,10 +10,12 @@ import {
   usePendingTurns,
   useActiveExecutionClock,
   useAppConfig,
+  useActiveAgentRun,
 } from '../store/selectors';
 import { useAppStore } from '../store';
 import { useIPC } from '../hooks/useIPC';
 import { MessageCard } from './MessageCard';
+import { RunStatusPanel } from './RunStatusPanel';
 import type { Message, ContentBlock } from '../types';
 import { Send, Square, Plus, Loader2, Plug, X, Clock, AlertCircle } from 'lucide-react';
 
@@ -37,8 +39,9 @@ export function ChatView() {
   const pendingTurns = usePendingTurns();
   const executionClock = useActiveExecutionClock();
   const appConfig = useAppConfig();
+  const currentRun = useActiveAgentRun();
   const setGlobalNotice = useAppStore((s) => s.setGlobalNotice);
-  const { continueSession, stopSession, isElectron } = useIPC();
+  const { continueSession, stopSession, hydrateRunState, isElectron } = useIPC();
   const [prompt, setPrompt] = useState('');
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [activeConnectors, setActiveConnectors] = useState<
@@ -69,6 +72,10 @@ export function ChatView() {
   const pendingCount = pendingTurns.length;
   const isSessionRunning = activeSession?.status === 'running';
   const canStop = isSessionRunning || hasActiveTurn || pendingCount > 0;
+
+  useEffect(() => {
+    if (activeSessionId) void hydrateRunState(activeSessionId);
+  }, [activeSessionId, hydrateRunState]);
 
   const displayedMessages = useMemo(() => {
     if (!activeSessionId) return messages;
@@ -752,6 +759,12 @@ export function ChatView() {
       {/* Input */}
       <div className="border-t border-border-muted bg-background/92 backdrop-blur-md">
         <div className="max-w-[920px] mx-auto px-5 lg:px-8 py-5">
+          {currentRun && (
+            <RunStatusPanel
+              run={currentRun}
+              onResumed={() => (activeSessionId ? hydrateRunState(activeSessionId) : undefined)}
+            />
+          )}
           <form
             onSubmit={handleSubmit}
             onDragOver={handleDragOver}

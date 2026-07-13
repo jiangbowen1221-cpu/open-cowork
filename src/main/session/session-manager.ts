@@ -540,6 +540,16 @@ export class SessionManager {
     return { accepted: true, sessionId: session.id, parentRunId: runId };
   }
 
+  getLatestRun(sessionId: string): AgentRun | null {
+    const run = this.runStore?.getLatestBySession(sessionId);
+    return run ? this.toAgentRun(run) : null;
+  }
+
+  getLatestRunSnapshot(sessionId: string): AgentRunSnapshot | null {
+    const snapshot = this.runStore?.getLatestSnapshot(sessionId);
+    return snapshot ? this.toAgentRunSnapshot(snapshot) : null;
+  }
+
   async generateSessionTitleFromPrompt(prompt: string): Promise<string> {
     const normalizedPrompt = prompt.trim();
     if (!normalizedPrompt) {
