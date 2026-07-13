@@ -236,12 +236,44 @@ export interface ScheduleUpdateInput {
 export interface Skill {
   id: string;
   name: string;
+  displayName?: string;
   description?: string;
   category?: string;
+  aliases?: string[];
+  source?: SkillSource;
+  rootPath?: string;
+  runtimeStatus?: SkillRuntimeStatus;
+  validation?: SkillValidation;
+  resources?: SkillResource[];
   type: SkillType;
   enabled: boolean;
   config?: Record<string, unknown>;
   createdAt: number;
+}
+
+export type SkillSource = 'builtin' | 'global' | 'project' | 'plugin' | 'legacy';
+export type SkillRuntimeStatus = 'ready' | 'invalid';
+export type SkillResourceKind =
+  | 'prompt'
+  | 'manifest'
+  | 'schema'
+  | 'script'
+  | 'reference'
+  | 'example'
+  | 'text'
+  | 'binary';
+
+export interface SkillResource {
+  relativePath: string;
+  kind: SkillResourceKind;
+  size: number;
+  editable: boolean;
+  description?: string;
+}
+
+export interface SkillValidation {
+  errors: string[];
+  warnings: string[];
 }
 
 export interface SkillPromptDocument {
