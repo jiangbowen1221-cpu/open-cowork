@@ -14,7 +14,6 @@ import {
   BrainCircuit,
   Database,
   Siren,
-  ClipboardList,
 } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { useWindowSize } from '../hooks/useWindowSize';
@@ -31,7 +30,6 @@ import { SettingsMemory } from './settings/SettingsMemory';
 import { SettingsKnowledge } from './settings/SettingsKnowledge';
 import { SettingsAlerts } from './settings/SettingsAlerts';
 import { SettingsPermissions } from './settings/SettingsPermissions';
-import { SettingsAishengDecision } from './settings/SettingsAishengDecision';
 
 interface SettingsPanelProps {
   onClose: () => void;
@@ -43,7 +41,6 @@ interface SettingsPanelProps {
     | 'skills'
     | 'memory'
     | 'knowledge'
-    | 'aisheng'
     | 'alerts'
     | 'schedule'
     | 'remote'
@@ -59,7 +56,6 @@ type TabId =
   | 'skills'
   | 'memory'
   | 'knowledge'
-  | 'aisheng'
   | 'alerts'
   | 'schedule'
   | 'remote'
@@ -74,7 +70,6 @@ const VALID_TABS = new Set<TabId>([
   'skills',
   'memory',
   'knowledge',
-  'aisheng',
   'alerts',
   'schedule',
   'remote',
@@ -164,12 +159,6 @@ export function SettingsPanel({ onClose, initialTab = 'api' }: SettingsPanelProp
       label: '企业知识库',
       icon: Database,
       description: '知识资产、向量检索与精确溯源',
-    },
-    {
-      id: 'aisheng' as TabId,
-      label: '西安爱生专板',
-      icon: ClipboardList,
-      description: '作战文书、装备池、情报态势生成可校验 JSON',
     },
     {
       id: 'alerts' as TabId,
@@ -318,9 +307,6 @@ export function SettingsPanel({ onClose, initialTab = 'api' }: SettingsPanelProp
               </div>
               <div className={activeTab === 'knowledge' ? '' : 'hidden'}>
                 {viewedTabs.has('knowledge') && <SettingsKnowledge />}
-              </div>
-              <div className={activeTab === 'aisheng' ? '' : 'hidden'}>
-                {viewedTabs.has('aisheng') && <SettingsAishengDecision />}
               </div>
               <div className={activeTab === 'alerts' ? '' : 'hidden'}>
                 {viewedTabs.has('alerts') && <SettingsAlerts />}

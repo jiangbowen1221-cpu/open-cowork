@@ -14,7 +14,6 @@ import {
   Paperclip,
   BookOpen,
   FileSearch,
-  ClipboardList,
 } from 'lucide-react';
 
 type AttachedFile = {
@@ -26,22 +25,6 @@ type AttachedFile = {
 };
 
 import welcomeLogoSrc from '../assets/logo.svg';
-
-const AISHENG_DEMO_PROMPT = `使用“西安爱生作战计划JSON生成”技能。
-
-请基于我上传的作战文书、装备池、情报态势材料，生成 aisheng-operational-json/v1 格式的作战计划 JSON。
-
-要求：
-1. 输出 operation_plan、operation_tasks、task_templates 三类结果；
-2. 严格按 Schema 生成，不要编造没有依据的字段；
-3. 缺失的信息写入 missing_fields；
-4. 最后输出 validation_report，说明哪些字段完整、哪些字段需要人工确认；
-5. 当前只生成可审查 JSON 草案，不要调用外部系统下发。
-
-如果我暂时没有上传文件，请先用下面演示输入生成一版：
-作战文书：对某区域执行持续监视任务，重点关注目标A周边活动，高度范围 200-1000 米。
-情报态势：目标A为不明属性设施目标，威胁等级中，坐标未提供。
-装备池：M350-002，无人机，最大速度 83km/h，续航 55min，作战半径 8km，可挂载轻型侦察载荷。`;
 
 export function WelcomeView() {
   const { t } = useTranslation();
@@ -415,13 +398,6 @@ export function WelcomeView() {
 
   const quickTags = [
     {
-      id: 'aisheng-json',
-      label: '西安爱生 JSON',
-      icon: ClipboardList,
-      prompt: AISHENG_DEMO_PROMPT,
-      settingsTab: 'aisheng',
-    },
-    {
       id: 'create',
       label: t('welcome.createFile'),
       icon: FileText,
@@ -506,13 +482,7 @@ export function WelcomeView() {
           {quickTags.map((tag) => (
             <button
               key={tag.id}
-              onClick={() => {
-                handleTagClick(tag.id, tag.prompt);
-                if ('settingsTab' in tag && tag.settingsTab) {
-                  setSettingsTab(tag.settingsTab);
-                  setShowSettings(true);
-                }
-              }}
+              onClick={() => handleTagClick(tag.id, tag.prompt)}
               className={`inline-flex items-center gap-2 rounded-full border px-3 py-2 text-sm transition-colors ${
                 selectedTag === tag.id
                   ? 'border-accent/30 bg-accent-muted text-accent'
