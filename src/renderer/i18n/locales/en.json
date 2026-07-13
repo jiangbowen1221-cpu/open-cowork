@@ -844,7 +844,7 @@
     "advancedDesc": "Customize remote control behavior.",
     "defaultWorkingDirectory": "Default working directory",
     "defaultWorkingDirectoryPlaceholder": "For example: C:\\Users\\your-name\\Projects",
-    "defaultWorkingDirectoryHint": "This is the default directory for AI commands. You can also override it in a message with `[cwd:path]`.",
+    "defaultWorkingDirectoryHint": "This is the default directory for AI commands. You can also override it with a cwd:path prefix.",
     "gatewayPort": "Service port",
     "autoApproveSafeTools": "Auto-approve safe tools",
     "autoApproveSafeToolsDesc": "Automatically allow safe tools such as file reads and browser operations.",
