@@ -80,6 +80,33 @@ export interface KnowledgeOverview {
   storageRoot: string;
 }
 
+export interface KnowledgeIndexAudit {
+  totalDocuments: number;
+  totalChunks: number;
+  readyDocumentCount: number;
+  limitedDocumentCount: number;
+  rejectedDocumentCount: number;
+  legacyDocumentIds: string[];
+  unhealthyDocumentIds: string[];
+  orphanChunkCount: number;
+  oversizedDocumentIds: string[];
+  missingAssetDocumentIds: string[];
+}
+
+export interface KnowledgeIndexRepairFailure {
+  documentId: string;
+  documentName: string;
+  error: string;
+}
+
+export interface KnowledgeIndexRepairResult {
+  backupPath: string;
+  repairedDocumentIds: string[];
+  failedDocuments: KnowledgeIndexRepairFailure[];
+  auditBefore: KnowledgeIndexAudit;
+  auditAfter: KnowledgeIndexAudit;
+}
+
 export interface KnowledgeImportInput {
   knowledgeBaseId: string;
   filePath: string;

@@ -53,6 +53,8 @@ import type {
   KnowledgeBase,
   KnowledgeDocument,
   KnowledgeImportInput,
+  KnowledgeIndexAudit,
+  KnowledgeIndexRepairResult,
   KnowledgeOverview,
   KnowledgePermission,
   KnowledgeSearchResult,
@@ -515,6 +517,9 @@ contextBridge.exposeInMainWorld('electronAPI', {
       role?: KnowledgePermission;
       limit?: number;
     }): Promise<KnowledgeSearchResult[]> => ipcRenderer.invoke('knowledge.search', input),
+    auditIndex: (): Promise<KnowledgeIndexAudit> => ipcRenderer.invoke('knowledge.auditIndex'),
+    repairIndex: (): Promise<KnowledgeIndexRepairResult> =>
+      ipcRenderer.invoke('knowledge.repairIndex'),
     seedDemo: (): Promise<{ knowledgeBase: KnowledgeBase; documents: KnowledgeDocument[] }> =>
       ipcRenderer.invoke('knowledge.seedDemo'),
   },
@@ -822,6 +827,8 @@ declare global {
           role?: KnowledgePermission;
           limit?: number;
         }) => Promise<KnowledgeSearchResult[]>;
+        auditIndex: () => Promise<KnowledgeIndexAudit>;
+        repairIndex: () => Promise<KnowledgeIndexRepairResult>;
         seedDemo: () => Promise<{ knowledgeBase: KnowledgeBase; documents: KnowledgeDocument[] }>;
       };
       reportTemplates: {

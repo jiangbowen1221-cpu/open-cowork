@@ -2860,6 +2860,18 @@ ipcMain.handle('knowledge.seedDemo', () => {
   return knowledgeService.seedDemoAssets();
 });
 
+ipcMain.handle('knowledge.auditIndex', () => {
+  if (!knowledgeService) throw new Error('Knowledge service not initialized');
+  return knowledgeService.auditIndex();
+});
+
+ipcMain.handle('knowledge.repairIndex', async () => {
+  if (!knowledgeService) throw new Error('Knowledge service not initialized');
+  const result = await knowledgeService.repairIndex();
+  sessionManager?.clearAllCachedAgentSessions();
+  return result;
+});
+
 ipcMain.handle('reportTemplates.getOverview', () => {
   if (!reportTemplateService) throw new Error('Report template service not initialized');
   return reportTemplateService.getOverview();

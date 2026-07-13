@@ -1,8 +1,19 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { Database, FileText, Pencil, Plus, Search, Trash2, Upload } from 'lucide-react';
+import {
+  Database,
+  FileText,
+  Pencil,
+  Plus,
+  Search,
+  ShieldCheck,
+  Trash2,
+  Upload,
+  Wrench,
+} from 'lucide-react';
 import type {
   KnowledgeBase,
   KnowledgeDocument,
+  KnowledgeIndexAudit,
   KnowledgeOverview,
   KnowledgeSearchResult,
 } from '../../../shared/enterprise-types';
@@ -16,6 +27,7 @@ export function SettingsKnowledge() {
   const [query, setQuery] = useState('');
   const [results, setResults] = useState<KnowledgeSearchResult[]>([]);
   const [newBaseName, setNewBaseName] = useState('');
+  const [indexAudit, setIndexAudit] = useState<KnowledgeIndexAudit | null>(null);
   const [status, setStatus] = useState('');
   const [busy, setBusy] = useState(false);
 
@@ -96,6 +108,23 @@ export function SettingsKnowledge() {
       setStatus(`检索完成，返回 ${next.length} 条可溯源结果。`);
     });
 
+  const checkAndRepairIndex = () =>
+    runAction(async () => {
+      const audit = await window.electronAPI.knowledge.auditIndex();
+      setIndexAudit(audit);
+      const needsRepair = audit.unhealthyDocumentIds.length > 0 || audit.orphanChunkCount > 0;
+      if (!needsRepair) {
+        setStatus('索引检查完成：全部可检索文档健康，无需修复。');
+        return;
+      }
+      const result = await window.electronAPI.knowledge.repairIndex();
+      setIndexAudit(result.auditAfter);
+      await refresh(activeBaseId);
+      setStatus(
+        `索引修复完成：成功 ${result.repairedDocumentIds.length} 个，仍受限或失败 ${result.failedDocuments.length} 个。修复前索引已备份。`
+      );
+    });
+
   return (
     <div className="space-y-5">
       <div>
@@ -119,6 +148,29 @@ export function SettingsKnowledge() {
       </div>
 
       {status && <div className="rounded-lg bg-accent-muted px-3 py-2 text-xs">{status}</div>}
+
+      <SettingsContentSection
+        title="索引健康"
+        description="检查历史索引中的乱码、超量分块、丢失原文件和孤立数据；修复前会自动备份索引，原始知识资产不会删除。"
+      >
+        <div className="flex flex-wrap items-center gap-3">
+          <button
+            className="flex items-center gap-2 rounded-lg border border-border px-3 py-2 text-sm hover:border-accent disabled:opacity-50"
+            disabled={busy}
+            onClick={checkAndRepairIndex}
+          >
+            <Wrench className="h-4 w-4" /> 检查并修复索引
+          </button>
+          {indexAudit && (
+            <div className="flex items-center gap-2 text-xs text-text-muted">
+              <ShieldCheck className="h-4 w-4 text-success" />
+              健康 {indexAudit.readyDocumentCount} · 解析受限 {indexAudit.limitedDocumentCount} ·
+              已拒绝 {indexAudit.rejectedDocumentCount} · 待修复
+              {indexAudit.unhealthyDocumentIds.length}
+            </div>
+          )}
+        </div>
+      </SettingsContentSection>
 
       <SettingsContentSection
         title="知识库资产"
@@ -168,12 +220,27 @@ export function SettingsKnowledge() {
               <FileText className="mt-0.5 h-4 w-4 text-accent" />
               <div className="min-w-0 flex-1">
                 <div className="truncate text-sm font-medium">{document.name}</div>
+                <div className="mt-1 flex flex-wrap items-center gap-2 text-[11px]">
+                  <span
+                    className={`rounded px-2 py-0.5 ${knowledgeHealthClass(document.extractionHealth)}`}
+                  >
+                    {knowledgeHealthLabel(document.extractionHealth)}
+                  </span>
+                  {document.extractionMetrics?.truncated && (
+                    <span className="text-warning">文本超过 2 MB，已安全截断</span>
+                  )}
+                </div>
                 <div className="mt-1 text-xs text-text-muted">
                   v{document.version} · {document.chunkCount} 个分块 · 来源：{document.source}
                 </div>
                 <div className="mt-1 truncate font-mono text-[10px] text-text-muted">
                   SHA-256: {document.contentHash}
                 </div>
+                {document.extractionWarnings?.map((warning) => (
+                  <div key={warning} className="mt-1 text-[11px] text-warning">
+                    {warning}
+                  </div>
+                ))}
               </div>
               <button
                 title="编辑版本、来源和权限"
@@ -245,7 +312,10 @@ export function SettingsKnowledge() {
         </div>
         <div className="space-y-3">
           {results.map((result) => (
-            <div key={result.citation.chunkId} className="rounded-xl border border-border-muted p-4">
+            <div
+              key={result.citation.chunkId}
+              className="rounded-xl border border-border-muted p-4"
+            >
               <div className="flex items-center gap-2 text-sm font-medium">
                 <Database className="h-4 w-4 text-accent" />
                 {result.citation.documentName} · v{result.citation.version}
@@ -267,4 +337,20 @@ export function SettingsKnowledge() {
       </SettingsContentSection>
     </div>
   );
+}
+
+function knowledgeHealthLabel(
+  health: KnowledgeDocument['extractionHealth']
+): '索引健康' | '解析受限' | '已拒绝' | '待检查' {
+  if (health === 'ready') return '索引健康';
+  if (health === 'limited') return '解析受限';
+  if (health === 'rejected') return '已拒绝';
+  return '待检查';
+}
+
+function knowledgeHealthClass(health: KnowledgeDocument['extractionHealth']): string {
+  if (health === 'ready') return 'bg-success/10 text-success';
+  if (health === 'limited') return 'bg-warning/10 text-warning';
+  if (health === 'rejected') return 'bg-error/10 text-error';
+  return 'bg-surface-muted text-text-muted';
 }

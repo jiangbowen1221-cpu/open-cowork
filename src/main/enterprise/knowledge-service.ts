@@ -7,11 +7,17 @@ import type {
   KnowledgeChunk,
   KnowledgeDocument,
   KnowledgeImportInput,
+  KnowledgeIndexAudit,
+  KnowledgeIndexRepairResult,
   KnowledgeOverview,
   KnowledgePermission,
   KnowledgeSearchResult,
 } from '../../shared/enterprise-types';
-import { extractKnowledgeText } from './knowledge-extraction';
+import {
+  MAX_EXTRACTED_TEXT_BYTES,
+  assessExtractedText,
+  extractKnowledgeText,
+} from './knowledge-extraction';
 
 interface KnowledgeState {
   knowledgeBases: KnowledgeBase[];
@@ -314,6 +320,180 @@ export class KnowledgeService {
       .filter((item): item is KnowledgeSearchResult => item !== null && item.score >= 0.08)
       .sort((a, b) => b.score - a.score)
       .slice(0, Math.min(Math.max(input.limit || 8, 1), 30));
+  }
+
+  auditIndex(): KnowledgeIndexAudit {
+    return this.auditState(this.readState());
+  }
+
+  async repairIndex(): Promise<KnowledgeIndexRepairResult> {
+    const state = this.readState();
+    const auditBefore = this.auditState(state);
+    const backupPath = path.join(
+      this.storageRoot,
+      `knowledge-index.backup-${this.now()}-${crypto.randomUUID().slice(0, 8)}.json`
+    );
+    fs.copyFileSync(this.statePath, backupPath);
+
+    const documentIds = new Set(state.documents.map((document) => document.id));
+    state.chunks = state.chunks.filter((chunk) => documentIds.has(chunk.documentId));
+    const repairIds = new Set(auditBefore.unhealthyDocumentIds);
+    const repairedDocumentIds: string[] = [];
+    const failedDocuments: KnowledgeIndexRepairResult['failedDocuments'] = [];
+
+    for (const document of state.documents) {
+      if (!repairIds.has(document.id)) continue;
+      state.chunks = state.chunks.filter((chunk) => chunk.documentId !== document.id);
+
+      if (!fs.existsSync(document.assetPath) || !fs.statSync(document.assetPath).isFile()) {
+        document.chunkCount = 0;
+        document.extractionHealth = 'rejected';
+        document.extractionWarnings = ['原始知识资产不存在，无法重建索引。'];
+        document.extractionMetrics = {
+          sourceBytes: 0,
+          rawExtractedBytes: 0,
+          extractedBytes: 0,
+          characterCount: 0,
+          controlCharacterRatio: 0,
+          replacementCharacterRatio: 0,
+          usefulCharacterRatio: 0,
+          truncated: false,
+        };
+        document.updatedAt = this.now();
+        failedDocuments.push({
+          documentId: document.id,
+          documentName: document.name,
+          error: '原始知识资产不存在',
+        });
+        continue;
+      }
+
+      try {
+        const extracted = await extractKnowledgeText(document.assetPath);
+        const chunks =
+          extracted.health === 'ready'
+            ? chunkText(document.knowledgeBaseId, document.id, extracted.text)
+            : [];
+        state.chunks.push(...chunks);
+        document.mimeType = extracted.mimeType;
+        document.chunkCount = chunks.length;
+        document.extractionHealth = extracted.health;
+        document.extractionWarnings = extracted.warnings;
+        document.extractionMetrics = extracted.metrics;
+        document.updatedAt = this.now();
+        if (extracted.health === 'rejected') {
+          failedDocuments.push({
+            documentId: document.id,
+            documentName: document.name,
+            error: extracted.warnings.join('；') || '文档抽取结果未通过质量检查',
+          });
+        } else {
+          repairedDocumentIds.push(document.id);
+        }
+      } catch (error) {
+        document.chunkCount = 0;
+        document.extractionHealth = 'rejected';
+        document.extractionWarnings = [error instanceof Error ? error.message : String(error)];
+        document.updatedAt = this.now();
+        failedDocuments.push({
+          documentId: document.id,
+          documentName: document.name,
+          error: error instanceof Error ? error.message : String(error),
+        });
+      }
+    }
+
+    this.writeState(state);
+    return {
+      backupPath,
+      repairedDocumentIds,
+      failedDocuments,
+      auditBefore,
+      auditAfter: this.auditState(state),
+    };
+  }
+
+  private auditState(state: KnowledgeState): KnowledgeIndexAudit {
+    const chunksByDocument = new Map<string, KnowledgeChunk[]>();
+    const documentIds = new Set(state.documents.map((document) => document.id));
+    let orphanChunkCount = 0;
+    for (const chunk of state.chunks) {
+      if (!documentIds.has(chunk.documentId)) {
+        orphanChunkCount += 1;
+        continue;
+      }
+      const chunks = chunksByDocument.get(chunk.documentId) || [];
+      chunks.push(chunk);
+      chunksByDocument.set(chunk.documentId, chunks);
+    }
+
+    const legacyDocumentIds: string[] = [];
+    const unhealthyDocumentIds = new Set<string>();
+    const oversizedDocumentIds: string[] = [];
+    const missingAssetDocumentIds: string[] = [];
+    let readyDocumentCount = 0;
+    let limitedDocumentCount = 0;
+    let rejectedDocumentCount = 0;
+
+    for (const document of state.documents) {
+      const chunks = chunksByDocument.get(document.id) || [];
+      if (document.extractionHealth === 'ready') readyDocumentCount += 1;
+      if (document.extractionHealth === 'limited') limitedDocumentCount += 1;
+      if (document.extractionHealth === 'rejected') rejectedDocumentCount += 1;
+
+      if (!document.extractionHealth) {
+        legacyDocumentIds.push(document.id);
+        unhealthyDocumentIds.add(document.id);
+      }
+      if (chunks.length > MAX_CHUNKS_PER_DOCUMENT) {
+        oversizedDocumentIds.push(document.id);
+        unhealthyDocumentIds.add(document.id);
+      }
+      if (document.chunkCount !== chunks.length) unhealthyDocumentIds.add(document.id);
+      if (!fs.existsSync(document.assetPath)) {
+        missingAssetDocumentIds.push(document.id);
+        unhealthyDocumentIds.add(document.id);
+      }
+      if (document.extractionHealth === 'rejected') unhealthyDocumentIds.add(document.id);
+      if (document.extractionHealth === 'ready' && chunks.length === 0) {
+        unhealthyDocumentIds.add(document.id);
+      }
+
+      if (chunks.length > 0) {
+        const sampleParts: string[] = [];
+        let remainingBytes = MAX_EXTRACTED_TEXT_BYTES;
+        for (const chunk of chunks) {
+          if (remainingBytes <= 0) break;
+          const chunkBuffer = Buffer.from(`${chunk.text}\n`, 'utf8');
+          if (chunkBuffer.length <= remainingBytes) {
+            sampleParts.push(chunk.text);
+            remainingBytes -= chunkBuffer.length;
+          } else {
+            sampleParts.push(chunkBuffer.subarray(0, remainingBytes).toString('utf8'));
+            remainingBytes = 0;
+          }
+        }
+        const sample = sampleParts.join('\n');
+        const assessment = assessExtractedText(
+          sample,
+          fs.existsSync(document.assetPath) ? fs.statSync(document.assetPath).size : 0
+        );
+        if (assessment.health === 'rejected') unhealthyDocumentIds.add(document.id);
+      }
+    }
+
+    return {
+      totalDocuments: state.documents.length,
+      totalChunks: state.chunks.length,
+      readyDocumentCount,
+      limitedDocumentCount,
+      rejectedDocumentCount,
+      legacyDocumentIds,
+      unhealthyDocumentIds: [...unhealthyDocumentIds],
+      orphanChunkCount,
+      oversizedDocumentIds,
+      missingAssetDocumentIds,
+    };
   }
 
   async seedDemoAssets(): Promise<{
