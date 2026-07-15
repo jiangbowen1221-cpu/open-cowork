@@ -108,7 +108,7 @@ describe('SessionManager.listSessions', () => {
         getAll: vi.fn(() => [row]),
         update: vi.fn(),
         delete: vi.fn(),
-      } as any,
+      } as unknown as DatabaseInstance['sessions'],
     });
 
     const manager = new SessionManager(db, vi.fn());
@@ -123,8 +123,46 @@ describe('SessionManager.listSessions', () => {
     expect(s.allowedTools).toEqual(['read', 'write']);
     expect(s.memoryEnabled).toBe(false);
     expect(s.model).toBe('claude-3-5-sonnet');
+    expect(s.mode).toBe('general');
     expect(s.createdAt).toBe(1000);
     expect(s.updatedAt).toBe(2000);
+  });
+
+  it('restores a specialized session and its bound skill snapshot', () => {
+    const row = {
+      id: 'specialized-1',
+      title: '专项任务',
+      claude_session_id: null,
+      openai_thread_id: null,
+      status: 'idle',
+      cwd: null,
+      mounted_paths: '[]',
+      allowed_tools: '[]',
+      memory_enabled: 1,
+      model: null,
+      mode: 'specialized',
+      specialized_skill_id: 'skill-1',
+      specialized_skill_name: 'business-report',
+      specialized_skill_display_name: '经营分析报告',
+      created_at: 1,
+      updated_at: 2,
+    };
+    const db = makeDb({
+      sessions: {
+        create: vi.fn(),
+        get: vi.fn(),
+        getAll: vi.fn(() => [row]),
+        update: vi.fn(),
+        delete: vi.fn(),
+      } as unknown as DatabaseInstance['sessions'],
+    });
+    const [session] = new SessionManager(db, vi.fn()).listSessions();
+    expect(session.mode).toBe('specialized');
+    expect(session.specializedSkill).toEqual({
+      id: 'skill-1',
+      name: 'business-report',
+      displayName: '经营分析报告',
+    });
   });
 
   it('falls back to empty arrays when mounted_paths or allowed_tools JSON is malformed', () => {
@@ -149,7 +187,7 @@ describe('SessionManager.listSessions', () => {
         getAll: vi.fn(() => [row]),
         update: vi.fn(),
         delete: vi.fn(),
-      } as any,
+      } as unknown as DatabaseInstance['sessions'],
     });
 
     const manager = new SessionManager(db, vi.fn());
@@ -181,7 +219,7 @@ describe('SessionManager.getMessages content normalization', () => {
             execution_time_ms: null,
           },
         ]),
-      } as any,
+      } as unknown as DatabaseInstance['messages'],
     });
 
     const manager = new SessionManager(db, vi.fn());
@@ -208,7 +246,7 @@ describe('SessionManager.getMessages content normalization', () => {
             execution_time_ms: null,
           },
         ]),
-      } as any,
+      } as unknown as DatabaseInstance['messages'],
     });
 
     const manager = new SessionManager(db, vi.fn());
@@ -233,7 +271,7 @@ describe('SessionManager.getMessages content normalization', () => {
             execution_time_ms: null,
           },
         ]),
-      } as any,
+      } as unknown as DatabaseInstance['messages'],
     });
 
     const manager = new SessionManager(db, vi.fn());
@@ -258,7 +296,7 @@ describe('SessionManager.getMessages content normalization', () => {
             execution_time_ms: null,
           },
         ]),
-      } as any,
+      } as unknown as DatabaseInstance['messages'],
     });
 
     const manager = new SessionManager(db, vi.fn());
@@ -283,7 +321,7 @@ describe('SessionManager.getMessages content normalization', () => {
             execution_time_ms: null,
           },
         ]),
-      } as any,
+      } as unknown as DatabaseInstance['messages'],
     });
 
     const manager = new SessionManager(db, vi.fn());
@@ -357,7 +395,7 @@ describe('SessionManager.deleteSession cache eviction', () => {
         getAll: vi.fn(() => []),
         update: vi.fn(),
         delete: vi.fn(),
-      } as any,
+      } as unknown as DatabaseInstance['sessions'],
       messages: {
         create: vi.fn(),
         delete: vi.fn(),
@@ -373,7 +411,7 @@ describe('SessionManager.deleteSession cache eviction', () => {
             execution_time_ms: null,
           },
         ]),
-      } as any,
+      } as unknown as DatabaseInstance['messages'],
     });
 
     const manager = new SessionManager(db, vi.fn());
@@ -413,7 +451,7 @@ describe('SessionManager.renameSession', () => {
         getAll: vi.fn(() => []),
         update: vi.fn(),
         delete: vi.fn(),
-      } as any,
+      } as unknown as DatabaseInstance['sessions'],
     });
     const sendToRenderer = vi.fn();
     const manager = new SessionManager(db, sendToRenderer);
@@ -441,8 +479,6 @@ describe('SessionManager.renameSession', () => {
     const db = makeDb();
     const manager = new SessionManager(db, vi.fn());
 
-    expect(() => manager.renameSession('s-rename', '   ')).toThrow(
-      'Session title cannot be empty'
-    );
+    expect(() => manager.renameSession('s-rename', '   ')).toThrow('Session title cannot be empty');
   });
 });

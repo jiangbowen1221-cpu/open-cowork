@@ -10,8 +10,17 @@ export interface Session {
   allowedTools: string[];
   memoryEnabled: boolean;
   model?: string;
+  /** Omitted only by legacy in-memory callers; persisted sessions are normalized to general. */
+  mode?: 'general' | 'specialized';
+  specializedSkill?: SpecializedSessionSkill;
   createdAt: number;
   updatedAt: number;
+}
+
+export interface SpecializedSessionSkill {
+  id: string;
+  name: string;
+  displayName: string;
 }
 
 export type SessionStatus = 'idle' | 'running' | 'completed' | 'error';
@@ -241,6 +250,8 @@ export interface Skill {
   id: string;
   name: string;
   displayName?: string;
+  /** Chinese business-facing name used only by the specialized applications workbench. */
+  applicationDisplayName?: string;
   description?: string;
   category?: string;
   aliases?: string[];
@@ -249,10 +260,23 @@ export interface Skill {
   runtimeStatus?: SkillRuntimeStatus;
   validation?: SkillValidation;
   resources?: SkillResource[];
+  applicationGuide?: SkillApplicationGuide;
   type: SkillType;
   enabled: boolean;
   config?: Record<string, unknown>;
   createdAt: number;
+}
+
+export interface SkillApplicationGuide {
+  summary: string;
+  /** Always-present business-facing explanation of how to start and use this specialized agent. */
+  howToUse: string;
+  canDo: string[];
+  requiredInputs: string[];
+  outputs: string[];
+  steps: string[];
+  examples: Array<{ title: string; prompt: string }>;
+  starterPrompt: string;
 }
 
 export type SkillSource = 'builtin' | 'global' | 'project' | 'plugin' | 'legacy';
@@ -652,6 +676,7 @@ export type ClientEvent =
         allowedTools?: string[];
         content?: ContentBlock[];
         memoryEnabled?: boolean;
+        specializedSkillId?: string;
       };
     }
   | {

@@ -16,6 +16,7 @@ import { useIPC } from './hooks/useIPC';
 import { useWindowSize } from './hooks/useWindowSize';
 import { Sidebar } from './components/Sidebar';
 import { WelcomeView } from './components/WelcomeView';
+import { SpecializedAppsView } from './components/SpecializedAppsView';
 import { PermissionDialog } from './components/PermissionDialog';
 import { SudoPasswordDialog } from './components/SudoPasswordDialog';
 import { Titlebar } from './components/Titlebar';
@@ -80,6 +81,7 @@ function App() {
   const setShowSettings = useAppStore((s) => s.setShowSettings);
   const setSidebarCollapsed = useAppStore((s) => s.setSidebarCollapsed);
   const setContextPanelCollapsed = useAppStore((s) => s.setContextPanelCollapsed);
+  const mainView = useAppStore((s) => s.mainView);
 
   const { listSessions, isElectron } = useIPC();
   const { width } = useWindowSize();
@@ -256,6 +258,8 @@ function App() {
                 <ChatView />
               </Suspense>
             </PanelErrorBoundary>
+          ) : mainView === 'specialized-apps' ? (
+            <SpecializedAppsView />
           ) : (
             <WelcomeView />
           )}

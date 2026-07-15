@@ -42,6 +42,7 @@ export function Sidebar() {
   const sidebarCollapsed = useAppStore((s) => s.sidebarCollapsed);
   const toggleSidebar = useAppStore((s) => s.toggleSidebar);
   const setShowSettings = useAppStore((s) => s.setShowSettings);
+  const setMainView = useAppStore((s) => s.setMainView);
   const {
     deleteSession,
     batchDeleteSessions,
@@ -157,6 +158,7 @@ export function Sidebar() {
   const handleSessionClick = useCallback(
     async (sessionId: string) => {
       setShowSettings(false);
+      setMainView('welcome');
 
       if (activeSessionId === sessionId) return;
 
@@ -184,7 +186,9 @@ export function Sidebar() {
       setSessionLoading(sessionId, true);
       try {
         const [messagesResult, stepsResult] = await Promise.allSettled([
-          shouldLoadMessages ? getSessionMessages(sessionId) : Promise.resolve(existingMessages || []),
+          shouldLoadMessages
+            ? getSessionMessages(sessionId)
+            : Promise.resolve(existingMessages || []),
           shouldLoadSteps ? getSessionTraceSteps(sessionId) : Promise.resolve(existingSteps || []),
         ]);
 
@@ -228,6 +232,7 @@ export function Sidebar() {
   const handleNewSession = () => {
     setActiveSession(null);
     setShowSettings(false);
+    setMainView('welcome');
   };
 
   const handleDeleteSession = (e: React.MouseEvent, sessionId: string) => {

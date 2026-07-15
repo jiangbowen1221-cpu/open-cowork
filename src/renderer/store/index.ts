@@ -95,6 +95,7 @@ interface AppState {
   contextPanelCollapsed: boolean;
   showSettings: boolean;
   settingsTab: string | null;
+  mainView: 'welcome' | 'specialized-apps';
 
   // Permission
   pendingPermission: PermissionRequest | null;
@@ -167,6 +168,7 @@ interface AppState {
   setContextPanelCollapsed: (collapsed: boolean) => void;
   setShowSettings: (show: boolean) => void;
   setSettingsTab: (tab: string | null) => void;
+  setMainView: (view: 'welcome' | 'specialized-apps') => void;
 
   setPendingPermission: (permission: PermissionRequest | null) => void;
 
@@ -242,6 +244,7 @@ export const useAppStore = create<AppState>((set) => ({
   sidebarCollapsed: false,
   contextPanelCollapsed: false,
   showSettings: false,
+  mainView: 'welcome',
   settingsTab: null,
   pendingPermission: null,
   pendingSudoPassword: null,
@@ -598,6 +601,7 @@ export const useAppStore = create<AppState>((set) => ({
   setSidebarCollapsed: (collapsed) => set({ sidebarCollapsed: collapsed }),
   setContextPanelCollapsed: (collapsed) => set({ contextPanelCollapsed: collapsed }),
   setShowSettings: (show) => set({ showSettings: show }),
+  setMainView: (mainView) => set({ mainView }),
   setSettingsTab: (tab) => set({ settingsTab: tab }),
 
   // Permission actions

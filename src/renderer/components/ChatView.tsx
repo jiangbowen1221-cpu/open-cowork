@@ -17,7 +17,7 @@ import { useIPC } from '../hooks/useIPC';
 import { MessageCard } from './MessageCard';
 import { RunStatusPanel } from './RunStatusPanel';
 import type { Message, ContentBlock } from '../types';
-import { Send, Square, Plus, Loader2, Plug, X, Clock, AlertCircle } from 'lucide-react';
+import { ArrowLeft, Send, Square, Plus, Loader2, Plug, X, Clock, AlertCircle } from 'lucide-react';
 
 type AttachedFile = {
   name: string;
@@ -41,6 +41,8 @@ export function ChatView() {
   const appConfig = useAppConfig();
   const currentRun = useActiveAgentRun();
   const setGlobalNotice = useAppStore((s) => s.setGlobalNotice);
+  const setActiveSession = useAppStore((s) => s.setActiveSession);
+  const setMainView = useAppStore((s) => s.setMainView);
   const { continueSession, stopSession, hydrateRunState, isElectron } = useIPC();
   const [prompt, setPrompt] = useState('');
   const [isSubmitting, setIsSubmitting] = useState(false);
@@ -657,9 +659,24 @@ export function ChatView() {
         ref={headerRef}
         className="relative h-12 border-b border-border-muted grid grid-cols-[1fr_auto_1fr] items-center px-4 lg:px-8 bg-background/88 backdrop-blur-md"
       >
-        <div className="text-[11px] font-medium tracking-[0.08em] uppercase text-text-muted">
-          阿拉丁智能系统
-        </div>
+        {activeSession.mode === 'specialized' && activeSession.specializedSkill ? (
+          <button
+            type="button"
+            onClick={() => {
+              setMainView('specialized-apps');
+              setActiveSession(null);
+            }}
+            className="inline-flex min-w-0 items-center gap-1.5 justify-self-start text-xs text-text-secondary hover:text-text-primary"
+            title={`返回专项应用 · ${activeSession.specializedSkill.displayName}`}
+          >
+            <ArrowLeft className="h-3.5 w-3.5 shrink-0" />
+            <span className="truncate">返回专项应用</span>
+          </button>
+        ) : (
+          <div className="text-[11px] font-medium tracking-[0.08em] uppercase text-text-muted">
+            阿拉丁智能系统
+          </div>
+        )}
         <h2
           ref={titleRef}
           className="text-[15px] font-medium text-text-primary text-center truncate max-w-[40vw] lg:max-w-[32rem]"

@@ -76,6 +76,8 @@ import {
   loadSkillArtifactContract,
   runArtifactValidationWithRepair,
 } from '../workflow/artifact-validation';
+import { getBusinessSkillName } from '../../shared/skill-business';
+import { isSkillRunnable } from '../skills/skill-runtime-readiness';
 
 interface AgentRunner {
   run(session: Session, prompt: string, existingMessages: Message[]): Promise<void>;
@@ -340,11 +342,24 @@ export class SessionManager {
     cwd?: string,
     allowedTools?: string[],
     content?: ContentBlock[],
-    memoryEnabled?: boolean
+    memoryEnabled?: boolean,
+    specializedSkillId?: string
   ): Promise<Session> {
     log('[SessionManager] Starting new session:', title);
 
-    const session = this.createSession(title, cwd, allowedTools, memoryEnabled);
+    let specializedSkill: Session['specializedSkill'];
+    if (specializedSkillId) {
+      const skill = (await this.skillsManager?.listSkills())?.find(
+        (candidate) => candidate.id === specializedSkillId && isSkillRunnable(candidate)
+      );
+      if (!skill) throw new Error('该专项能力已被停用、删除或暂不可运行，请返回专项应用重新选择。');
+      specializedSkill = {
+        id: skill.id,
+        name: skill.name,
+        displayName: getBusinessSkillName(skill),
+      };
+    }
+    const session = this.createSession(title, cwd, allowedTools, memoryEnabled, specializedSkill);
 
     // Save to database
     this.saveSession(session);
@@ -367,7 +382,8 @@ export class SessionManager {
     title: string,
     cwd?: string,
     allowedTools?: string[],
-    memoryEnabled?: boolean
+    memoryEnabled?: boolean,
+    specializedSkill?: Session['specializedSkill']
   ): Session {
     const now = Date.now();
     // Prefer frontend-provided cwd; fallback to env vars if provided
@@ -398,6 +414,8 @@ export class SessionManager {
       ],
       memoryEnabled: resolvedMemoryEnabled,
       model: configStore.get('model') || undefined,
+      mode: specializedSkill ? 'specialized' : 'general',
+      ...(specializedSkill ? { specializedSkill } : {}),
       createdAt: now,
       updatedAt: now,
     };
@@ -416,6 +434,10 @@ export class SessionManager {
       allowed_tools: JSON.stringify(session.allowedTools),
       memory_enabled: session.memoryEnabled ? 1 : 0,
       model: session.model || null,
+      mode: session.mode || 'general',
+      specialized_skill_id: session.specializedSkill?.id || null,
+      specialized_skill_name: session.specializedSkill?.name || null,
+      specialized_skill_display_name: session.specializedSkill?.displayName || null,
       created_at: session.createdAt,
       updated_at: session.updatedAt,
     });
@@ -453,6 +475,16 @@ export class SessionManager {
       allowedTools,
       memoryEnabled: row.memory_enabled === 1,
       model: row.model || undefined,
+      mode: row.mode === 'specialized' ? 'specialized' : 'general',
+      ...(row.mode === 'specialized' && row.specialized_skill_id && row.specialized_skill_name
+        ? {
+            specializedSkill: {
+              id: row.specialized_skill_id,
+              name: row.specialized_skill_name,
+              displayName: row.specialized_skill_display_name || row.specialized_skill_name,
+            },
+          }
+        : {}),
       createdAt: row.created_at,
       updatedAt: row.updated_at,
     };
@@ -502,6 +534,16 @@ export class SessionManager {
         allowedTools,
         memoryEnabled: row.memory_enabled === 1,
         model: row.model || undefined,
+        mode: row.mode === 'specialized' ? 'specialized' : 'general',
+        ...(row.mode === 'specialized' && row.specialized_skill_id && row.specialized_skill_name
+          ? {
+              specializedSkill: {
+                id: row.specialized_skill_id,
+                name: row.specialized_skill_name,
+                displayName: row.specialized_skill_display_name || row.specialized_skill_name,
+              },
+            }
+          : {}),
         createdAt: row.created_at,
         updatedAt: row.updated_at,
       };
@@ -519,6 +561,16 @@ export class SessionManager {
     const session = this.loadSession(sessionId);
     if (!session) {
       throw new Error(`Session not found: ${sessionId}`);
+    }
+
+    if (session.mode === 'specialized' && session.specializedSkill) {
+      const skill = (await this.skillsManager?.listSkills())?.find(
+        (candidate) => candidate.id === session.specializedSkill!.id && isSkillRunnable(candidate)
+      );
+      if (!skill)
+        throw new Error(
+          `专项能力“${session.specializedSkill.displayName}”已失效，请返回专项应用重新选择。`
+        );
     }
 
     this.enqueuePrompt(session, prompt, content);

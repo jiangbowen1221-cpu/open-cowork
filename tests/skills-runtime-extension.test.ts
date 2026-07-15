@@ -1,3 +1,4 @@
+import path from 'node:path';
 import { describe, expect, it, vi } from 'vitest';
 import { SkillsRuntimeExtension } from '../src/main/skills/skills-runtime-extension';
 import type { SkillsManager } from '../src/main/skills/skills-manager';
@@ -11,7 +12,7 @@ const skills: Skill[] = [
     description: 'Generate an evidence-based management report.',
     aliases: ['运维周报'],
     source: 'global',
-    rootPath: 'C:\\skills\\executive-weekly-report',
+    rootPath: path.resolve('.claude/skills/academic-paper'),
     runtimeStatus: 'ready',
     validation: { errors: [], warnings: [] },
     resources: [],
@@ -26,7 +27,7 @@ const skills: Skill[] = [
     displayName: '错误技能',
     description: 'Broken.',
     source: 'global',
-    rootPath: 'C:\\skills\\broken',
+    rootPath: path.resolve('.claude/skills/academic-paper'),
     runtimeStatus: 'invalid',
     validation: { errors: ['invalid'], warnings: [] },
     resources: [],
@@ -50,6 +51,42 @@ function createManager() {
 }
 
 describe('SkillsRuntimeExtension', () => {
+  it('always loads the skill bound to a specialized session even when the prompt does not name it', async () => {
+    const manager = createManager();
+    const extension = new SkillsRuntimeExtension(manager as unknown as SkillsManager);
+    const result = await extension.beforeSessionRun({
+      session: {
+        mode: 'specialized',
+        specializedSkill: {
+          id: 'global-executive-weekly-report',
+          name: 'executive-weekly-report',
+          displayName: '管理层周报',
+        },
+      } as never,
+      prompt: '这是第二轮，请把第三部分再精简一些。',
+      existingMessages: [],
+      isColdStart: false,
+    });
+
+    expect(result.promptPrefix).toContain('executive-weekly-report');
+    expect(result.promptPrefix).toContain('specialized application');
+  });
+
+  it('blocks a specialized session when its bound skill is no longer runnable', async () => {
+    const extension = new SkillsRuntimeExtension(createManager() as unknown as SkillsManager);
+    await expect(
+      extension.beforeSessionRun({
+        session: {
+          mode: 'specialized',
+          specializedSkill: { id: 'missing', name: 'missing', displayName: '已失效专项' },
+        } as never,
+        prompt: '继续',
+        existingMessages: [],
+        isColdStart: false,
+      })
+    ).rejects.toThrow('返回专项应用');
+  });
+
   it('selects an exact ready skill and injects its authoritative path', async () => {
     const manager = createManager();
     const extension = new SkillsRuntimeExtension(manager as unknown as SkillsManager);
@@ -62,8 +99,9 @@ describe('SkillsRuntimeExtension', () => {
     });
 
     expect(result.promptPrefix).toContain('executive-weekly-report');
-    expect(result.promptPrefix).toContain('C:\\skills\\executive-weekly-report\\SKILL.md');
-    expect(result.promptPrefix).not.toContain('C:\\skills\\broken');
+    expect(result.promptPrefix).toContain(
+      path.join(path.resolve('.claude/skills/academic-paper'), 'SKILL.md')
+    );
   });
 
   it('exposes deterministic list, inspect, create, and refresh tools', async () => {

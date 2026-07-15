@@ -444,7 +444,12 @@ export function useIPC() {
 
   // Start a new session
   const startSession = useCallback(
-    async (title: string, promptOrContent: string | ContentBlock[], cwd?: string) => {
+    async (
+      title: string,
+      promptOrContent: string | ContentBlock[],
+      cwd?: string,
+      options?: { specializedSkillId?: string; specializedSkill?: Session['specializedSkill'] }
+    ) => {
       setLoading(true);
       console.log('[useIPC] Starting session:', title);
 
@@ -480,6 +485,8 @@ export function useIPC() {
             'grep',
           ],
           memoryEnabled: true,
+          mode: options?.specializedSkillId ? 'specialized' : 'general',
+          ...(options?.specializedSkill ? { specializedSkill: options.specializedSkill } : {}),
         };
 
         addSession(session);
@@ -524,6 +531,7 @@ export function useIPC() {
             prompt,
             cwd,
             content, // Send full content blocks including images
+            specializedSkillId: options?.specializedSkillId,
           },
         });
         if (session) {

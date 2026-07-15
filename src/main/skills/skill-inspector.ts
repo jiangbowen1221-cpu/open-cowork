@@ -5,7 +5,9 @@ import type {
   SkillRuntimeStatus,
   SkillSource,
   SkillValidation,
+  SkillApplicationGuide,
 } from '../../renderer/types';
+import { buildSkillApplicationGuide, buildSkillBusinessName } from './skill-application-guide';
 
 const RUNTIME_NAME_PATTERN = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
 const EDITABLE_EXTENSIONS = new Set([
@@ -34,11 +36,20 @@ interface SkillManifestFile {
   aliases?: unknown;
   category?: unknown;
   resourceDescriptions?: unknown;
+  applicationGuide?: unknown;
+}
+
+interface CocoLoopSourceFile {
+  title?: unknown;
+  subtitle?: unknown;
+  description?: unknown;
+  category?: unknown;
 }
 
 export interface SkillInspection {
   runtimeName: string;
   displayName: string;
+  applicationDisplayName: string;
   description: string;
   category?: string;
   aliases: string[];
@@ -47,6 +58,7 @@ export interface SkillInspection {
   runtimeStatus: SkillRuntimeStatus;
   validation: SkillValidation;
   resources: SkillResource[];
+  applicationGuide: SkillApplicationGuide;
 }
 
 function parseFrontMatter(content: string): Record<string, string> {
@@ -69,6 +81,17 @@ function readManifest(rootPath: string, warnings: string[]): SkillManifestFile {
     return JSON.parse(fs.readFileSync(manifestPath, 'utf8')) as SkillManifestFile;
   } catch {
     warnings.push('skill.json is not valid JSON');
+    return {};
+  }
+}
+
+function readCocoLoopSource(rootPath: string, warnings: string[]): CocoLoopSourceFile {
+  const sourcePath = path.join(rootPath, 'COCOLOOP_SOURCE.json');
+  if (!fs.existsSync(sourcePath)) return {};
+  try {
+    return JSON.parse(fs.readFileSync(sourcePath, 'utf8')) as CocoLoopSourceFile;
+  } catch {
+    warnings.push('COCOLOOP_SOURCE.json is not valid JSON');
     return {};
   }
 }
@@ -139,11 +162,13 @@ export function inspectSkillDirectory(rootPath: string, source: SkillSource): Sk
   const warnings: string[] = [];
   const skillPath = path.join(resolvedRoot, 'SKILL.md');
   let metadata: Record<string, string> = {};
+  let markdown = '';
 
   if (!fs.existsSync(skillPath)) {
     errors.push('SKILL.md not found');
   } else {
-    metadata = parseFrontMatter(fs.readFileSync(skillPath, 'utf8'));
+    markdown = fs.readFileSync(skillPath, 'utf8');
+    metadata = parseFrontMatter(markdown);
   }
 
   const runtimeName = metadata.name?.trim() || path.basename(resolvedRoot);
@@ -158,16 +183,31 @@ export function inspectSkillDirectory(rootPath: string, source: SkillSource): Sk
   }
 
   const manifest = readManifest(resolvedRoot, warnings);
+  const cocoLoopSource = readCocoLoopSource(resolvedRoot, warnings);
   const descriptions =
     manifest.resourceDescriptions && typeof manifest.resourceDescriptions === 'object'
       ? (manifest.resourceDescriptions as Record<string, string>)
       : {};
-  const displayName = stringValue(manifest.displayName) || runtimeName;
-  const category = stringValue(manifest.category) || metadata.category?.trim() || undefined;
+  const markdownTitle = markdown.match(/^#\s+(.+?)\s*$/m)?.[1]?.trim();
+  const sourceDisplayName = stringValue(manifest.displayName) || markdownTitle || runtimeName;
+  const customerNameSource = stringValue(cocoLoopSource.subtitle) || sourceDisplayName;
+  const customerDescription = stringValue(cocoLoopSource.description) || description;
+  const applicationDisplayName = buildSkillBusinessName({
+    displayName: customerNameSource,
+    runtimeName,
+    description: customerDescription,
+    markdown,
+  });
+  const category =
+    stringValue(cocoLoopSource.category) ||
+    stringValue(manifest.category) ||
+    metadata.category?.trim() ||
+    undefined;
 
   return {
     runtimeName,
-    displayName,
+    displayName: sourceDisplayName,
+    applicationDisplayName,
     description,
     ...(category ? { category } : {}),
     aliases: stringArray(manifest.aliases),
@@ -176,5 +216,13 @@ export function inspectSkillDirectory(rootPath: string, source: SkillSource): Sk
     runtimeStatus: errors.length === 0 ? 'ready' : 'invalid',
     validation: { errors, warnings },
     resources: fs.existsSync(resolvedRoot) ? inventoryResources(resolvedRoot, descriptions) : [],
+    applicationGuide: buildSkillApplicationGuide({
+      displayName: applicationDisplayName,
+      runtimeName,
+      description: customerDescription,
+      category,
+      markdown,
+      configured: manifest.applicationGuide,
+    }),
   };
 }

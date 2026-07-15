@@ -65,6 +65,10 @@ export interface SessionRow {
   allowed_tools: string; // JSON string
   memory_enabled: number;
   model: string | null;
+  mode: 'general' | 'specialized';
+  specialized_skill_id: string | null;
+  specialized_skill_name: string | null;
+  specialized_skill_display_name: string | null;
   created_at: number;
   updated_at: number;
 }
@@ -234,6 +238,10 @@ function initializeSchema(database: Database.Database): void {
       mounted_paths TEXT NOT NULL DEFAULT '[]',
       allowed_tools TEXT NOT NULL DEFAULT '[]',
       memory_enabled INTEGER NOT NULL DEFAULT 0,
+      mode TEXT NOT NULL DEFAULT 'general',
+      specialized_skill_id TEXT,
+      specialized_skill_name TEXT,
+      specialized_skill_display_name TEXT,
       created_at INTEGER NOT NULL,
       updated_at INTEGER NOT NULL
     )
@@ -241,6 +249,15 @@ function initializeSchema(database: Database.Database): void {
 
     ensureColumn(database, 'sessions', 'openai_thread_id', 'openai_thread_id TEXT');
     ensureColumn(database, 'sessions', 'model', 'model TEXT');
+    ensureColumn(database, 'sessions', 'mode', "mode TEXT NOT NULL DEFAULT 'general'");
+    ensureColumn(database, 'sessions', 'specialized_skill_id', 'specialized_skill_id TEXT');
+    ensureColumn(database, 'sessions', 'specialized_skill_name', 'specialized_skill_name TEXT');
+    ensureColumn(
+      database,
+      'sessions',
+      'specialized_skill_display_name',
+      'specialized_skill_display_name TEXT'
+    );
 
     // Create messages table
     database.exec(`
@@ -435,8 +452,8 @@ export function initDatabase(): DatabaseInstance {
   // Prepare statements for better performance
   const insertSession = rawDb.prepare(`
     INSERT OR REPLACE INTO sessions
-    (id, title, claude_session_id, openai_thread_id, status, cwd, mounted_paths, allowed_tools, memory_enabled, model, created_at, updated_at)
-    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+    (id, title, claude_session_id, openai_thread_id, status, cwd, mounted_paths, allowed_tools, memory_enabled, model, mode, specialized_skill_id, specialized_skill_name, specialized_skill_display_name, created_at, updated_at)
+    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
   `);
 
   // Note: Dynamic update queries are built in sessions.update() for flexibility
@@ -527,6 +544,10 @@ export function initDatabase(): DatabaseInstance {
           session.allowed_tools,
           session.memory_enabled,
           session.model,
+          session.mode,
+          session.specialized_skill_id,
+          session.specialized_skill_name,
+          session.specialized_skill_display_name,
           session.created_at,
           session.updated_at
         );

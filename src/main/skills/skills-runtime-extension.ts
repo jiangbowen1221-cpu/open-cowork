@@ -8,6 +8,7 @@ import type {
   BeforeSessionRunResult,
 } from '../extensions/agent-runtime-extension';
 import type { SkillsManager } from './skills-manager';
+import { isSkillRunnable } from './skill-runtime-readiness';
 
 function skillNames(skill: Skill): string[] {
   return [skill.name, skill.displayName, ...(skill.aliases || [])]
@@ -41,20 +42,32 @@ export class SkillsRuntimeExtension implements AgentRuntimeExtension {
 
   async beforeSessionRun(context: BeforeSessionRunContext): Promise<BeforeSessionRunResult> {
     const skills = await this.skillsManager.listSkills();
-    const readySkills = skills.filter(
-      (skill) => skill.enabled && skill.runtimeStatus === 'ready' && Boolean(skill.rootPath)
-    );
+    const readySkills = skills.filter(isSkillRunnable);
+    const specialized =
+      context.session.mode === 'specialized' ? context.session.specializedSkill : undefined;
+    const boundSkill = specialized
+      ? readySkills.find((skill) => skill.id === specialized.id)
+      : undefined;
+    if (specialized && !boundSkill) {
+      throw new Error(
+        `专项能力“${specialized.displayName}”已被停用、删除或暂不可运行。请返回专项应用重新选择后再开始任务。`
+      );
+    }
     const prompt = context.prompt.toLowerCase();
-    const selected = readySkills
-      .flatMap((skill) => skillNames(skill).map((name) => ({ skill, name })))
-      .filter(({ name }) => prompt.includes(name.toLowerCase()))
-      .sort((left, right) => right.name.length - left.name.length)[0]?.skill;
+    const selected =
+      boundSkill ||
+      readySkills
+        .flatMap((skill) => skillNames(skill).map((name) => ({ skill, name })))
+        .filter(({ name }) => prompt.includes(name.toLowerCase()))
+        .sort((left, right) => right.name.length - left.name.length)[0]?.skill;
 
     return {
       promptPrefix: selected
         ? [
             '<selected_skill>',
-            `The user explicitly requested skill "${selected.name}" (${selected.displayName || selected.name}).`,
+            specialized
+              ? `This session is bound to the specialized application "${selected.name}" (${selected.displayName || selected.name}). Follow it on every turn.`
+              : `The user explicitly requested skill "${selected.name}" (${selected.displayName || selected.name}).`,
             `Read and follow this exact file before acting: ${path.join(selected.rootPath!, 'SKILL.md')}`,
             'This is a procedural skill, not enterprise knowledge. Do not search the knowledge base for the skill instructions.',
             '</selected_skill>',
