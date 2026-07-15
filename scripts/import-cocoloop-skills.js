@@ -3,6 +3,10 @@
 const fs = require('node:fs');
 const path = require('node:path');
 const JSZip = require('jszip');
+const {
+  buildCocoloopRuntimeName,
+  normalizeCocoloopSkillDirectory,
+} = require('./lib/cocoloop-skill-normalizer.cjs');
 
 const ROOT = path.resolve(__dirname, '..');
 const SKILLS_ROOT = path.join(ROOT, '.claude', 'skills');
@@ -225,34 +229,6 @@ function stripTags(value) {
     .trim();
 }
 
-function slugify(value) {
-  const ascii = String(value || '')
-    .normalize('NFKD')
-    .replace(/[\u0300-\u036f]/g, '')
-    .toLowerCase()
-    .replace(/[^a-z0-9]+/g, '-')
-    .replace(/^-+|-+$/g, '')
-    .slice(0, 80);
-  if (ascii) return ascii;
-  return Buffer.from(String(value || 'skill')).toString('hex').slice(0, 40);
-}
-
-function quoteYaml(value) {
-  return JSON.stringify(String(value || '').replace(/\r?\n/g, ' ').trim());
-}
-
-function safeSkillName(value, fallback) {
-  const normalized = String(value || fallback || 'cocoloop-skill')
-    .replace(/[/\\]+/g, ' - ')
-    .replace(/["']/g, '')
-    .replace(/\.\.+/g, '.')
-    .replace(/\s+/g, ' ')
-    .trim()
-    .slice(0, 140)
-    .trim();
-  return normalized || fallback || 'cocoloop-skill';
-}
-
 function parseSearchCards(html) {
   const cards = [];
   const cardRegex = /<a\b[^>]*class="[^"]*SkillCard_card__[^"]*"[^>]*href="(\/skills\/(\d+))"[^>]*>([\s\S]*?)<\/a>/g;
@@ -359,90 +335,6 @@ function normalizeExtractedSkill(tempDir, targetDir) {
   return true;
 }
 
-function applyFrontMatter(content, updates) {
-  const normalizedContent = content.replace(/\r\n?/g, '\n');
-  const frontMatterMatch = normalizedContent.match(/^---\n([\s\S]*?)\n---/);
-  let body = normalizedContent;
-  let frontMatter = '';
-  if (frontMatterMatch) {
-    frontMatter = frontMatterMatch[1];
-    body = normalizedContent.slice(frontMatterMatch[0].length).replace(/^\n/, '');
-  }
-
-  for (const [key, value] of Object.entries(updates)) {
-    if (!value) continue;
-    const line = `${key}: ${quoteYaml(value)}`;
-    const pattern = new RegExp(`^${key}:.*$`, 'm');
-    frontMatter = pattern.test(frontMatter) ? frontMatter.replace(pattern, line) : `${frontMatter}\n${line}`;
-  }
-
-  return `---\n${frontMatter.trim()}\n---\n\n${body}`;
-}
-
-function frontMatterBody(content) {
-  const normalizedContent = content.replace(/\r\n?/g, '\n');
-  const frontMatterMatch = normalizedContent.match(/^---\n([\s\S]*?)\n---/);
-  if (!frontMatterMatch) {
-    return normalizedContent;
-  }
-  return normalizedContent.slice(frontMatterMatch[0].length).replace(/^\n/, '');
-}
-
-function looksLikeNonMarkdownSkill(buffer, content) {
-  if (buffer.includes(0)) {
-    return true;
-  }
-  const body = frontMatterBody(content).trimStart();
-  return body.startsWith('%PDF-');
-}
-
-function buildSkillWrapper(detail, categoryLabel, originalFileName) {
-  const name = safeSkillName(detail.title, 'cocoloop-skill');
-  const description = detail.description || detail.subtitle || `CocoLoop ${categoryLabel} function package.`;
-  const sourceUrl = detail.detailUrl || '';
-  return [
-    '---',
-    `name: ${quoteYaml(name)}`,
-    `description: ${quoteYaml(description)}`,
-    `category: ${quoteYaml(categoryLabel)}`,
-    '---',
-    '',
-    `# ${name}`,
-    '',
-    description,
-    '',
-    'This CocoLoop package did not provide a plain Markdown SKILL.md payload. The original downloaded payload is preserved for audit and later manual reconstruction.',
-    '',
-    `- Source: ${sourceUrl || 'CocoLoop'}`,
-    `- Preserved original: ${originalFileName}`,
-    '',
-  ].join('\n');
-}
-
-function ensureSkillMetadata(skillDir, detail, categoryLabel) {
-  const skillMd = path.join(skillDir, 'SKILL.md');
-  if (!fs.existsSync(skillMd)) {
-    return { ok: false, wrapped: false };
-  }
-  const originalBuffer = fs.readFileSync(skillMd);
-  const original = originalBuffer.toString('utf8');
-  const preservedOriginal = 'COCOLOOP_ORIGINAL_SKILL.md';
-  const isNonMarkdown = looksLikeNonMarkdownSkill(originalBuffer, original);
-  if (isNonMarkdown) {
-    fs.writeFileSync(path.join(skillDir, preservedOriginal), originalBuffer);
-    fs.writeFileSync(skillMd, buildSkillWrapper(detail, categoryLabel, preservedOriginal), 'utf8');
-    return { ok: true, wrapped: true };
-  }
-
-  const next = applyFrontMatter(original, {
-    name: safeSkillName(detail.title, path.basename(skillDir)),
-    description: detail.description || detail.subtitle || `CocoLoop ${categoryLabel} function package.`,
-    category: categoryLabel,
-  });
-  fs.writeFileSync(skillMd, next, 'utf8');
-  return { ok: true, wrapped: false };
-}
-
 function writeSourceMetadata(skillDir, record) {
   fs.writeFileSync(
     path.join(skillDir, 'COCOLOOP_SOURCE.json'),
@@ -506,7 +398,10 @@ async function installSkill(card, category, options) {
     const detailHtml = await fetchText(card.detailUrl);
     detail = { ...detail, ...parseDetailPage(detailHtml, card.detailUrl) };
   }
-  const skillSlug = `cocoloop-${category.slug}-${slugify(detail.title || card.id)}-${card.id}`;
+  const skillSlug = buildCocoloopRuntimeName({
+    id: card.id,
+    categorySlug: category.slug,
+  });
   const targetDir = path.join(SKILLS_ROOT, skillSlug);
 
   const record = {
@@ -555,12 +450,12 @@ async function installSkill(card, category, options) {
       return record;
     }
     record.status = 'installed';
-    const metadataResult = ensureSkillMetadata(targetDir, detail, category.label);
-    if (metadataResult.wrapped) {
+    writeSourceMetadata(targetDir, record);
+    const normalizationResult = normalizeCocoloopSkillDirectory(targetDir);
+    if (normalizationResult.wrappedNonMarkdownPayload) {
       record.normalizedSkillWrapper = true;
       record.notes = 'Original SKILL.md was not plain Markdown and is preserved in COCOLOOP_ORIGINAL_SKILL.md.';
     }
-    writeSourceMetadata(targetDir, record);
     return record;
   } finally {
     fs.rmSync(tempDir, { recursive: true, force: true });
