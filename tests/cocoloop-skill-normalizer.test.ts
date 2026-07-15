@@ -162,4 +162,22 @@ describe('CocoLoop skill normalizer', () => {
       'Keep this original document body intact.'
     );
   });
+
+  it('canonicalizes a lowercase skill filename before Pi scans the root', () => {
+    const fixture = createMalformedCocoloopSkill();
+    const lowercaseSkillPath = path.join(fixture.root, 'skill.md');
+    fs.renameSync(path.join(fixture.root, 'SKILL.md'), lowercaseSkillPath);
+    const { normalizeCocoloopSkillDirectory } = requireCjs(
+      '../scripts/lib/cocoloop-skill-normalizer.cjs'
+    ) as {
+      normalizeCocoloopSkillDirectory(rootPath: string): { rootPath: string };
+    };
+
+    const normalized = normalizeCocoloopSkillDirectory(fixture.root);
+    const loaded = loadSkillsFromDir({ dir: normalized.rootPath, source: 'test' });
+
+    expect(fs.readdirSync(normalized.rootPath)).toContain('SKILL.md');
+    expect(loaded.skills).toHaveLength(1);
+    expect(loaded.diagnostics).toEqual([]);
+  });
 });

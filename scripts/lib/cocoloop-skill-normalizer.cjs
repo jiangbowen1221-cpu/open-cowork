@@ -82,6 +82,30 @@ function readOptionalManifest(manifestPath) {
   }
 }
 
+function findSkillDocumentPath(rootPath) {
+  const exactPath = path.join(rootPath, SKILL_FILE_NAME);
+  if (!fs.existsSync(exactPath)) {
+    return exactPath;
+  }
+  const entry = fs
+    .readdirSync(rootPath, { withFileTypes: true })
+    .find((candidate) => candidate.isFile() && candidate.name.toLowerCase() === 'skill.md');
+  return entry ? path.join(rootPath, entry.name) : exactPath;
+}
+
+function ensureCanonicalSkillDocumentName(rootPath) {
+  const actualPath = findSkillDocumentPath(rootPath);
+  const canonicalPath = path.join(rootPath, SKILL_FILE_NAME);
+  if (path.basename(actualPath) === SKILL_FILE_NAME) {
+    return canonicalPath;
+  }
+
+  const temporaryPath = path.join(rootPath, `.yuma-skill-normalizing-${process.pid}.tmp`);
+  fs.renameSync(actualPath, temporaryPath);
+  fs.renameSync(temporaryPath, canonicalPath);
+  return canonicalPath;
+}
+
 function getFrontMatterName(content) {
   const match = content.match(/^---\r?\n[\s\S]*?^name:\s*["']?([^"'\r\n]+)["']?\s*$/m);
   return match?.[1]?.trim();
@@ -177,7 +201,7 @@ function writeIfChanged(filePath, content) {
 function normalizeCocoloopSkillDirectory(rootPath) {
   const oldPath = path.resolve(rootPath);
   const sourcePath = path.join(oldPath, SOURCE_FILE_NAME);
-  const skillPath = path.join(oldPath, SKILL_FILE_NAME);
+  const skillPath = findSkillDocumentPath(oldPath);
   if (!fs.existsSync(sourcePath)) {
     throw new Error(`CocoLoop source metadata not found: ${sourcePath}`);
   }
@@ -232,7 +256,7 @@ function normalizeCocoloopSkillDirectory(rootPath) {
     changedPaths.push(normalizedRoot);
   }
 
-  const normalizedSkillPath = path.join(normalizedRoot, SKILL_FILE_NAME);
+  const normalizedSkillPath = ensureCanonicalSkillDocumentName(normalizedRoot);
   const normalizedManifestPath = path.join(normalizedRoot, MANIFEST_FILE_NAME);
   const auditSkillPath = path.join(normalizedRoot, ORIGINAL_SKILL_FILE_NAME);
   const auditManifestPath = path.join(normalizedRoot, ORIGINAL_MANIFEST_FILE_NAME);
