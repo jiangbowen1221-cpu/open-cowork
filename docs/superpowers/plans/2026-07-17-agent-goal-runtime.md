@@ -1,8 +1,8 @@
 # 阿拉丁 Agent 目标运行时实施计划
 
-> 日期：2026-07-17  
-> 功能分支：`codex/grok-build-agent-runtime`  
-> 改造前基线：`8ce01d58e650d726d49f3cecf4a90522d6baf609`  
+> 日期：2026-07-17
+> 功能分支：`codex/grok-build-agent-runtime`
+> 改造前基线：`8ce01d58e650d726d49f3cecf4a90522d6baf609`
 > 参考实现：Grok Build `98c3b2438aa922fbbe6178a5c0a4c48f85edc8ce` / `SOURCE_REV 124d85bc5dc6e7805560215fcc6d5413944920e1`
 
 ## 目标和边界
@@ -144,4 +144,3 @@
 - **数据库迁移影响旧用户**：幂等迁移、可空字段、临时旧库测试和回退说明。
 - **工作区已有授权数据泄漏**：每次提交前明确排除 `license-server/data/yuma-license-server.json`。
 - **打包体积或身份回归**：客户包构建、交付预检和产品身份审计作为合并阻断门槛。
-

@@ -19,4 +19,3 @@
 | run loop | `GoalOrchestrator` 包裹现有 `runAgentTask()` | 保留 Pi Agent、Skills、MCP、专项绑定、附件、权限和沙箱 |
 
 明确未采用：参考产品品牌和 UI、xAI 登录/订阅/计费、GCS/仓库上传、遥测/反馈、终端全屏界面、Pager、自动更新、Rust 执行框架、重复 Skills/MCP/沙箱实现、自动创建远程分支或提交用户项目。
-
