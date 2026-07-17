@@ -3,34 +3,34 @@ layout: home
 head:
   - - link
     - rel: canonical
-      href: https://yumaagentai.github.io/yuma-agent/
+      href: https://aladdin.local/
   - - link
     - rel: alternate
       hreflang: en
-      href: https://yumaagentai.github.io/yuma-agent/
+      href: https://aladdin.local/
   - - link
     - rel: alternate
       hreflang: zh-CN
-      href: https://yumaagentai.github.io/yuma-agent/zh/
+      href: https://aladdin.local/zh/
   - - link
     - rel: alternate
       hreflang: x-default
-      href: https://yumaagentai.github.io/yuma-agent/
+      href: https://aladdin.local/
 
 hero:
-  name: 驭马智能体
+  name: 阿拉丁智能系统
   text: Open-Source AI Agent Desktop App
   tagline: One-click install for Windows & macOS. Multi-model support, VM sandbox isolation, built-in Skills, and MCP integration — no coding required.
   image:
     src: /logo.svg
-    alt: 驭马智能体 Logo
+    alt: 阿拉丁智能系统 Logo
   actions:
     - theme: brand
       text: Download
-      link: https://github.com/YumaAgentAI/yuma-agent/releases
+      link: https://aladdin.local/releases
     - theme: alt
       text: View on GitHub
-      link: https://github.com/YumaAgentAI/yuma-agent
+      link: https://aladdin.local
 
 features:
   - icon: 🚀
@@ -56,7 +56,7 @@ features:
     details: Send commands and receive results via Feishu (Lark) and Slack integration. Automate workflows across collaboration platforms.
   - icon: 🛡️
     title: Free & Open Source
-    details: MIT licensed. Fully transparent codebase. Your data stays local — no telemetry, no data sent to 驭马智能体 servers.
+    details: MIT licensed. Fully transparent codebase. Your data stays local — no telemetry, no data sent to 阿拉丁智能系统 servers.
 ---
 
 <style>
@@ -121,10 +121,10 @@ features:
 
 ## How It Compares
 
-|                 | MCP & Skills | Remote Control | GUI Automation |
-| --------------- | :----------: | :------------: | :------------: |
-| Claude 工作台   |      ✓       |       ✗        |       ✗        |
-| **驭马智能体** |    **✓**     |     **✓**      |     **✓**      |
+|                    | MCP & Skills | Remote Control | GUI Automation |
+| ------------------ | :----------: | :------------: | :------------: |
+| Claude 工作台      |      ✓       |       ✗        |       ✗        |
+| **阿拉丁智能系统** |    **✓**     |     **✓**      |     **✓**      |
 
 </div>
 
@@ -135,11 +135,11 @@ features:
 **macOS (Homebrew)**
 
 ```bash
-brew tap YumaAgentAI/tap
+brew tap AladdinIntelligence/tap
 brew install --cask --no-quarantine yuma-agent
 ```
 
-**Windows / macOS** — [Download from Releases →](https://github.com/YumaAgentAI/yuma-agent/releases)
+**Windows / macOS** — [Download from Releases →](https://aladdin.local/releases)
 
 </div>
 
@@ -149,9 +149,9 @@ brew install --cask --no-quarantine yuma-agent
 
 <div class="faq-item">
 
-### What is 驭马智能体?
+### What is 阿拉丁智能系统?
 
-驭马智能体 is a free, open-source AI agent desktop application for Windows and macOS. It wraps AI models (Claude, GPT, Gemini, DeepSeek, etc.) into a user-friendly GUI with one-click installation — no terminal or coding knowledge required.
+阿拉丁智能系统 is a free, open-source AI agent desktop application for Windows and macOS. It wraps AI models (Claude, GPT, Gemini, DeepSeek, etc.) into a user-friendly GUI with one-click installation — no terminal or coding knowledge required.
 
 </div>
 
@@ -167,7 +167,7 @@ Claude (via Anthropic or OpenRouter), OpenAI-compatible APIs, and Chinese models
 
 ### Is it free?
 
-Yes. 驭马智能体 is completely free and open-source under the MIT license. You only pay for AI model API usage from your chosen provider.
+Yes. 阿拉丁智能系统 is completely free and open-source under the MIT license. You only pay for AI model API usage from your chosen provider.
 
 </div>
 
@@ -175,7 +175,7 @@ Yes. 驭马智能体 is completely free and open-source under the MIT license. Y
 
 ### How does sandbox isolation work?
 
-驭马智能体 uses WSL2 (Windows) or Lima (macOS) to run all AI-executed commands inside an isolated Linux VM. Even if the AI makes a mistake, your host system files remain protected.
+阿拉丁智能系统 uses WSL2 (Windows) or Lima (macOS) to run all AI-executed commands inside an isolated Linux VM. Even if the AI makes a mistake, your host system files remain protected.
 
 </div>
 
@@ -183,7 +183,7 @@ Yes. 驭马智能体 is completely free and open-source under the MIT license. Y
 
 ### Is my data safe?
 
-驭马智能体 runs entirely on your local machine. The only external communication is with the AI model API you configure. No data is sent to 驭马智能体 servers.
+阿拉丁智能系统 runs entirely on your local machine. The only external communication is with the AI model API you configure. No data is sent to 阿拉丁智能系统 servers.
 
 </div>
 
@@ -191,7 +191,7 @@ Yes. 驭马智能体 is completely free and open-source under the MIT license. Y
 
 ### Does it work on Linux?
 
-Pre-built installers are available for Windows and macOS. Linux users can build from source — see the [GitHub repository](https://github.com/YumaAgentAI/yuma-agent) for instructions.
+Pre-built installers are available for Windows and macOS. Linux users can build from source — see the [GitHub repository](https://aladdin.local) for instructions.
 
 </div>
 

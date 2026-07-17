@@ -3,34 +3,34 @@ layout: home
 head:
   - - link
     - rel: canonical
-      href: https://yumaagentai.github.io/yuma-agent/zh/
+      href: https://aladdin.local/zh/
   - - link
     - rel: alternate
       hreflang: en
-      href: https://yumaagentai.github.io/yuma-agent/
+      href: https://aladdin.local/
   - - link
     - rel: alternate
       hreflang: zh-CN
-      href: https://yumaagentai.github.io/yuma-agent/zh/
+      href: https://aladdin.local/zh/
   - - link
     - rel: alternate
       hreflang: x-default
-      href: https://yumaagentai.github.io/yuma-agent/
+      href: https://aladdin.local/
 
 hero:
-  name: 驭马智能体
+  name: 阿拉丁智能系统
   text: 开源 AI 智能助手桌面应用
   tagline: Windows & macOS 一键安装。多模型支持、虚拟机沙盒隔离、内置 Skills 技能系统、MCP 集成 — 无需编程。
   image:
     src: /logo.svg
-    alt: 驭马智能体 Logo
+    alt: 阿拉丁智能系统 Logo
   actions:
     - theme: brand
       text: 立即下载
-      link: https://github.com/YumaAgentAI/yuma-agent/releases
+      link: https://aladdin.local/releases
     - theme: alt
       text: GitHub 仓库
-      link: https://github.com/YumaAgentAI/yuma-agent
+      link: https://aladdin.local
 
 features:
   - icon: 🚀
@@ -144,10 +144,10 @@ features:
 
 ## 功能对比
 
-|                 | MCP & Skills | 远程控制 | GUI 自动化 |
-| --------------- | :----------: | :------: | :--------: |
-| Claude 工作台   |      ✓       |    ✗     |     ✗      |
-| **驭马智能体** |    **✓**     |  **✓**   |   **✓**    |
+|                    | MCP & Skills | 远程控制 | GUI 自动化 |
+| ------------------ | :----------: | :------: | :--------: |
+| Claude 工作台      |      ✓       |    ✗     |     ✗      |
+| **阿拉丁智能系统** |    **✓**     |  **✓**   |   **✓**    |
 
 </div>
 
@@ -172,11 +172,11 @@ features:
 **macOS (Homebrew)**
 
 ```bash
-brew tap YumaAgentAI/tap
+brew tap AladdinIntelligence/tap
 brew install --cask --no-quarantine yuma-agent
 ```
 
-**Windows / macOS** — [前往下载页面 →](https://github.com/YumaAgentAI/yuma-agent/releases)
+**Windows / macOS** — [前往下载页面 →](https://aladdin.local/releases)
 
 </div>
 
@@ -186,9 +186,9 @@ brew install --cask --no-quarantine yuma-agent
 
 <div class="faq-item">
 
-### 驭马智能体 是什么？
+### 阿拉丁智能系统 是什么？
 
-驭马智能体 是一款免费开源的 AI 智能助手桌面应用，将 AI 模型（Claude、GPT、Gemini、DeepSeek 等）封装为图形界面，提供 Windows 和 macOS 一键安装包，无需命令行或编程知识。
+阿拉丁智能系统 是一款免费开源的 AI 智能助手桌面应用，将 AI 模型（Claude、GPT、Gemini、DeepSeek 等）封装为图形界面，提供 Windows 和 macOS 一键安装包，无需命令行或编程知识。
 
 </div>
 
@@ -204,7 +204,7 @@ brew install --cask --no-quarantine yuma-agent
 
 ### 免费吗？
 
-驭马智能体 本身完全免费，采用 MIT 开源协议。你只需为所选 AI 模型服务商的 API 调用付费。
+阿拉丁智能系统 本身完全免费，采用 MIT 开源协议。你只需为所选 AI 模型服务商的 API 调用付费。
 
 </div>
 
@@ -212,7 +212,7 @@ brew install --cask --no-quarantine yuma-agent
 
 ### 沙盒隔离是怎么工作的？
 
-驭马智能体 使用 WSL2 (Windows) 或 Lima (macOS) 在隔离的 Linux 虚拟机中执行所有 AI 命令。即使 AI 操作失误，你的宿主机文件系统也不会受到影响。
+阿拉丁智能系统 使用 WSL2 (Windows) 或 Lima (macOS) 在隔离的 Linux 虚拟机中执行所有 AI 命令。即使 AI 操作失误，你的宿主机文件系统也不会受到影响。
 
 </div>
 
@@ -220,7 +220,7 @@ brew install --cask --no-quarantine yuma-agent
 
 ### 数据安全吗？
 
-驭马智能体 完全在本地运行，你的文件保留在你的工作区内。唯一的外部通信是与你配置的 AI 模型 API 之间的交互。没有任何数据被发送到 驭马智能体 的服务器。
+阿拉丁智能系统 完全在本地运行，你的文件保留在你的工作区内。唯一的外部通信是与你配置的 AI 模型 API 之间的交互。没有任何数据被发送到 阿拉丁智能系统 的服务器。
 
 </div>
 
@@ -228,7 +228,7 @@ brew install --cask --no-quarantine yuma-agent
 
 ### 支持 Linux 吗？
 
-目前提供 Windows 和 macOS 的预构建安装包。Linux 用户可以通过源码编译方式使用，详见 [GitHub 仓库](https://github.com/YumaAgentAI/yuma-agent)。
+目前提供 Windows 和 macOS 的预构建安装包。Linux 用户可以通过源码编译方式使用，详见 [GitHub 仓库](https://aladdin.local)。
 
 </div>
 

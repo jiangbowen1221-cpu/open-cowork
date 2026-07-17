@@ -3,12 +3,12 @@ const path = require('node:path');
 
 const LEGACY_CLEANUP_ARTIFACTS = [
   {
-    source: path.join('resources', 'windows', '驭马智能体-Legacy-Cleanup.cmd'),
-    target: '驭马智能体-Legacy-Cleanup.cmd',
+    source: path.join('resources', 'windows', '阿拉丁智能系统-旧版本清理.cmd'),
+    target: '阿拉丁智能系统-旧版本清理.cmd',
   },
   {
-    source: path.join('resources', 'windows', '驭马智能体-Legacy-Cleanup.ps1'),
-    target: '驭马智能体-Legacy-Cleanup.ps1',
+    source: path.join('resources', 'windows', '阿拉丁智能系统-旧版本清理.ps1'),
+    target: '阿拉丁智能系统-旧版本清理.ps1',
   },
 ];
 

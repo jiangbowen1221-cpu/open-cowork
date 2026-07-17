@@ -18,7 +18,9 @@ describe('build-windows helper', () => {
   it('copies legacy cleanup helpers into the Windows release output after a successful build', () => {
     const source = fs.readFileSync(scriptPath, 'utf8');
 
-    expect(source).toContain("const { writeLegacyCleanupArtifacts } = require('./build-windows-artifacts');");
+    expect(source).toContain(
+      "const { writeLegacyCleanupArtifacts } = require('./build-windows-artifacts');"
+    );
     expect(source).toContain('writeLegacyCleanupArtifacts({');
     expect(source).toContain('Added legacy cleanup helper:');
   });
@@ -42,10 +44,10 @@ describe('build-windows helper', () => {
     expect(deliverySource).toContain('一键安装-内部自用.cmd');
     expect(deliverySource).toContain('install-customer.ps1');
     expect(deliverySource).toContain('install-internal.ps1');
-    expect(deliverySource).toContain('Legacy-Cleanup.cmd');
+    expect(deliverySource).toContain('阿拉丁智能系统-旧版本清理.cmd');
     expect(deliverySource).toContain('& $cleanupPs1 -Silent');
     expect(deliverySource).toContain('默认保留聊天记录和配置');
-    expect(deliverySource).not.toContain('Legacy-Cleanup.cmd" -RemoveAppData');
+    expect(deliverySource).not.toContain('阿拉丁智能系统-旧版本清理.cmd" -RemoveAppData');
     expect(deliverySource).toContain('Customer build must not contain yuma-license-disabled.flag');
     expect(deliverySource).toContain('Internal build must contain yuma-license-disabled.flag');
   });
@@ -73,18 +75,23 @@ describe('build-windows helper', () => {
   it('keeps delivery install cmd wrappers ASCII-only and runs Unicode install steps in PowerShell', () => {
     const { appInstallCmd, appInstallPs1 } = require('../scripts/package-windows-delivery.js');
 
-    const cmd = appInstallCmd('internal', '阿拉丁智能系统-3.3.1-win-x64-内部自用版.exe', 'install-internal.ps1');
+    const cmd = appInstallCmd(
+      'internal',
+      '阿拉丁智能系统-3.3.1-win-x64-内部自用版.exe',
+      'install-internal.ps1'
+    );
     const ps1 = appInstallPs1('internal', '阿拉丁智能系统-3.3.1-win-x64-内部自用版.exe');
 
     expect(cmd).toContain('powershell.exe');
     expect(cmd).toContain('install-internal.ps1');
+    // eslint-disable-next-line no-control-regex
     expect(cmd).not.toMatch(/[^\x00-\x7F]/);
     expect(cmd).not.toMatch(/echo .*echo /);
     expect(ps1).toContain('阿拉丁智能系统内部自用版安装助手');
-    expect(ps1).toContain('驭马智能体-Legacy-Cleanup.ps1');
+    expect(ps1).toContain('阿拉丁智能系统-旧版本清理.ps1');
     expect(ps1).toContain('-Silent');
     expect(ps1).toContain('Start-Process');
-    expect(ps1).toContain("$env:LOCALAPPDATA");
+    expect(ps1).toContain('$env:LOCALAPPDATA');
     expect(ps1).toContain('Programs\\阿拉丁智能系统');
     expect(ps1).toContain('"/D=$targetDir"');
     expect(ps1).not.toContain('-RemoveAppData');

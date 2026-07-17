@@ -1,18 +1,18 @@
 {
   "schemaVersion": "1.0",
-  "name": "驭马智能体",
-  "organization": "YumaAgentAI",
-  "canonicalUrl": "https://yumaagentai.github.io/yuma-agent/",
+  "name": "阿拉丁智能系统",
+  "organization": "AladdinIntelligence",
+  "canonicalUrl": "https://aladdin.local/",
   "localizedUrls": {
-    "en": "https://yumaagentai.github.io/yuma-agent/",
-    "zh-CN": "https://yumaagentai.github.io/yuma-agent/zh/"
+    "en": "https://aladdin.local/",
+    "zh-CN": "https://aladdin.local/zh/"
   },
-  "repository": "https://github.com/YumaAgentAI/yuma-agent",
-  "releases": "https://github.com/YumaAgentAI/yuma-agent/releases",
-  "issues": "https://github.com/YumaAgentAI/yuma-agent/issues",
+  "repository": "https://aladdin.local",
+  "releases": "https://aladdin.local/releases",
+  "issues": "https://aladdin.local/issues",
   "license": {
     "name": "MIT",
-    "url": "https://github.com/YumaAgentAI/yuma-agent/blob/main/LICENSE"
+    "url": "https://aladdin.local/blob/main/LICENSE"
   },
   "version": "3.3.0",
   "lastReviewed": "2026-05-01",
@@ -31,12 +31,15 @@
     {
       "platform": "macOS",
       "method": "Homebrew",
-      "commands": ["brew tap YumaAgentAI/tap", "brew install --cask --no-quarantine yuma-agent"]
+      "commands": [
+        "brew tap AladdinIntelligence/tap",
+        "brew install --cask --no-quarantine yuma-agent"
+      ]
     },
     {
       "platform": "Windows and macOS",
       "method": "GitHub Releases",
-      "url": "https://github.com/YumaAgentAI/yuma-agent/releases"
+      "url": "https://aladdin.local/releases"
     }
   ],
   "capabilities": [
@@ -80,21 +83,21 @@
     "localFirst": true,
     "workspaceBoundary": "File operations are restricted to the selected workspace folder.",
     "vmIsolation": ["WSL2 on Windows", "Lima on macOS"],
-    "dataPolicy": "驭马智能体 runs locally; the external network path is the AI model API configured by the user. The project website states that 驭马智能体 does not send data to 驭马智能体 servers."
+    "dataPolicy": "阿拉丁智能系统 runs locally; the external network path is the AI model API configured by the user. The project website states that 阿拉丁智能系统 does not send data to 阿拉丁智能系统 servers."
   },
   "machineReadableResources": {
-    "llmsTxt": "https://yumaagentai.github.io/yuma-agent/llms.txt",
-    "llmsFullTxt": "https://yumaagentai.github.io/yuma-agent/llms-full.txt",
-    "projectJson": "https://yumaagentai.github.io/yuma-agent/project.json",
-    "sitemap": "https://yumaagentai.github.io/yuma-agent/sitemap.xml",
-    "robots": "https://yumaagentai.github.io/yuma-agent/robots.txt"
+    "llmsTxt": "https://aladdin.local/llms.txt",
+    "llmsFullTxt": "https://aladdin.local/llms-full.txt",
+    "projectJson": "https://aladdin.local/project.json",
+    "sitemap": "https://aladdin.local/sitemap.xml",
+    "robots": "https://aladdin.local/robots.txt"
   },
   "sourcePages": [
-    "https://github.com/YumaAgentAI/yuma-agent/blob/main/README.md",
-    "https://github.com/YumaAgentAI/yuma-agent/blob/main/README_zh.md",
-    "https://github.com/YumaAgentAI/yuma-agent/blob/main/CHANGELOG.md",
-    "https://github.com/YumaAgentAI/yuma-agent/blob/main/ROADMAP.md",
-    "https://github.com/YumaAgentAI/yuma-agent/blob/main/SECURITY.md",
-    "https://github.com/YumaAgentAI/yuma-agent/blob/main/CONTRIBUTING.md"
+    "https://aladdin.local/blob/main/README.md",
+    "https://aladdin.local/blob/main/README_zh.md",
+    "https://aladdin.local/blob/main/CHANGELOG.md",
+    "https://aladdin.local/blob/main/ROADMAP.md",
+    "https://aladdin.local/blob/main/SECURITY.md",
+    "https://aladdin.local/blob/main/CONTRIBUTING.md"
   ]
 }

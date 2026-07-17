@@ -130,7 +130,7 @@ if (configStore.isConfigured()) {
 // Disable hardware acceleration for better compatibility
 app.disableHardwareAcceleration();
 if (process.platform === 'win32') {
-  app.setAppUserModelId('com.yumaagent.app');
+  app.setAppUserModelId('com.aladdin.intelligent');
 }
 
 let mainWindow: BrowserWindow | null = null;

@@ -926,7 +926,7 @@ async function callVisionAPI(
     };
 
     if (isOpenRouter) {
-      headers['HTTP-Referer'] = 'https://github.com/YumaAgentAI/yuma-agent';
+      headers['HTTP-Referer'] = 'https://aladdin.local';
       headers['X-Title'] = '阿拉丁智能系统';
     }
 

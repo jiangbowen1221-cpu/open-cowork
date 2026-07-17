@@ -1,10 +1,10 @@
 import { defineConfig } from 'vitepress';
 
-const SITE_ORIGIN = 'https://yumaagentai.github.io';
-const SITE_BASE = '/yuma-agent/';
+const SITE_ORIGIN = 'https://aladdin.local';
+const SITE_BASE = '/';
 const SITE_URL = `${SITE_ORIGIN}${SITE_BASE}`;
 const OG_IMAGE = `${SITE_URL}og-image.png`;
-const GITHUB_URL = 'https://github.com/YumaAgentAI/yuma-agent';
+const GITHUB_URL = 'https://aladdin.local';
 const RELEASES_URL = `${GITHUB_URL}/releases`;
 const DISCORD_URL = 'https://discord.gg/pynjtQDf';
 const PROJECT_DESCRIPTION =
@@ -17,33 +17,33 @@ const FEATURE_LIST = [
   'MCP integration for browsers, Notion, and other desktop tools',
   'GUI automation through computer use',
   'Remote control through Feishu (Lark) and Slack',
-  'Local-first operation with no 驭马智能体 telemetry',
+  'Local-first operation with no 阿拉丁智能系统 telemetry',
 ];
 const FAQ_ITEMS = [
   {
-    question: 'What is 驭马智能体?',
+    question: 'What is 阿拉丁智能系统?',
     answer:
-      '驭马智能体 is a free, open-source AI agent desktop application for Windows and macOS. It wraps AI models into a user-friendly GUI with one-click installation.',
+      '阿拉丁智能系统 is a free, open-source AI agent desktop application for Windows and macOS. It wraps AI models into a user-friendly GUI with one-click installation.',
   },
   {
     question: 'What AI models are supported?',
     answer:
-      '驭马智能体 supports Claude through Anthropic or OpenRouter, OpenAI-compatible APIs, and models such as Gemini, DeepSeek, GLM, MiniMax, and Kimi.',
+      '阿拉丁智能系统 supports Claude through Anthropic or OpenRouter, OpenAI-compatible APIs, and models such as Gemini, DeepSeek, GLM, MiniMax, and Kimi.',
   },
   {
-    question: 'Is 驭马智能体 free?',
+    question: 'Is 阿拉丁智能系统 free?',
     answer:
-      'Yes. 驭马智能体 is free and open-source under the MIT license. Users pay only for usage from their chosen AI model provider.',
+      'Yes. 阿拉丁智能系统 is free and open-source under the MIT license. Users pay only for usage from their chosen AI model provider.',
   },
   {
     question: 'How does sandbox isolation work?',
     answer:
-      '驭马智能体 uses WSL2 on Windows and Lima on macOS to run AI-executed commands inside an isolated Linux VM when available, with path-based workspace restrictions as a baseline.',
+      '阿拉丁智能系统 uses WSL2 on Windows and Lima on macOS to run AI-executed commands inside an isolated Linux VM when available, with path-based workspace restrictions as a baseline.',
   },
   {
-    question: 'Does 驭马智能体 send data to its own servers?',
+    question: 'Does 阿拉丁智能系统 send data to its own servers?',
     answer:
-      'No. 驭马智能体 runs locally. The only external communication is with the AI model API configured by the user.',
+      'No. 阿拉丁智能系统 runs locally. The only external communication is with the AI model API configured by the user.',
   },
 ];
 const STRUCTURED_DATA = {
@@ -52,14 +52,14 @@ const STRUCTURED_DATA = {
     {
       '@type': 'Organization',
       '@id': `${SITE_URL}#organization`,
-      name: 'YumaAgentAI',
-      url: 'https://github.com/YumaAgentAI',
-      sameAs: ['https://github.com/YumaAgentAI', DISCORD_URL],
+      name: 'AladdinIntelligence',
+      url: 'https://github.com/AladdinIntelligence',
+      sameAs: ['https://github.com/AladdinIntelligence', DISCORD_URL],
     },
     {
       '@type': 'WebSite',
       '@id': `${SITE_URL}#website`,
-      name: '驭马智能体',
+      name: '阿拉丁智能系统',
       url: SITE_URL,
       inLanguage: ['en', 'zh-CN'],
       publisher: { '@id': `${SITE_URL}#organization` },
@@ -67,7 +67,7 @@ const STRUCTURED_DATA = {
     {
       '@type': 'SoftwareApplication',
       '@id': `${SITE_URL}#software`,
-      name: '驭马智能体',
+      name: '阿拉丁智能系统',
       description: PROJECT_DESCRIPTION,
       url: SITE_URL,
       image: OG_IMAGE,
@@ -100,7 +100,7 @@ const STRUCTURED_DATA = {
 };
 
 export default defineConfig({
-  title: '驭马智能体',
+  title: '阿拉丁智能系统',
   description:
     'Open-source AI agent desktop app for Windows & macOS — one-click install Claude Code, MCP tools, and Skills with sandbox isolation and multi-model support.',
 
@@ -126,11 +126,11 @@ export default defineConfig({
       {
         rel: 'alternate',
         type: 'application/json',
-        title: '驭马智能体 project metadata',
+        title: '阿拉丁智能系统 project metadata',
         href: '/yuma-agent/project.json',
       },
     ],
-    ['meta', { name: 'application-name', content: '驭马智能体' }],
+    ['meta', { name: 'application-name', content: '阿拉丁智能系统' }],
     [
       'meta',
       {
@@ -140,7 +140,10 @@ export default defineConfig({
     ],
     // Open Graph
     ['meta', { property: 'og:type', content: 'website' }],
-    ['meta', { property: 'og:title', content: '驭马智能体 — Open-Source AI Agent Desktop App' }],
+    [
+      'meta',
+      { property: 'og:title', content: '阿拉丁智能系统 — Open-Source AI Agent Desktop App' },
+    ],
     [
       'meta',
       {
@@ -153,7 +156,10 @@ export default defineConfig({
     ['meta', { property: 'og:url', content: SITE_URL }],
     // Twitter Card
     ['meta', { name: 'twitter:card', content: 'summary_large_image' }],
-    ['meta', { name: 'twitter:title', content: '驭马智能体 — Open-Source AI Agent Desktop App' }],
+    [
+      'meta',
+      { name: 'twitter:title', content: '阿拉丁智能系统 — Open-Source AI Agent Desktop App' },
+    ],
     [
       'meta',
       {
@@ -169,7 +175,7 @@ export default defineConfig({
       {
         name: 'keywords',
         content:
-          '驭马智能体, AI agent, desktop app, Claude Code, MCP, Skills, sandbox, open source, Windows, macOS, multi-model, PPTX generator, Feishu, Slack',
+          '阿拉丁智能系统, AI agent, desktop app, Claude Code, MCP, Skills, sandbox, open source, Windows, macOS, multi-model, PPTX generator, Feishu, Slack',
       },
     ],
     // Schema.org JSON-LD
@@ -183,18 +189,18 @@ export default defineConfig({
 
     nav: [
       { text: 'Home', link: '/' },
-      { text: 'Download', link: 'https://github.com/YumaAgentAI/yuma-agent/releases' },
-      { text: 'GitHub', link: 'https://github.com/YumaAgentAI/yuma-agent' },
+      { text: 'Download', link: 'https://aladdin.local/releases' },
+      { text: 'GitHub', link: 'https://aladdin.local' },
     ],
 
     socialLinks: [
-      { icon: 'github', link: 'https://github.com/YumaAgentAI/yuma-agent' },
+      { icon: 'github', link: 'https://aladdin.local' },
       { icon: 'discord', link: 'https://discord.gg/pynjtQDf' },
     ],
 
     footer: {
       message: 'Released under the MIT License.',
-      copyright: '© 2025-present YumaAgentAI',
+      copyright: '© 2025-present AladdinIntelligence',
     },
 
     search: { provider: 'local' },
@@ -212,12 +218,12 @@ export default defineConfig({
       themeConfig: {
         nav: [
           { text: '首页', link: '/zh/' },
-          { text: '下载', link: 'https://github.com/YumaAgentAI/yuma-agent/releases' },
-          { text: 'GitHub', link: 'https://github.com/YumaAgentAI/yuma-agent' },
+          { text: '下载', link: 'https://aladdin.local/releases' },
+          { text: 'GitHub', link: 'https://aladdin.local' },
         ],
         footer: {
           message: '基于 MIT 协议开源。',
-          copyright: '© 2025-present YumaAgentAI',
+          copyright: '© 2025-present AladdinIntelligence',
         },
       },
     },

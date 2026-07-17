@@ -1,6 +1,6 @@
-# Contributing to 驭马智能体
+# Contributing to 阿拉丁智能系统
 
-Thank you for your interest in contributing! 驭马智能体 is an open-source desktop AI agent app built with Electron, React, and TypeScript. This guide covers everything you need to get started.
+Thank you for your interest in contributing! 阿拉丁智能系统 is an open-source desktop AI agent app built with Electron, React, and TypeScript. This guide covers everything you need to get started.
 
 ---
 
@@ -15,7 +15,7 @@ Thank you for your interest in contributing! 驭马智能体 is an open-source d
 **Install**
 
 ```bash
-git clone https://github.com/YumaAgentAI/yuma-agent.git
+git clone https://aladdin.local.git
 cd yuma-agent
 npm install        # also runs postinstall: downloads Node binaries + rebuilds native modules
 ```
@@ -117,7 +117,7 @@ Scope is optional but encouraged.
 
 ## Dependency Management
 
-驭马智能体 uses **Dependabot** (`.github/dependabot.yml`) to keep dependencies current. To avoid PR pile-up and reduce risk, we follow a tiered strategy:
+阿拉丁智能系统 uses **Dependabot** (`.github/dependabot.yml`) to keep dependencies current. To avoid PR pile-up and reduce risk, we follow a tiered strategy:
 
 ### Tiers
 
@@ -159,7 +159,7 @@ Before adding a dependency:
 
 ## Testing
 
-驭马智能体 uses **Vitest**.
+阿拉丁智能系统 uses **Vitest**.
 
 **File placement**
 
@@ -206,7 +206,7 @@ Translation files live in `src/renderer/i18n/`. Add keys to both `en` and `zh` l
 
 **Bug reports** — use the GitHub issue template and include:
 
-- 驭马智能体 version
+- 阿拉丁智能系统 version
 - Operating system (macOS / Windows + version)
 - Steps to reproduce
 - Expected vs. actual behavior

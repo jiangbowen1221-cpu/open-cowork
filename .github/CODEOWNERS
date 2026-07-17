@@ -1,19 +1,19 @@
 # Default owners for the entire repository
-* @OpenCoworkAI/core
+* @jiangbowen1221-cpu
 
 # AI execution core
-src/main/claude/ @OpenCoworkAI/core
+src/main/claude/ @jiangbowen1221-cpu
 
 # MCP server lifecycle
-src/main/mcp/ @OpenCoworkAI/core
+src/main/mcp/ @jiangbowen1221-cpu
 
 # Sandbox isolation (WSL / Lima)
-src/main/sandbox/ @OpenCoworkAI/core
+src/main/sandbox/ @jiangbowen1221-cpu
 
 # Frontend
-src/renderer/ @OpenCoworkAI/core
+src/renderer/ @jiangbowen1221-cpu
 
 # CI/CD and build
-.github/ @OpenCoworkAI/core
-electron-builder.yml @OpenCoworkAI/core
-scripts/ @OpenCoworkAI/core
+.github/ @jiangbowen1221-cpu
+electron-builder.yml @jiangbowen1221-cpu
+scripts/ @jiangbowen1221-cpu

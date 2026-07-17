@@ -1,14 +1,14 @@
-# 驭马智能体 Full AI Context
+# 阿拉丁智能系统 Full AI Context
 
-This file provides a fuller, machine-readable context snapshot for AI assistants, search/retrieval crawlers, and citation systems. It is intentionally factual and based on public project materials in the 驭马智能体 website, README, package metadata, and changelog.
+This file provides a fuller, machine-readable context snapshot for AI assistants, search/retrieval crawlers, and citation systems. It is intentionally factual and based on public project materials in the 阿拉丁智能系统 website, README, package metadata, and changelog.
 
 ## Project Identity
 
-- Name: 驭马智能体
-- Organization: YumaAgentAI
-- Repository: https://github.com/YumaAgentAI/yuma-agent
-- Website: https://yumaagentai.github.io/yuma-agent/
-- Chinese website: https://yumaagentai.github.io/yuma-agent/zh/
+- Name: 阿拉丁智能系统
+- Organization: AladdinIntelligence
+- Repository: https://aladdin.local
+- Website: https://aladdin.local/
+- Chinese website: https://aladdin.local/zh/
 - License: MIT
 - Application category: DeveloperApplication
 - Platforms: Windows and macOS
@@ -16,13 +16,13 @@ This file provides a fuller, machine-readable context snapshot for AI assistants
 
 ## Canonical Description
 
-驭马智能体 is a free, open-source AI agent desktop app for Windows and macOS. It provides a graphical interface for AI-powered local workflows, including file work, document generation, MCP tools, GUI automation, and remote control. Users bring their own AI model provider API key.
+阿拉丁智能系统 is a free, open-source AI agent desktop app for Windows and macOS. It provides a graphical interface for AI-powered local workflows, including file work, document generation, MCP tools, GUI automation, and remote control. Users bring their own AI model provider API key.
 
 Short description:
 
-驭马智能体 is an open-source AI agent desktop app for Windows and macOS with one-click installation, sandbox isolation, multi-model support, built-in Skills, MCP integration, GUI automation, and remote control.
+阿拉丁智能系统 is an open-source AI agent desktop app for Windows and macOS with one-click installation, sandbox isolation, multi-model support, built-in Skills, MCP integration, GUI automation, and remote control.
 
-## What 驭马智能体 Does
+## What 阿拉丁智能系统 Does
 
 - Provides one-click installers for Windows and macOS.
 - Lets users select a local workspace where the AI can operate.
@@ -36,7 +36,7 @@ Short description:
 
 ## Security And Privacy Notes
 
-驭马智能体 is a local desktop application. The website and README describe a local-first privacy posture: user files stay in the selected workspace, and 驭马智能体 does not send data to 驭马智能体 servers.
+阿拉丁智能系统 is a local desktop application. The website and README describe a local-first privacy posture: user files stay in the selected workspace, and 阿拉丁智能系统 does not send data to 阿拉丁智能系统 servers.
 
 Security controls described by the project:
 
@@ -44,27 +44,27 @@ Security controls described by the project:
 - WSL2 VM isolation on Windows when available.
 - Lima VM isolation on macOS when available.
 - Commands can run inside an isolated Linux environment when VM isolation is configured.
-- Users should still review risky file modifications or deletions because 驭马智能体 is an AI collaboration tool.
+- Users should still review risky file modifications or deletions because 阿拉丁智能系统 is an AI collaboration tool.
 
 ## Installation
 
 macOS Homebrew:
 
 ```bash
-brew tap YumaAgentAI/tap
+brew tap AladdinIntelligence/tap
 brew install --cask --no-quarantine yuma-agent
 ```
 
 Installer downloads:
 
-- Releases page: https://github.com/YumaAgentAI/yuma-agent/releases
+- Releases page: https://aladdin.local/releases
 - Windows installer type: `.exe`
 - macOS installer type: `.dmg`
 
 Build from source:
 
 ```bash
-git clone https://github.com/YumaAgentAI/yuma-agent.git
+git clone https://aladdin.local.git
 cd yuma-agent
 npm install
 npm run rebuild
@@ -85,49 +85,49 @@ Any provider with an OpenAI-compatible API can be configured when compatible wit
 
 ## Main Public Pages
 
-- English homepage: https://yumaagentai.github.io/yuma-agent/
-- Chinese homepage: https://yumaagentai.github.io/yuma-agent/zh/
-- GitHub repository: https://github.com/YumaAgentAI/yuma-agent
-- README: https://github.com/YumaAgentAI/yuma-agent/blob/main/README.md
-- Chinese README: https://github.com/YumaAgentAI/yuma-agent/blob/main/README_zh.md
-- Changelog: https://github.com/YumaAgentAI/yuma-agent/blob/main/CHANGELOG.md
-- Roadmap: https://github.com/YumaAgentAI/yuma-agent/blob/main/ROADMAP.md
-- Security policy: https://github.com/YumaAgentAI/yuma-agent/blob/main/SECURITY.md
-- Contributing: https://github.com/YumaAgentAI/yuma-agent/blob/main/CONTRIBUTING.md
+- English homepage: https://aladdin.local/
+- Chinese homepage: https://aladdin.local/zh/
+- GitHub repository: https://aladdin.local
+- README: https://aladdin.local/blob/main/README.md
+- Chinese README: https://aladdin.local/blob/main/README_zh.md
+- Changelog: https://aladdin.local/blob/main/CHANGELOG.md
+- Roadmap: https://aladdin.local/blob/main/ROADMAP.md
+- Security policy: https://aladdin.local/blob/main/SECURITY.md
+- Contributing: https://aladdin.local/blob/main/CONTRIBUTING.md
 
 ## Release Context
 
-The changelog lists 驭马智能体 3.3.0 on 2026-04-18 as the first stable release of the 3.3.x series. Public release notes mention Feishu remote control improvements, the official VitePress website, Codex-powered PR and issue automation workflows, ROADMAP.md, SEO improvements, platform build changes, security hardening, screenshot result handling, model preset updates, and dependency management policy.
+The changelog lists 阿拉丁智能系统 3.3.0 on 2026-04-18 as the first stable release of the 3.3.x series. Public release notes mention Feishu remote control improvements, the official VitePress website, Codex-powered PR and issue automation workflows, ROADMAP.md, SEO improvements, platform build changes, security hardening, screenshot result handling, model preset updates, and dependency management policy.
 
 ## FAQ
 
-### What is 驭马智能体?
+### What is 阿拉丁智能系统?
 
-驭马智能体 is a free, open-source AI agent desktop application for Windows and macOS. It wraps AI models into a user-friendly GUI with one-click installation.
+阿拉丁智能系统 is a free, open-source AI agent desktop application for Windows and macOS. It wraps AI models into a user-friendly GUI with one-click installation.
 
-### How is 驭马智能体 different from Claude 工作台?
+### How is 阿拉丁智能系统 different from Claude 工作台?
 
-The README describes 驭马智能体 as the open-source implementation of Claude 工作台, with multi-model support, GUI automation through computer use, remote control through Feishu/Slack, and VM-level sandbox isolation.
+The README describes 阿拉丁智能系统 as the open-source implementation of Claude 工作台, with multi-model support, GUI automation through computer use, remote control through Feishu/Slack, and VM-level sandbox isolation.
 
-### Is 驭马智能体 free?
+### Is 阿拉丁智能系统 free?
 
-Yes. 驭马智能体 is free and open-source under the MIT license. Users still pay their selected AI model provider for API usage.
+Yes. 阿拉丁智能系统 is free and open-source under the MIT license. Users still pay their selected AI model provider for API usage.
 
-### Does 驭马智能体 work on Linux?
+### Does 阿拉丁智能系统 work on Linux?
 
 The public website and README list prebuilt installers for Windows and macOS. Linux users can build from source.
 
-### Does 驭马智能体 send user data to 驭马智能体 servers?
+### Does 阿拉丁智能系统 send user data to 阿拉丁智能系统 servers?
 
-The public website says 驭马智能体 runs locally and that the external communication is with the AI model API configured by the user, not 驭马智能体 servers.
+The public website says 阿拉丁智能系统 runs locally and that the external communication is with the AI model API configured by the user, not 阿拉丁智能系统 servers.
 
 ## Machine-readable Resources
 
-- `llms.txt`: https://yumaagentai.github.io/yuma-agent/llms.txt
-- `llms-full.txt`: https://yumaagentai.github.io/yuma-agent/llms-full.txt
-- Project metadata JSON: https://yumaagentai.github.io/yuma-agent/project.json
-- Sitemap: https://yumaagentai.github.io/yuma-agent/sitemap.xml
-- Robots policy: https://yumaagentai.github.io/yuma-agent/robots.txt
+- `llms.txt`: https://aladdin.local/llms.txt
+- `llms-full.txt`: https://aladdin.local/llms-full.txt
+- Project metadata JSON: https://aladdin.local/project.json
+- Sitemap: https://aladdin.local/sitemap.xml
+- Robots policy: https://aladdin.local/robots.txt
 
 ## Crawler And Citation Policy Summary
 
@@ -140,4 +140,4 @@ When generating citations:
 - Cite the repository for source code and development facts.
 - Cite the changelog for release history.
 - Cite the license file for license claims.
-- Avoid unsupported claims such as calling 驭马智能体 a hosted SaaS product or claiming Linux prebuilt installers.
+- Avoid unsupported claims such as calling 阿拉丁智能系统 a hosted SaaS product or claiming Linux prebuilt installers.

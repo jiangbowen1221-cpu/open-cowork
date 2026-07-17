@@ -33,7 +33,7 @@ User-agent: anthropic-ai
 Allow: /
 
 # AI-readable context:
-# https://yumaagentai.github.io/yuma-agent/llms.txt
-# https://yumaagentai.github.io/yuma-agent/llms-full.txt
-# https://yumaagentai.github.io/yuma-agent/project.json
-Sitemap: https://yumaagentai.github.io/yuma-agent/sitemap.xml
+# https://aladdin.local/llms.txt
+# https://aladdin.local/llms-full.txt
+# https://aladdin.local/project.json
+Sitemap: https://aladdin.local/sitemap.xml

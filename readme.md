@@ -1,8 +1,8 @@
 <p align="center">
-  <img src="resources/logo.svg" alt="驭马智能体 Logo" width="280" />
+  <img src="resources/logo.svg" alt="阿拉丁智能系统 Logo" width="280" />
 </p>
 
-<h1 align="center">🚀 驭马智能体: Your Personal AI Agent Desktop App</h1>
+<h1 align="center">🚀 阿拉丁智能系统: Your Personal AI Agent Desktop App</h1>
 
 <p align="center">
   • Open Source Claude 工作台 • One-Click Install
@@ -27,18 +27,18 @@
 
 ---
 
-驭马智能体 is a free, open-source AI agent desktop application for Windows and macOS. It wraps Claude Code, OpenAI, Gemini, DeepSeek, and other AI models into a user-friendly GUI with one-click installation — no coding required. Key capabilities include VM-level sandbox isolation (WSL2 on Windows, Lima on macOS), a built-in Skills system for generating PPTX, DOCX, XLSX, and PDF documents, MCP (Model Context Protocol) integration for connecting to browsers, Notion, and other desktop apps, GUI automation via computer use, and remote control through Feishu (Lark) and Slack. 驭马智能体 is the open-source implementation of Claude 工作台, designed to make AI-powered desktop automation accessible to everyone.
+阿拉丁智能系统 is a free, open-source AI agent desktop application for Windows and macOS. It wraps Claude Code, OpenAI, Gemini, DeepSeek, and other AI models into a user-friendly GUI with one-click installation — no coding required. Key capabilities include VM-level sandbox isolation (WSL2 on Windows, Lima on macOS), a built-in Skills system for generating PPTX, DOCX, XLSX, and PDF documents, MCP (Model Context Protocol) integration for connecting to browsers, Notion, and other desktop apps, GUI automation via computer use, and remote control through Feishu (Lark) and Slack. 阿拉丁智能系统 is the open-source implementation of Claude 工作台, designed to make AI-powered desktop automation accessible to everyone.
 
 ---
 
 ## 📖 Introduction
 
-**驭马智能体** is an open-source implementation of **Claude 工作台**, with one-click installers for **Windows** and **macOS**—no coding required.
+**阿拉丁智能系统** is an open-source implementation of **Claude 工作台**, with one-click installers for **Windows** and **macOS**—no coding required.
 
 It provides a sandboxed workspace where AI can manage files, generate professional outputs (PPTX, DOCX, XLSX, etc.) through our built-in **Skills** system, and **connect to desktop apps via MCP** (browser, Notion, etc.) for better collaboration.
 
 > [!WARNING]
-> **Disclaimer**: 驭马智能体 is an AI collaboration tool. Please exercise caution with its operations, especially when authorizing file modifications or deletions. We support VM-based sandbox isolation, but some operations may still carry risks.
+> **Disclaimer**: 阿拉丁智能系统 is an AI collaboration tool. Please exercise caution with its operations, especially when authorizing file modifications or deletions. We support VM-based sandbox isolation, but some operations may still carry risks.
 
 ---
 
@@ -50,7 +50,7 @@ It provides a sandboxed workspace where AI can manage files, generate profession
 | ------------- | ------------ | -------------- | ------------- |
 | Claude 工作台 | ✓            | ✗              | ✗             |
 | OpenClaw      | ✓            | ✓              | ✗             |
-| YumaAgent    | ✓            | ✓              | ✓             |
+| YumaAgent     | ✓            | ✓              | ✓             |
 
 - **One-Click Install, Ready to Use**: Pre-built installers for Windows and macOS, no environment setup needed—just download and start using.
 - **Flexible Model Support**: Supports **Claude**, **OpenAI-compatible APIs**, and Chinese models like **GLM**, **MiniMax**, **Kimi**. Use your OpenRouter, Anthropic, or other API keys with flexible configuration. More models coming soon!
@@ -69,7 +69,7 @@ It provides a sandboxed workspace where AI can manage files, generate profession
 
 ## 🎬 Demo
 
-See 驭马智能体 in action:
+See 阿拉丁智能系统 in action:
 
 ### 1. Folder Organization & Cleanup 📂
 
@@ -100,7 +100,7 @@ https://github.com/user-attachments/assets/05a703de-c0f5-407b-9a43-18b6a172fd74
 ### Option 1: Homebrew (macOS, Recommended)
 
 ```bash
-brew tap YumaAgentAI/tap
+brew tap AladdinIntelligence/tap
 brew install --cask --no-quarantine yuma-agent
 ```
 
@@ -108,7 +108,7 @@ brew install --cask --no-quarantine yuma-agent
 
 ### Option 2: Download Installer
 
-Get the latest version from our [Releases Page](https://github.com/YumaAgentAI/yuma-agent/releases).
+Get the latest version from our [Releases Page](https://aladdin.local/releases).
 
 | Platform                  | File Type |
 | ------------------------- | --------- |
@@ -120,7 +120,7 @@ Get the latest version from our [Releases Page](https://github.com/YumaAgentAI/y
 For developers who want to contribute or modify the codebase:
 
 ```bash
-git clone https://github.com/YumaAgentAI/yuma-agent.git
+git clone https://aladdin.local.git
 cd yuma-agent
 npm install
 npm run rebuild
@@ -131,7 +131,7 @@ To build the installer locally: `npm run build`
 
 ### Security Configuration: 🔒 Sandbox Support
 
-驭马智能体 provides **multi-level sandbox protection** to keep your system safe:
+阿拉丁智能系统 provides **multi-level sandbox protection** to keep your system safe:
 
 | Level        | Platform | Technology | Description                                    |
 | ------------ | -------- | ---------- | ---------------------------------------------- |
@@ -152,7 +152,7 @@ To build the installer locally: `npm run build`
 
 ```bash
 brew install lima
-# 驭马智能体 will automatically create and manage a Lima VM (internal Lima name: 'claude-sandbox')
+# 阿拉丁智能系统 will automatically create and manage a Lima VM (internal Lima name: 'claude-sandbox')
 ```
 
 ---
@@ -190,7 +190,7 @@ You need an API key to power the agent. We support **OpenRouter**, **Anthropic**
 
 1.  **macOS Installation**: If you downloaded the DMG directly (not via Homebrew) and see a security warning, go to **System Settings > Privacy & Security** and click **Open Anyway**. Or install via Homebrew to avoid this entirely:
     ```bash
-    brew tap YumaAgentAI/tap && brew install --cask --no-quarantine yuma-agent
+    brew tap AladdinIntelligence/tap && brew install --cask --no-quarantine yuma-agent
     ```
 2.  **Network Access**: For tools like `WebSearch`, you may need to enable "Virtual Network Interface" (TUN Mode) in your proxy settings to ensure connectivity.
 3.  **Notion Connector**: Besides setting the integration token, you also need to add connections in a root page. See https://www.notion.com/help/add-and-manage-connections-with-the-api for more details.
@@ -201,7 +201,7 @@ You need an API key to power the agent. We support **OpenRouter**, **Anthropic**
 
 ## 🧰 Skills Library
 
-驭马智能体 ships with built-in skills under `.claude/skills/`, and supports user-added or custom skills, including:
+阿拉丁智能系统 ships with built-in skills under `.claude/skills/`, and supports user-added or custom skills, including:
 
 - `pptx` for PowerPoint generation
 - `docx` for Word document processing
@@ -286,35 +286,35 @@ See our full **[ROADMAP.md](ROADMAP.md)** for detailed plans.
 
 ## ❓ FAQ
 
-**What is 驭马智能体?**
-驭马智能体 is a free, open-source desktop application that provides a local AI agent workspace. It wraps AI models (Claude, GPT, Gemini, DeepSeek, etc.) into a GUI with one-click installers for Windows and macOS — no terminal or coding knowledge required.
+**What is 阿拉丁智能系统?**
+阿拉丁智能系统 is a free, open-source desktop application that provides a local AI agent workspace. It wraps AI models (Claude, GPT, Gemini, DeepSeek, etc.) into a GUI with one-click installers for Windows and macOS — no terminal or coding knowledge required.
 
-**How is 驭马智能体 different from Claude 工作台?**
-驭马智能体 is the open-source implementation of Claude 工作台. It adds multi-model support (not just Claude), GUI automation via computer use, remote control through Feishu/Slack, and VM-level sandbox isolation. See the [feature comparison table](#features) for details.
+**How is 阿拉丁智能系统 different from Claude 工作台?**
+阿拉丁智能系统 is the open-source implementation of Claude 工作台. It adds multi-model support (not just Claude), GUI automation via computer use, remote control through Feishu/Slack, and VM-level sandbox isolation. See the [feature comparison table](#features) for details.
 
-**What AI models does 驭马智能体 support?**
+**What AI models does 阿拉丁智能系统 support?**
 Claude (via Anthropic or OpenRouter), OpenAI-compatible APIs, and Chinese models including GLM (Zhipu AI), MiniMax, and Kimi. Any provider offering an OpenAI-compatible API endpoint can be configured.
 
-**Is 驭马智能体 free?**
-Yes. 驭马智能体 itself is completely free and open-source under the MIT license. You only need to pay for the AI model API usage from your chosen provider.
+**Is 阿拉丁智能系统 free?**
+Yes. 阿拉丁智能系统 itself is completely free and open-source under the MIT license. You only need to pay for the AI model API usage from your chosen provider.
 
-**Does 驭马智能体 work on Linux?**
-Currently, 驭马智能体 provides pre-built installers for Windows and macOS only. Linux users can build from source — see the [Build from Source](#installation) section.
+**Does 阿拉丁智能系统 work on Linux?**
+Currently, 阿拉丁智能系统 provides pre-built installers for Windows and macOS only. Linux users can build from source — see the [Build from Source](#installation) section.
 
 **How does sandbox isolation work?**
-驭马智能体 offers multi-level protection: basic path-based restrictions on all platforms, and enhanced VM-level isolation using WSL2 (Windows) or Lima (macOS). When a VM is available, all commands execute inside an isolated Linux environment, protecting your host system.
+阿拉丁智能系统 offers multi-level protection: basic path-based restrictions on all platforms, and enhanced VM-level isolation using WSL2 (Windows) or Lima (macOS). When a VM is available, all commands execute inside an isolated Linux environment, protecting your host system.
 
 **What are Skills and how do I create custom ones?**
-Skills are built-in workflows for specific tasks like generating PPTX, DOCX, PDF, or XLSX files. 驭马智能体 ships with default skills under `.claude/skills/` and includes a `skill-creator` tool to help you build your own custom skills.
+Skills are built-in workflows for specific tasks like generating PPTX, DOCX, PDF, or XLSX files. 阿拉丁智能系统 ships with default skills under `.claude/skills/` and includes a `skill-creator` tool to help you build your own custom skills.
 
 **What is MCP and how does it work?**
-MCP (Model Context Protocol) lets AI connect to external tools and services. 驭马智能体 supports MCP connectors for browsers, Notion, and other desktop apps — extending the AI's capabilities beyond just file management and code.
+MCP (Model Context Protocol) lets AI connect to external tools and services. 阿拉丁智能系统 supports MCP connectors for browsers, Notion, and other desktop apps — extending the AI's capabilities beyond just file management and code.
 
 **How do I set up remote control via Feishu or Slack?**
-驭马智能体 supports remote control through Feishu (Lark) and Slack integration, allowing you to send commands and receive results from collaboration platforms. Check the app settings for remote control configuration.
+阿拉丁智能系统 supports remote control through Feishu (Lark) and Slack integration, allowing you to send commands and receive results from collaboration platforms. Check the app settings for remote control configuration.
 
-**Is my data safe? Does 驭马智能体 send data to external servers?**
-驭马智能体 runs locally on your machine. Your files stay in your workspace. The only external communication is with the AI model API you configure (e.g., Anthropic, OpenRouter). No data is sent to 驭马智能体 servers.
+**Is my data safe? Does 阿拉丁智能系统 send data to external servers?**
+阿拉丁智能系统 runs locally on your machine. Your files stay in your workspace. The only external communication is with the AI model API you configure (e.g., Anthropic, OpenRouter). No data is sent to 阿拉丁智能系统 servers.
 
 ---
 
@@ -343,10 +343,10 @@ Join our community for support and discussion:
 
 ## 📄 License
 
-MIT © 驭马智能体 Team
+MIT © 阿拉丁智能系统 Team
 
 ---
 
 <p align="center">
-  Made with ❤️ by the 驭马智能体 Team with the help of opus4.5
+  Made with ❤️ by the 阿拉丁智能系统 Team with the help of opus4.5
 </p>

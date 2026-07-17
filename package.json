@@ -1,7 +1,7 @@
 {
-  "name": "yuma-agent",
+  "name": "aladdin-intelligent-system",
   "version": "3.3.1",
-  "description": "Open-source AI agent desktop app for Windows & macOS — one-click install Claude Code, MCP tools, and Skills with sandbox isolation and multi-model support",
+  "description": "阿拉丁智能系统桌面客户端，支持多模型、MCP、Skills 与安全沙箱。",
   "keywords": [
     "ai-agent",
     "claude",
@@ -24,14 +24,6 @@
     "slack",
     "multi-model"
   ],
-  "homepage": "https://github.com/YumaAgentAI/yuma-agent",
-  "repository": {
-    "type": "git",
-    "url": "https://github.com/YumaAgentAI/yuma-agent.git"
-  },
-  "bugs": {
-    "url": "https://github.com/YumaAgentAI/yuma-agent/issues"
-  },
   "engines": {
     "node": ">=22"
   },
@@ -62,6 +54,7 @@
     "lint": "eslint src --ext .ts,.tsx",
     "format": "prettier --write \"src/**/*.{ts,tsx,css}\"",
     "test": "vitest",
+    "audit:product-identity": "node scripts/audit-product-identity.js",
     "test:coverage": "vitest run --coverage",
     "bench": "vitest bench",
     "bench:api": "node scripts/bench-api.mjs",

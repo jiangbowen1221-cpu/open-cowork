@@ -36,7 +36,7 @@ Function YumaAgentShowLegacyUninstallHelp
 
   ; ── installer pass (BUILD_UNINSTALLER is NOT defined) ──────────────
   !ifndef BUILD_UNINSTALLER
-    MessageBox MB_OK|MB_ICONEXCLAMATION "阿拉丁智能系统 could not remove the previously installed version.$\r$\n$\r$\nThis usually means the legacy Windows uninstaller is damaged.$\r$\n$\r$\nNext steps:$\r$\n1. Close all 阿拉丁智能系统 / 驭马智能体 windows.$\r$\n2. Run:$\r$\n$EXEDIR\驭马智能体-Legacy-Cleanup.cmd$\r$\n3. Start this installer again.$\r$\n$\r$\nAdd -RemoveAppData to the cleanup tool only if you also want to clear local settings."
+    MessageBox MB_OK|MB_ICONEXCLAMATION "阿拉丁智能系统 could not remove the previously installed version.$\r$\n$\r$\nThis usually means the legacy Windows uninstaller is damaged.$\r$\n$\r$\nNext steps:$\r$\n1. Close all 阿拉丁智能系统 / 驭马智能体 windows.$\r$\n2. Run:$\r$\n$EXEDIR\阿拉丁智能系统-旧版本清理.cmd$\r$\n3. Start this installer again.$\r$\n$\r$\nAdd -RemoveAppData to the cleanup tool only if you also want to clear local settings."
   !endif
 
   ; ── uninstaller pass (BUILD_UNINSTALLER is defined) ────────────────

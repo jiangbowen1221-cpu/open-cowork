@@ -20,7 +20,7 @@ exports.default = async function afterSign(context) {
     return;
   }
 
-  const appId = 'com.yumaagent.app';
+  const appId = 'com.aladdin.intelligent';
   const appName = context.packager.appInfo.productFilename;
   const appPath = `${appOutDir}/${appName}.app`;
 

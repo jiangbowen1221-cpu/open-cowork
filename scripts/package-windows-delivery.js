@@ -159,7 +159,7 @@ if ($answer -notin @('Y', 'y')) {
   exit 1
 }
 
-$cleanupPs1 = Join-Path $PSScriptRoot '驭马智能体-Legacy-Cleanup.ps1'
+$cleanupPs1 = Join-Path $PSScriptRoot '阿拉丁智能系统-旧版本清理.ps1'
 if (-not (Test-Path -LiteralPath $cleanupPs1)) {
   Write-Host '找不到旧版本清理工具：'
   Write-Host $cleanupPs1
@@ -212,12 +212,12 @@ async function packageApp(variant) {
 
   copyFileRequired(APP_INSTALLER, path.join(baseDir, exeName));
   copyFileRequired(
-    path.join(RELEASE_DIR, '驭马智能体-Legacy-Cleanup.cmd'),
-    path.join(baseDir, '驭马智能体-Legacy-Cleanup.cmd')
+    path.join(RELEASE_DIR, '阿拉丁智能系统-旧版本清理.cmd'),
+    path.join(baseDir, '阿拉丁智能系统-旧版本清理.cmd')
   );
   copyFileRequired(
-    path.join(RELEASE_DIR, '驭马智能体-Legacy-Cleanup.ps1'),
-    path.join(baseDir, '驭马智能体-Legacy-Cleanup.ps1')
+    path.join(RELEASE_DIR, '阿拉丁智能系统-旧版本清理.ps1'),
+    path.join(baseDir, '阿拉丁智能系统-旧版本清理.ps1')
   );
   writeFile(path.join(baseDir, readmeName), appReadme(variant));
   fs.writeFileSync(path.join(baseDir, installCmdName), appInstallCmd(variant, exeName, installPs1Name), 'ascii');

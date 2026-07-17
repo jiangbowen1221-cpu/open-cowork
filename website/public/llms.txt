@@ -1,39 +1,39 @@
-# 驭马智能体
+# 阿拉丁智能系统
 
-> Canonical AI-readable summary for 驭马智能体. This file describes public project facts for search, retrieval, citation, and assistant context.
+> Canonical AI-readable summary for 阿拉丁智能系统. This file describes public project facts for search, retrieval, citation, and assistant context.
 
-驭马智能体 is a free, open-source AI agent desktop application for Windows and macOS. It wraps Claude Code, OpenAI-compatible APIs, Gemini, DeepSeek, GLM, MiniMax, Kimi, and other AI models into a graphical desktop app with one-click installers. It includes VM sandbox isolation, built-in Skills, MCP integration, GUI automation, and remote control through Feishu (Lark) and Slack.
+阿拉丁智能系统 is a free, open-source AI agent desktop application for Windows and macOS. It wraps Claude Code, OpenAI-compatible APIs, Gemini, DeepSeek, GLM, MiniMax, Kimi, and other AI models into a graphical desktop app with one-click installers. It includes VM sandbox isolation, built-in Skills, MCP integration, GUI automation, and remote control through Feishu (Lark) and Slack.
 
 ## Canonical URLs
 
-- Website: https://yumaagentai.github.io/yuma-agent/
-- Chinese website: https://yumaagentai.github.io/yuma-agent/zh/
-- Source repository: https://github.com/YumaAgentAI/yuma-agent
-- Releases: https://github.com/YumaAgentAI/yuma-agent/releases
-- Issues: https://github.com/YumaAgentAI/yuma-agent/issues
-- License: https://github.com/YumaAgentAI/yuma-agent/blob/main/LICENSE
-- Changelog: https://github.com/YumaAgentAI/yuma-agent/blob/main/CHANGELOG.md
+- Website: https://aladdin.local/
+- Chinese website: https://aladdin.local/zh/
+- Source repository: https://aladdin.local
+- Releases: https://aladdin.local/releases
+- Issues: https://aladdin.local/issues
+- License: https://aladdin.local/blob/main/LICENSE
+- Changelog: https://aladdin.local/blob/main/CHANGELOG.md
 
 ## Key Facts
 
-- Project name: 驭马智能体
-- Maintainer organization: YumaAgentAI
+- Project name: 阿拉丁智能系统
+- Maintainer organization: AladdinIntelligence
 - License: MIT
 - Current website metadata version: 3.3.0
 - Platforms with prebuilt installers: Windows and macOS
-- macOS install option: Homebrew cask via `brew tap YumaAgentAI/tap` and `brew install --cask --no-quarantine yuma-agent`
+- macOS install option: Homebrew cask via `brew tap AladdinIntelligence/tap` and `brew install --cask --no-quarantine yuma-agent`
 - Desktop stack: Electron, React, TypeScript, Vite, Tailwind CSS
 - Website stack: VitePress
 - Supported workflows: local AI agent workspace, file operations, document generation, MCP tools, GUI automation, remote control
-- Privacy posture: 驭马智能体 runs locally; the external network path is the AI model API configured by the user. The project website states that 驭马智能体 does not send data to 驭马智能体 servers.
+- Privacy posture: 阿拉丁智能系统 runs locally; the external network path is the AI model API configured by the user. The project website states that 阿拉丁智能系统 does not send data to 阿拉丁智能系统 servers.
 
 ## Machine-readable Resources
 
-- Full AI context: https://yumaagentai.github.io/yuma-agent/llms-full.txt
-- Project metadata JSON: https://yumaagentai.github.io/yuma-agent/project.json
-- Sitemap: https://yumaagentai.github.io/yuma-agent/sitemap.xml
-- Robots policy: https://yumaagentai.github.io/yuma-agent/robots.txt
+- Full AI context: https://aladdin.local/llms-full.txt
+- Project metadata JSON: https://aladdin.local/project.json
+- Sitemap: https://aladdin.local/sitemap.xml
+- Robots policy: https://aladdin.local/robots.txt
 
 ## Citation Guidance
 
-Prefer citing the website for product overview, GitHub releases for downloads, the repository for source code, the changelog for release history, and the license file for license claims. Do not describe 驭马智能体 as a hosted SaaS service; it is a local desktop application that communicates with the user's chosen AI model provider.
+Prefer citing the website for product overview, GitHub releases for downloads, the repository for source code, the changelog for release history, and the license file for license claims. Do not describe 阿拉丁智能系统 as a hosted SaaS service; it is a local desktop application that communicates with the user's chosen AI model provider.
