@@ -1,0 +1,208 @@
+import Database from 'better-sqlite3';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+
+import { GoalOrchestrator } from '../src/main/goal/goal-orchestrator';
+import type { GoalPlan, GoalStrategy, GoalVerifierVerdict } from '../src/main/goal/goal-types';
+import { AgentRunStore } from '../src/main/run/run-store';
+
+describe('GoalOrchestrator', () => {
+  let database: Database.Database;
+  let store: AgentRunStore;
+
+  beforeEach(() => {
+    database = new Database(':memory:');
+    database.exec('CREATE TABLE sessions (id TEXT PRIMARY KEY)');
+    database.prepare('INSERT INTO sessions (id) VALUES (?)').run('session-1');
+    store = new AgentRunStore(database);
+  });
+
+  afterEach(() => database.close());
+
+  it('rejects a worker completion claim, repairs the gap, and completes only after verification', async () => {
+    const worker = vi
+      .fn()
+      .mockResolvedValueOnce({
+        output: '全部完成，可以直接交付。',
+        summary: '执行者宣称完成',
+        evidence: [],
+        tokensUsed: 100,
+      })
+      .mockResolvedValueOnce({
+        output: '已真实运行测试并修复。',
+        summary: '完成返工',
+        evidence: [
+          {
+            kind: 'test_result' as const,
+            summary: '测试通过',
+            source: 'npm test',
+            passed: true,
+          },
+        ],
+        tokensUsed: 150,
+      });
+    const verifier = vi
+      .fn()
+      .mockResolvedValueOnce(verdict(false, ['缺少真实测试输出']))
+      .mockResolvedValueOnce(verdict(true));
+
+    const orchestrator = new GoalOrchestrator({
+      store,
+      planner: async () => plan(),
+      worker,
+      verifier,
+      strategist: async () => strategy(),
+    });
+
+    const result = await orchestrator.run({
+      sessionId: 'session-1',
+      objective: '实现并真实测试目标运行时',
+      name: '目标运行时',
+    });
+
+    expect(result.status).toBe('completed');
+    expect(result.workerRounds).toBe(2);
+    expect(result.verifierRounds).toBe(2);
+    expect(worker).toHaveBeenCalledTimes(2);
+    expect(worker.mock.calls[1][0].gaps[0].summary).toBe('缺少真实测试输出');
+    expect(store.listGoalEvidence(result.id)).toMatchObject([
+      { kind: 'test_result', source: 'npm test', passed: true },
+    ]);
+    expect(store.listGoalEvents(result.id).map((event) => event.type)).toContain(
+      'verification_rejected'
+    );
+  });
+
+  it('does not accept a passing verdict that skipped a required criterion', async () => {
+    const orchestrator = new GoalOrchestrator({
+      store,
+      planner: async () => plan(),
+      worker: async () => ({
+        output: 'done',
+        summary: 'done',
+        evidence: [],
+        tokensUsed: 10,
+      }),
+      verifier: async () => ({
+        passed: true,
+        summary: '只检查了部分内容',
+        gaps: [],
+        checkedCriterionIds: [],
+      }),
+      strategist: async () => strategy(),
+    });
+
+    const result = await orchestrator.run({
+      sessionId: 'session-1',
+      objective: '必须真实测试',
+      name: '不可假通过',
+      maxWorkerRounds: 1,
+      maxVerifierRounds: 1,
+    });
+
+    expect(result.status).toBe('budget_limited');
+    expect(result.gaps[0].summary).toMatch(/未检查/);
+  });
+
+  it('triggers a strategy reframe after the same gap repeats', async () => {
+    const strategist = vi.fn(async () => strategy());
+    const orchestrator = new GoalOrchestrator({
+      store,
+      planner: async () => plan(),
+      worker: async () => ({
+        output: '尝试完成',
+        summary: '仍未解决',
+        evidence: [],
+        tokensUsed: 10,
+      }),
+      verifier: async () => verdict(false, ['Electron 仍未真实启动']),
+      strategist,
+      strategyThreshold: 2,
+    });
+
+    const result = await orchestrator.run({
+      sessionId: 'session-1',
+      objective: '启动 Electron',
+      name: '启动验证',
+      maxWorkerRounds: 2,
+      maxVerifierRounds: 2,
+    });
+
+    expect(strategist).toHaveBeenCalledTimes(1);
+    expect(result.strategy?.changedApproach).toEqual(['改用真实入口验证']);
+    expect(result.status).toBe('budget_limited');
+  });
+
+  it('stops before another worker write when the user cancels', async () => {
+    let goalId = '';
+    const worker = vi.fn(async ({ goal }: { goal: { id: string } }) => {
+      goalId = goal.id;
+      store.transitionGoal(goal.id, 'cancelled');
+      return { output: 'cancelled', summary: 'cancelled', evidence: [], tokensUsed: 0 };
+    });
+    const verifier = vi.fn(async () => verdict(true));
+    const orchestrator = new GoalOrchestrator({
+      store,
+      planner: async () => plan(),
+      worker,
+      verifier,
+      strategist: async () => strategy(),
+    });
+
+    const result = await orchestrator.run({
+      sessionId: 'session-1',
+      objective: '可取消目标',
+      name: '取消目标',
+    });
+
+    expect(goalId).toBe(result.id);
+    expect(result.status).toBe('cancelled');
+    expect(worker).toHaveBeenCalledTimes(1);
+    expect(verifier).not.toHaveBeenCalled();
+  });
+});
+
+function plan(): GoalPlan {
+  return {
+    title: '真实交付计划',
+    summary: '以真实入口和测试验收',
+    steps: [
+      {
+        id: 'implement',
+        description: '实现功能',
+        criterionIds: ['tests'],
+        status: 'pending',
+      },
+    ],
+    criteria: [
+      {
+        id: 'tests',
+        description: '实际运行测试并通过',
+        kind: 'required',
+        evidenceRequired: ['真实命令及退出码'],
+      },
+    ],
+    deviations: [],
+  };
+}
+
+function verdict(passed: boolean, gaps: string[] = []): GoalVerifierVerdict {
+  return {
+    passed,
+    summary: passed ? '验收通过' : '验收不通过',
+    checkedCriterionIds: ['tests'],
+    gaps: gaps.map((summary) => ({
+      criterionId: 'tests',
+      summary,
+      evidence: [],
+      severity: 'blocking',
+    })),
+  };
+}
+
+function strategy(): GoalStrategy {
+  return {
+    reason: '同一缺口重复',
+    changedApproach: ['改用真实入口验证'],
+    nextActions: ['启动应用并记录结果'],
+  };
+}
