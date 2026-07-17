@@ -21,4 +21,16 @@ describe('Windows packaging native module guardrails', () => {
     expect(script).toContain('--smoke-test');
     expect(script).toContain('better-sqlite3');
   });
+
+  it('restores better-sqlite3 for the Node test runtime after packaging exits', () => {
+    const exitHandlerStart = script.indexOf("child.on('exit'");
+    const errorHandlerStart = script.indexOf("child.on('error'");
+    const exitHandler = script.slice(exitHandlerStart, errorHandlerStart);
+
+    expect(exitHandlerStart).toBeGreaterThanOrEqual(0);
+    expect(errorHandlerStart).toBeGreaterThan(exitHandlerStart);
+    expect(exitHandler).toContain('finally');
+    expect(exitHandler).toContain('restoreNodeNativeModules(env)');
+    expect(script).toContain("['rebuild', 'better-sqlite3']");
+  });
 });
