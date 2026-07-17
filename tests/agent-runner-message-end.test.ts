@@ -3,12 +3,41 @@ import { describe, expect, it } from 'vitest';
 import {
   buildTerminalErrorEmissionDetails,
   buildTerminalErrorMessage,
+  collectFinalToolTraceInputs,
   resolveAbortDisposition,
   resolveAssistantStreamErrorText,
   resolveMessageEndPayload,
   shouldPreserveExistingTrace,
   toUserFacingErrorText,
 } from '../src/main/claude/agent-runner-message-end';
+
+describe('collectFinalToolTraceInputs', () => {
+  it('recovers complete tool arguments from the final assistant message', () => {
+    expect(
+      collectFinalToolTraceInputs([
+        { type: 'text', text: 'running' },
+        {
+          type: 'toolCall',
+          id: 'call-1',
+          name: 'bash',
+          arguments: { command: 'npx vitest run tests/goal-state-machine.test.ts', timeout: 120 },
+        },
+      ])
+    ).toEqual([
+      {
+        id: 'call-1',
+        toolInput: {
+          command: 'npx vitest run tests/goal-state-machine.test.ts',
+          timeout: 120,
+        },
+      },
+    ]);
+  });
+
+  it('ignores incomplete streamed tool blocks without final arguments', () => {
+    expect(collectFinalToolTraceInputs([{ type: 'toolCall', id: 'call-1' }])).toEqual([]);
+  });
+});
 
 describe('resolveMessageEndPayload', () => {
   it('falls back to accumulated streamed text when message_end content is empty', () => {

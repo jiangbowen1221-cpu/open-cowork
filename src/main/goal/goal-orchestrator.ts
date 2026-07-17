@@ -91,6 +91,17 @@ export interface RunGoalInput {
 
 export function expectedGoalEvidenceKinds(text: string): GoalEvidenceKind[] {
   const kinds = new Set<GoalEvidenceKind>();
+  const responseCriterion =
+    /(?:\u56de\u590d|\u7b54\u590d|\u786e\u8ba4\u6d88\u606f|\u6700\u7ec8\u7b54\u590d|assistant response|final answer|reply)/i.test(
+      text
+    );
+  const explicitTestEvidence =
+    /(?:\u6d4b\u8bd5(?:\u7ed3\u679c|\u8f93\u51fa|\u547d\u4ee4|\u7528\u4f8b)|\u9000\u51fa\u7801|test (?:result|output|command|case)|exit code|vitest|lint|typecheck)/i.test(
+      text
+    );
+  if (responseCriterion && !explicitTestEvidence) {
+    return ['runtime_trace'];
+  }
   if (/(测试|test|vitest|lint|typecheck|退出码|命令结果)/i.test(text)) {
     kinds.add('test_result');
   }

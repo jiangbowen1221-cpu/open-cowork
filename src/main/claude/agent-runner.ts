@@ -61,6 +61,7 @@ import { normalizeOpenAICompatibleBaseUrl } from '../config/auth-utils';
 import {
   buildTerminalErrorEmissionDetails,
   buildTerminalErrorMessage,
+  collectFinalToolTraceInputs,
   resolveAbortDisposition,
   resolveAssistantStreamErrorText,
   resolveMessageEndPayload,
@@ -2742,6 +2743,13 @@ This is an isolated sandbox environment. Use ${VIRTUAL_WORKSPACE_PATH} as the ro
               if (resolvedPayload.errorText) {
                 emitTerminalError(resolvedPayload.errorText, { includePartialText: true });
                 break;
+              }
+              for (const finalToolInput of collectFinalToolTraceInputs(
+                resolvedPayload.effectiveContent
+              )) {
+                this.sendTraceUpdate(session.id, finalToolInput.id, {
+                  toolInput: finalToolInput.toolInput,
+                });
               }
               if (resolvedPayload.shouldEmitMessage) {
                 const contentBlocks: ContentBlock[] = [];

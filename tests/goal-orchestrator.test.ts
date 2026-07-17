@@ -2,6 +2,7 @@ import Database from 'better-sqlite3';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import {
+  expectedGoalEvidenceKinds,
   GoalOrchestrator,
   validateGoalPlan,
   type GoalWorkerResult,
@@ -22,6 +23,14 @@ describe('GoalOrchestrator', () => {
   });
 
   afterEach(() => database.close());
+
+  it('treats a reply required after tests as response evidence, not another test result', () => {
+    expect(
+      expectedGoalEvidenceKinds(
+        "在测试通过后，系统必须回复确认消息 '长期目标链路正常'。回复内容完全等于该文本。"
+      )
+    ).toEqual(['runtime_trace']);
+  });
 
   it('rejects overlapping locators that could bind one command to two criteria', () => {
     expect(() =>

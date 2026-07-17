@@ -40,6 +40,37 @@ export interface AbortDispositionFlags {
 
 export type AbortDisposition = 'timeout' | 'loop_guard' | 'stream_error' | 'user';
 
+export interface FinalToolTraceInput {
+  id: string;
+  toolInput: Record<string, unknown>;
+}
+
+export function collectFinalToolTraceInputs(content: readonly unknown[]): FinalToolTraceInput[] {
+  return content.flatMap((block) => {
+    if (!block || typeof block !== 'object') return [];
+    const candidate = block as {
+      type?: unknown;
+      id?: unknown;
+      arguments?: unknown;
+    };
+    if (
+      candidate.type !== 'toolCall' ||
+      typeof candidate.id !== 'string' ||
+      !candidate.arguments ||
+      typeof candidate.arguments !== 'object' ||
+      Array.isArray(candidate.arguments)
+    ) {
+      return [];
+    }
+    return [
+      {
+        id: candidate.id,
+        toolInput: candidate.arguments as Record<string, unknown>,
+      },
+    ];
+  });
+}
+
 export function toUserFacingErrorText(errorText: string): string {
   const lower = errorText.toLowerCase();
   if (lower.includes('first_response_timeout')) {
