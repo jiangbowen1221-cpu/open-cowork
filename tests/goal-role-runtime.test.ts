@@ -94,9 +94,9 @@ describe('goal role runtime', () => {
       criteria: [
         {
           id: 'criterion-1',
-          description: '最终回复必须完整包含指定文字',
+          description: '结果质量必须足够好',
           kind: 'required',
-          evidenceRequired: ['检查最终回复'],
+          evidenceRequired: ['人工主观判断'],
         },
       ],
     };
@@ -118,7 +118,7 @@ describe('goal role runtime', () => {
     });
 
     await expect(
-      runtime.planner({ objective: '固定回复任务', goal: {} as never })
+      runtime.planner({ objective: '质量改进任务', goal: {} as never })
     ).resolves.toMatchObject({ title: '计划' });
     expect(runOneShot).toHaveBeenCalledTimes(2);
     expect(runOneShot.mock.calls[1][0]).toContain('must name an auditable evidence type');
