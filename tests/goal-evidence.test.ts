@@ -92,9 +92,46 @@ describe('goal evidence and safe checkpoints', () => {
         kind: 'test_result',
         passed: false,
         source: 'npm run build',
-        metadata: { exitCode: 1, sideEffecting: false, idempotent: true },
+        metadata: { exitCode: 1, sideEffecting: true, idempotent: false },
       },
     ]);
+  });
+
+  it('does not treat a successful zero-failure summary as failed evidence', () => {
+    const evidence = collectGoalEvidenceFromTrace([
+      {
+        id: 'zero-failed',
+        type: 'tool_call',
+        status: 'completed',
+        title: 'Run tests',
+        toolName: 'bash',
+        toolInput: { command: 'npx vitest run' },
+        toolOutput: 'Test Files 203 passed\nTests 0 failed | 1191 passed | 8 skipped',
+        timestamp: 3,
+      },
+    ]);
+
+    expect(evidence).toMatchObject([
+      {
+        kind: 'test_result',
+        passed: false,
+        metadata: { exitCode: 0, skipped: true, sideEffecting: false, idempotent: true },
+      },
+    ]);
+
+    const withoutSkippedSummary = collectGoalEvidenceFromTrace([
+      {
+        id: 'zero-failed-clean',
+        type: 'tool_call',
+        status: 'completed',
+        title: 'Run tests',
+        toolName: 'bash',
+        toolInput: { command: 'npx vitest run' },
+        toolOutput: 'Tests 0 failed | 1191 passed',
+        timestamp: 4,
+      },
+    ]);
+    expect(withoutSkippedSummary[0]).toMatchObject({ passed: true, metadata: { exitCode: 0 } });
   });
 
   it('marks unknown write operations as side-effecting and unsafe to replay automatically', () => {
@@ -123,7 +160,7 @@ describe('goal evidence and safe checkpoints', () => {
     ]);
   });
 
-  it('records every real evidence kind produced by one combined validation command', () => {
+  it('records a successful startup process as neutral until visual verification exists', () => {
     const evidence = collectGoalEvidenceFromTrace([
       {
         id: 'combined-validation',
@@ -140,9 +177,72 @@ describe('goal evidence and safe checkpoints', () => {
     expect(evidence).toEqual(
       expect.arrayContaining([
         expect.objectContaining({ kind: 'test_result', passed: true }),
-        expect.objectContaining({ kind: 'startup_result', passed: true }),
+        expect.objectContaining({ kind: 'startup_result', passed: undefined }),
       ])
     );
+  });
+
+  it('accepts startup evidence only from real GUI vision with a screenshot', async () => {
+    const root = await mkdtemp(join(tmpdir(), 'aladdin-visual-evidence-'));
+    roots.push(root);
+    const screenshotPath = join(root, 'aladdin-visible.png');
+    await writeFile(screenshotPath, 'real screenshot bytes', 'utf8');
+    const evidence = collectGoalEvidenceFromTrace([
+      {
+        id: 'visible-renderer',
+        type: 'tool_call',
+        status: 'completed',
+        title: 'Inspect Aladdin renderer',
+        toolName: 'gui_verify_vision',
+        toolInput: { question: '阿拉丁智能系统主界面是否可见且没有黑屏？' },
+        toolOutput: JSON.stringify({
+          success: true,
+          question: '阿拉丁智能系统主界面是否可见且没有黑屏？',
+          answer: '主界面内容清晰可见，没有黑屏。',
+          operationSuccess: true,
+          screenshot_path: screenshotPath,
+        }),
+        timestamp: 4,
+      },
+    ]);
+
+    expect(evidence).toMatchObject([
+      {
+        kind: 'startup_result',
+        passed: true,
+        metadata: {
+          rendererVisible: true,
+          blackScreen: false,
+          visualVerifier: 'gui_verify_vision',
+          screenshotPath,
+          screenshotExists: true,
+          screenshotHash: expect.stringMatching(/^[a-f0-9]{64}$/),
+        },
+      },
+    ]);
+  });
+
+  it('does not infer a non-black renderer from an ambiguous visual question', () => {
+    const evidence = collectGoalEvidenceFromTrace([
+      {
+        id: 'ambiguous-renderer',
+        type: 'tool_call',
+        status: 'completed',
+        title: 'Inspect Aladdin renderer',
+        toolName: 'gui_verify_vision',
+        toolInput: { question: '阿拉丁智能系统主界面是否可见，是否黑屏？' },
+        toolOutput: JSON.stringify({
+          success: true,
+          question: '阿拉丁智能系统主界面是否可见，是否黑屏？',
+          answer: '已完成检查。',
+          operationSuccess: true,
+          screenshot_path: 'C:/evidence/ambiguous.png',
+        }),
+        timestamp: 5,
+      },
+    ]);
+
+    expect(evidence).toMatchObject([{ kind: 'startup_result', passed: false }]);
   });
 
   it('turns a successful filesystem existence check into artifact evidence', () => {

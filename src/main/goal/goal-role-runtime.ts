@@ -63,7 +63,7 @@ export function createGoalRoleRuntime(dependencies: GoalRoleRuntimeDependencies)
   return {
     planner: async (request: GoalPlannerRequest) => {
       return runStructuredRole({
-        prompt: buildGoalPlannerPrompt(request.objective),
+        prompt: buildGoalPlannerPrompt(request.objective, request.replan),
         systemPrompt:
           '你是阿拉丁智能系统的目标计划器。只制定可执行、可验证且不缩小用户范围的计划。',
         options: { temperature: 0.1, maxTokens: 4_000, signal: request.signal },

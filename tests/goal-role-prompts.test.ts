@@ -74,6 +74,8 @@ describe('goal role prompts', () => {
     expect(buildGoalPlannerPrompt('完成系统改造')).toContain(
       '测试结果、启动结果、产物存在性、Git 差异、变更文件或运行轨迹'
     );
+    expect(buildGoalPlannerPrompt('完成系统改造')).toContain('唯一的具体命令或文件路径');
+    expect(buildGoalPlannerPrompt('完成系统改造')).toContain('gui_verify_vision');
     expect(
       buildGoalStrategistPrompt({
         objective: '完成系统改造',

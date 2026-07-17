@@ -121,13 +121,30 @@ export function parseGoalStrategyResponse(text: string): GoalStrategy {
   return strategy;
 }
 
-export function buildGoalPlannerPrompt(objective: string): string {
+export function buildGoalPlannerPrompt(
+  objective: string,
+  replan?: { planBaseline: GoalPlan; currentPlan: GoalPlan; gaps: GoalGap[] }
+): string {
+  const replanContext = replan
+    ? `
+
+这是一次因重复失败触发的真实重新规划。必须改变执行步骤，但不得删除或弱化不可变验收基线。
+
+不可变验收基线：
+${JSON.stringify(replan.planBaseline, null, 2)}
+
+当前计划：
+${JSON.stringify(replan.currentPlan, null, 2)}
+
+触发重新规划的真实缺口：
+${JSON.stringify(replan.gaps, null, 2)}`
+    : '';
   return `你是阿拉丁智能系统的目标计划器。请严格保留用户原始目标，不得缩小范围。
 
 原始目标：
-${objective}
+${objective}${replanContext}
 
-生成少量、具体、可验证的步骤和验收标准。区分 required 与 supporting；可启动程序必须包含真实入口启动检查，界面必须包含结构测试和真实视觉验收。每个 required 标准的 description 或 evidenceRequired 必须明确写出至少一种可审计证据：测试结果、启动结果、产物存在性、Git 差异、变更文件或运行轨迹，不能只写“确认正确”“符合要求”等模糊表述。首次结果将成为不可变验收基线，后续不得静默删除或弱化标准。
+生成少量、具体、可验证的步骤和验收标准。区分 required 与 supporting；可启动程序必须包含真实入口启动检查，界面必须包含结构测试和真实视觉验收。界面启动验收必须同时包含真实启动命令，以及通过 gui_verify_vision 取得截图并确认阿拉丁界面可见且没有黑屏；只有进程退出码不能证明界面可用。每个 required 标准的 description 或 evidenceRequired 必须明确写出至少一种可审计证据：测试结果、启动结果、产物存在性、Git 差异、变更文件或运行轨迹，不能只写“确认正确”“符合要求”等模糊表述。当多个 required 标准需要同一种证据类型时，每个标准还必须写出唯一的具体命令或文件路径，保证真实证据可以准确归属。首次结果将成为不可变验收基线，后续不得静默删除或弱化标准。
 
 只输出 JSON：{"title":"","summary":"","steps":[{"id":"","description":"","criterionIds":[""],"status":"pending"}],"criteria":[{"id":"","description":"","kind":"required","evidenceRequired":[""]}],"deviations":[]}`;
 }

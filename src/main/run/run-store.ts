@@ -55,6 +55,7 @@ interface AgentGoalRow {
   root_run_id: string | null;
   parent_goal_id: string | null;
   recovery_goal_id: string | null;
+  evidence_epoch: number;
   objective: string;
   name: string;
   status: GoalStatus;
@@ -84,6 +85,7 @@ interface GoalEvidenceRow {
   goal_id: string;
   kind: GoalEvidenceKind;
   criterion_ids_json: string;
+  evidence_epoch: number;
   summary: string;
   source: string;
   hash: string | null;
@@ -280,6 +282,7 @@ export function ensureAgentRunSchema(database: Database.Database): void {
       root_run_id TEXT,
       parent_goal_id TEXT,
       recovery_goal_id TEXT,
+      evidence_epoch INTEGER NOT NULL DEFAULT 0,
       objective TEXT NOT NULL,
       name TEXT NOT NULL,
       status TEXT NOT NULL,
@@ -325,6 +328,7 @@ export function ensureAgentRunSchema(database: Database.Database): void {
       goal_id TEXT NOT NULL,
       kind TEXT NOT NULL,
       criterion_ids_json TEXT NOT NULL DEFAULT '[]',
+      evidence_epoch INTEGER NOT NULL DEFAULT 0,
       summary TEXT NOT NULL,
       source TEXT NOT NULL,
       hash TEXT,
@@ -336,9 +340,21 @@ export function ensureAgentRunSchema(database: Database.Database): void {
   `);
 
   try {
-    database.exec("ALTER TABLE goal_evidence ADD COLUMN criterion_ids_json TEXT NOT NULL DEFAULT '[]'");
+    database.exec(
+      "ALTER TABLE goal_evidence ADD COLUMN criterion_ids_json TEXT NOT NULL DEFAULT '[]'"
+    );
   } catch {
     // Existing or newly-created databases already contain the compatible column.
+  }
+  for (const statement of [
+    'ALTER TABLE agent_goals ADD COLUMN evidence_epoch INTEGER NOT NULL DEFAULT 0',
+    'ALTER TABLE goal_evidence ADD COLUMN evidence_epoch INTEGER NOT NULL DEFAULT 0',
+  ]) {
+    try {
+      database.exec(statement);
+    } catch {
+      // Existing or newly-created databases already contain the compatible column.
+    }
   }
 
   database.exec(`
@@ -632,12 +648,12 @@ export class AgentRunStore {
       .prepare(
         `INSERT INTO agent_goals (
           id, session_id, root_run_id, parent_goal_id, recovery_goal_id,
-          objective, name, status, phase, current_plan_json, plan_baseline_json,
+          evidence_epoch, objective, name, status, phase, current_plan_json, plan_baseline_json,
           worker_rounds, verifier_rounds, gaps_json, gap_fingerprint, stall_count,
           strategy_json, token_limit, tokens_used, time_limit_ms, elapsed_ms,
           max_worker_rounds, max_verifier_rounds, current_action,
           created_at, updated_at, completed_at
-        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
       )
       .run(
         id,
@@ -645,6 +661,7 @@ export class AgentRunStore {
         input.rootRunId ?? null,
         input.parentGoalId ?? null,
         input.recoveryGoalId ?? null,
+        0,
         input.objective,
         input.name,
         'active',
@@ -732,6 +749,40 @@ export class AgentRunStore {
       from: existing.status,
       to: status,
       phase: update.phase ?? existing.phase,
+    });
+    return this.getGoal(id) as GoalRecord;
+  }
+
+  claimGoalForResume(id: string, update: GoalTransitionUpdate = {}): GoalRecord {
+    const existing = this.getGoal(id);
+    if (!existing) throw new Error(`Goal not found: ${id}`);
+    if (!['paused', 'interrupted', 'blocked', 'budget_limited'].includes(existing.status)) {
+      throw new Error(`Goal ${id} is not resumable from status ${existing.status}.`);
+    }
+    assertGoalTransition(existing.status, 'executing');
+    const now = Date.now();
+    const result = this.database
+      .prepare(
+        `UPDATE agent_goals
+         SET status = 'executing', phase = ?, current_action = ?,
+             evidence_epoch = evidence_epoch + 1, updated_at = ?
+         WHERE id = ? AND status = ?`
+      )
+      .run(
+        update.phase ?? 'execution',
+        update.currentAction === undefined
+          ? (existing.currentAction ?? null)
+          : update.currentAction,
+        now,
+        id,
+        existing.status
+      );
+    if (result.changes !== 1) {
+      throw new Error(`Goal ${id} is not resumable because another request already claimed it.`);
+    }
+    this.addGoalEvent(id, 'goal_resume_claimed', {
+      from: existing.status,
+      evidenceEpoch: existing.evidenceEpoch + 1,
     });
     return this.getGoal(id) as GoalRecord;
   }
@@ -848,7 +899,8 @@ export class AgentRunStore {
   }
 
   addGoalEvidence(goalId: string, input: AddGoalEvidenceInput): GoalEvidence {
-    if (!this.getGoal(goalId)) throw new Error(`Goal not found: ${goalId}`);
+    const goal = this.getGoal(goalId);
+    if (!goal) throw new Error(`Goal not found: ${goalId}`);
     const row: GoalEvidenceRow = {
       id: randomUUID(),
       goal_id: goalId,
@@ -856,6 +908,7 @@ export class AgentRunStore {
       criterion_ids_json: JSON.stringify(
         [...new Set(input.criterionIds || [])].filter((id) => typeof id === 'string' && id.trim())
       ),
+      evidence_epoch: goal.evidenceEpoch,
       summary: input.summary,
       source: input.source,
       hash: input.hash ?? null,
@@ -866,14 +919,16 @@ export class AgentRunStore {
     this.database
       .prepare(
         `INSERT INTO goal_evidence (
-          id, goal_id, kind, criterion_ids_json, summary, source, hash, passed, metadata_json, created_at
-        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+          id, goal_id, kind, criterion_ids_json, evidence_epoch,
+          summary, source, hash, passed, metadata_json, created_at
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
       )
       .run(
         row.id,
         row.goal_id,
         row.kind,
         row.criterion_ids_json,
+        row.evidence_epoch,
         row.summary,
         row.source,
         row.hash,
@@ -884,14 +939,23 @@ export class AgentRunStore {
     return this.mapGoalEvidence(row);
   }
 
-  listGoalEvidence(goalId: string): GoalEvidence[] {
-    const rows = this.database
-      .prepare(
-        `SELECT * FROM goal_evidence
-         WHERE goal_id = ?
-         ORDER BY created_at ASC, rowid ASC`
-      )
-      .all(goalId) as GoalEvidenceRow[];
+  listGoalEvidence(goalId: string, options: { evidenceEpoch?: number } = {}): GoalEvidence[] {
+    const rows =
+      options.evidenceEpoch === undefined
+        ? (this.database
+            .prepare(
+              `SELECT * FROM goal_evidence
+               WHERE goal_id = ?
+               ORDER BY created_at ASC, rowid ASC`
+            )
+            .all(goalId) as GoalEvidenceRow[])
+        : (this.database
+            .prepare(
+              `SELECT * FROM goal_evidence
+               WHERE goal_id = ? AND evidence_epoch = ?
+               ORDER BY created_at ASC, rowid ASC`
+            )
+            .all(goalId, options.evidenceEpoch) as GoalEvidenceRow[]);
     return rows.map((row) => this.mapGoalEvidence(row));
   }
 
@@ -977,6 +1041,7 @@ export class AgentRunStore {
       rootRunId: row.root_run_id ?? undefined,
       parentGoalId: row.parent_goal_id ?? undefined,
       recoveryGoalId: row.recovery_goal_id ?? undefined,
+      evidenceEpoch: row.evidence_epoch,
       objective: row.objective,
       name: row.name,
       status: row.status,
@@ -1007,6 +1072,7 @@ export class AgentRunStore {
   private mapGoalEvidence(row: GoalEvidenceRow): GoalEvidence {
     return {
       id: row.id,
+      evidenceEpoch: row.evidence_epoch,
       kind: row.kind,
       criterionIds: parseJson<string[]>(row.criterion_ids_json, []),
       summary: row.summary,

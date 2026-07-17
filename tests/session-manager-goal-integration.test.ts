@@ -30,6 +30,12 @@ const runtime = vi.hoisted(() => ({
   workerResolvers: new Map<string, () => void>(),
   cancelledSessions: new Set<string>(),
   onWorkerRelease: undefined as undefined | ((cancelled: boolean) => void),
+  blockWorkspaceCapture: false,
+  workspaceCaptureStarted: false,
+  releaseWorkspaceCapture: undefined as undefined | (() => void),
+  emitValidationEvidence: true,
+  onCompaction: undefined as undefined | (() => void),
+  visualScreenshotPath: '',
 }));
 
 vi.mock('electron', () => ({
@@ -118,6 +124,25 @@ vi.mock('../src/main/goal/goal-role-runtime', () => ({
   }),
 }));
 
+vi.mock('../src/main/goal/goal-evidence', async () => {
+  const actual = await vi.importActual<typeof import('../src/main/goal/goal-evidence')>(
+    '../src/main/goal/goal-evidence'
+  );
+  return {
+    ...actual,
+    captureWorkspaceGitState: async (root: string) => {
+      if (runtime.blockWorkspaceCapture) {
+        runtime.blockWorkspaceCapture = false;
+        runtime.workspaceCaptureStarted = true;
+        await new Promise<void>((resolve) => {
+          runtime.releaseWorkspaceCapture = resolve;
+        });
+      }
+      return actual.captureWorkspaceGitState(root);
+    },
+  };
+});
+
 vi.mock('../src/main/claude/agent-runner', () => ({
   ClaudeAgentRunner: class {
     constructor(
@@ -142,6 +167,7 @@ vi.mock('../src/main/claude/agent-runner', () => ({
       }
       if (runtime.emitCompactionOnce) {
         runtime.emitCompactionOnce = false;
+        runtime.onCompaction?.();
         this.options.sendToRenderer({
           type: 'trace.step',
           payload: {
@@ -156,22 +182,46 @@ vi.mock('../src/main/claude/agent-runner', () => ({
           },
         });
       }
-      this.options.sendToRenderer({
-        type: 'trace.step',
-        payload: {
-          sessionId: session.id,
-          step: {
-            id: `validation-${runtime.workerCalls.length}`,
-            type: 'tool_call',
-            status: 'completed',
-            title: 'Typecheck and launch Electron',
-            toolName: 'bash',
-            toolInput: { command: 'npm run typecheck && npm run dev:desktop' },
-            toolOutput: 'typecheck passed\nElectron window ready',
-            timestamp: Date.now(),
+      if (runtime.emitValidationEvidence) {
+        this.options.sendToRenderer({
+          type: 'trace.step',
+          payload: {
+            sessionId: session.id,
+            step: {
+              id: `validation-${runtime.workerCalls.length}`,
+              type: 'tool_call',
+              status: 'completed',
+              title: 'Typecheck and launch Electron',
+              toolName: 'bash',
+              toolInput: { command: 'npm run typecheck && npm run dev:desktop' },
+              toolOutput: 'typecheck passed\nElectron process started',
+              timestamp: Date.now(),
+            },
           },
-        },
-      });
+        });
+        this.options.sendToRenderer({
+          type: 'trace.step',
+          payload: {
+            sessionId: session.id,
+            step: {
+              id: `visual-validation-${runtime.workerCalls.length}`,
+              type: 'tool_call',
+              status: 'completed',
+              title: 'Verify Aladdin renderer',
+              toolName: 'gui_verify_vision',
+              toolInput: { question: '阿拉丁智能系统主界面是否可见且没有黑屏？' },
+              toolOutput: JSON.stringify({
+                success: true,
+                question: '阿拉丁智能系统主界面是否可见且没有黑屏？',
+                answer: '主界面内容清晰可见，没有黑屏。',
+                operationSuccess: true,
+                screenshot_path: runtime.visualScreenshotPath,
+              }),
+              timestamp: Date.now(),
+            },
+          },
+        });
+      }
       this.options.saveMessage({
         id: `assistant-${runtime.workerCalls.length}`,
         sessionId: session.id,
@@ -208,6 +258,13 @@ describe('SessionManager goal-mode integration', () => {
     runtime.workerResolvers.clear();
     runtime.cancelledSessions.clear();
     runtime.onWorkerRelease = undefined;
+    runtime.blockWorkspaceCapture = false;
+    runtime.workspaceCaptureStarted = false;
+    runtime.releaseWorkspaceCapture = undefined;
+    runtime.emitValidationEvidence = true;
+    runtime.onCompaction = undefined;
+    runtime.visualScreenshotPath = path.join(root, 'aladdin-visible.png');
+    fs.writeFileSync(runtime.visualScreenshotPath, 'real screenshot bytes', 'utf8');
   });
 
   afterEach(() => {
@@ -372,6 +429,10 @@ describe('SessionManager goal-mode integration', () => {
       ]),
     };
     const manager = new SessionManager(db, vi.fn(), undefined, undefined, skillsManager as never);
+    runtime.onCompaction = () => {
+      db.raw.prepare('DELETE FROM messages').run();
+      (manager as unknown as { messageCache: Map<string, Message[]> }).messageCache.clear();
+    };
     const objective = '压缩上下文后继续完成客户经营报告并真实启动验证';
 
     const session = await manager.startSession(
@@ -398,6 +459,11 @@ describe('SessionManager goal-mode integration', () => {
     expect(runtime.workerCalls[1].session.specializedSkill?.id).toBe('global-customer-report');
     expect(runtime.workerCalls[0].prompt).toContain(objective);
     expect(runtime.workerCalls[1].prompt).toContain(objective);
+    expect(
+      runtime.workerCalls[1].existingMessages.some((message) =>
+        message.content.some((block) => block.type === 'text' && block.text.includes(objective))
+      )
+    ).toBe(false);
     expect(runtime.workerCalls[1].prompt).toContain('真实入口集成验收');
     expect(runtime.workerCalls[1].prompt).toContain('压缩后继续补齐最终启动证据');
   });
@@ -441,6 +507,40 @@ describe('SessionManager goal-mode integration', () => {
     });
     expect(runtime.cancelledSessions.has(session.id)).toBe(true);
     expect(fs.existsSync(lateWrite)).toBe(false);
+  });
+
+  it('does not start the agent when cancellation happens during checkpoint capture', async () => {
+    const workspace = path.join(root, 'cancel-during-checkpoint');
+    fs.mkdirSync(workspace, { recursive: true });
+    runtime.blockWorkspaceCapture = true;
+    const db = initDatabase();
+    const manager = new SessionManager(db, vi.fn());
+
+    const session = await manager.startSession(
+      '检查点期间取消',
+      '检查点期间取消后不能启动工作模型',
+      workspace,
+      ['read', 'write', 'bash'],
+      undefined,
+      true,
+      undefined,
+      'goal'
+    );
+
+    await vi.waitFor(() => expect(runtime.workspaceCaptureStarted).toBe(true));
+    const store = new AgentRunStore(db.raw);
+    const goal = store.getLatestGoalBySession(session.id);
+    expect(goal?.status).toBe('executing');
+    manager.cancelGoal(goal!.id);
+    runtime.releaseWorkspaceCapture?.();
+
+    await vi.waitFor(() => expect(store.getGoal(goal!.id)?.status).toBe('cancelled'));
+    await vi.waitFor(() => expect(db.sessions.get(session.id)?.status).toBe('idle'), {
+      timeout: 5_000,
+      interval: 20,
+    });
+    expect(runtime.workerCalls).toHaveLength(0);
+    expect(store.getLatestByGoal(goal!.id)).toBeUndefined();
   });
 
   it('recovers an in-flight persisted goal after restart and resumes the same immutable baseline', async () => {
@@ -545,5 +645,154 @@ describe('SessionManager goal-mode integration', () => {
     expect(resumeEvidence?.metadata?.resumeComparison).toMatchObject({
       changed: ['owned.txt'],
     });
+  });
+
+  it('requires fresh passing evidence after a persisted goal is resumed', async () => {
+    const workspace = path.join(root, 'fresh-evidence-workspace');
+    fs.mkdirSync(workspace, { recursive: true });
+    const db = initDatabase();
+    const now = Date.now();
+    db.sessions.create({
+      id: 'fresh-evidence-session',
+      title: '恢复后重新取证',
+      claude_session_id: null,
+      openai_thread_id: null,
+      status: 'idle',
+      cwd: workspace,
+      mounted_paths: JSON.stringify([{ virtual: '/mnt/workspace', real: workspace }]),
+      allowed_tools: JSON.stringify(['read', 'bash']),
+      memory_enabled: 1,
+      model: null,
+      mode: 'general',
+      agent_mode: 'goal',
+      specialized_skill_id: null,
+      specialized_skill_name: null,
+      specialized_skill_display_name: null,
+      created_at: now,
+      updated_at: now,
+    });
+    const store = new AgentRunStore(db.raw);
+    const goal = store.createGoal({
+      sessionId: 'fresh-evidence-session',
+      objective: '恢复后必须重新运行检查和启动验收',
+      name: '恢复后重新取证',
+      budget: { maxWorkerRounds: 1, maxVerifierRounds: 1 },
+    });
+    store.transitionGoal(goal.id, 'planning');
+    store.saveGoalPlan(
+      goal.id,
+      {
+        title: '恢复证据隔离计划',
+        summary: '旧的通过记录不能证明恢复后的工作区仍然正确',
+        steps: [
+          {
+            id: 'rerun-validation',
+            description: '重新运行检查和界面启动验收',
+            criterionIds: ['test-and-startup'],
+            status: 'pending',
+          },
+        ],
+        criteria: [
+          {
+            id: 'test-and-startup',
+            description: '实际运行检查并启动 Electron 界面',
+            kind: 'required',
+            evidenceRequired: ['真实测试命令结果', '真实启动输出'],
+          },
+        ],
+        deviations: [],
+      },
+      { freezeBaseline: true }
+    );
+    store.addGoalEvidence(goal.id, {
+      kind: 'test_result',
+      criterionIds: ['test-and-startup'],
+      summary: '恢复前测试通过',
+      source: 'npm run typecheck',
+      passed: true,
+      metadata: { exitCode: 0, skipped: false, output: '1 passed' },
+    });
+    store.addGoalEvidence(goal.id, {
+      kind: 'startup_result',
+      criterionIds: ['test-and-startup'],
+      summary: '恢复前界面启动通过',
+      source: 'npm run dev:desktop',
+      passed: true,
+      metadata: {
+        exitCode: 0,
+        skipped: false,
+        rendererVisible: true,
+        blackScreen: false,
+        visualVerifier: 'gui_verify_vision',
+        screenshotPath: runtime.visualScreenshotPath,
+        screenshotExists: true,
+        screenshotHash: 'prior-screenshot-hash',
+        output: 'GUI vision verified the Aladdin renderer',
+      },
+    });
+    store.transitionGoal(goal.id, 'executing');
+    runtime.emitValidationEvidence = false;
+
+    const manager = new SessionManager(db, vi.fn());
+    expect(store.getGoal(goal.id)?.status).toBe('interrupted');
+    expect(manager.resumeGoal(goal.id).evidenceEpoch).toBe(1);
+
+    await vi.waitFor(() => expect(store.getGoal(goal.id)?.status).toBe('budget_limited'), {
+      timeout: 5_000,
+      interval: 20,
+    });
+    expect(store.listGoalEvidence(goal.id, { evidenceEpoch: 1 }).some((item) => item.passed)).toBe(
+      false
+    );
+  });
+
+  it('does not leave a resumed goal executing when sandbox initialization fails', async () => {
+    const workspace = path.join(root, 'resume-sandbox-failure');
+    fs.mkdirSync(workspace, { recursive: true });
+    const db = initDatabase();
+    const now = Date.now();
+    db.sessions.create({
+      id: 'resume-sandbox-session',
+      title: '恢复沙箱失败',
+      claude_session_id: null,
+      openai_thread_id: null,
+      status: 'idle',
+      cwd: workspace,
+      mounted_paths: JSON.stringify([{ virtual: '/mnt/workspace', real: workspace }]),
+      allowed_tools: JSON.stringify(['read', 'bash']),
+      memory_enabled: 1,
+      model: null,
+      mode: 'general',
+      agent_mode: 'goal',
+      specialized_skill_id: null,
+      specialized_skill_name: null,
+      specialized_skill_display_name: null,
+      created_at: now,
+      updated_at: now,
+    });
+    const store = new AgentRunStore(db.raw);
+    const goal = store.createGoal({
+      sessionId: 'resume-sandbox-session',
+      objective: '沙箱失败时保存恢复状态',
+      name: '恢复沙箱失败',
+    });
+    store.transitionGoal(goal.id, 'planning');
+    store.transitionGoal(goal.id, 'executing');
+    const manager = new SessionManager(db, vi.fn());
+    expect(store.getGoal(goal.id)?.status).toBe('interrupted');
+    vi.spyOn(manager as never, 'ensureSandboxInitialized').mockRejectedValueOnce(
+      new Error('sandbox initialization failed')
+    );
+
+    manager.resumeGoal(goal.id);
+
+    await vi.waitFor(() => expect(store.getGoal(goal.id)?.status).not.toBe('executing'), {
+      timeout: 1_000,
+      interval: 20,
+    });
+    expect(store.getGoal(goal.id)?.status).toBe('blocked');
+    expect(store.listGoalEvents(goal.id).map((event) => event.type)).toContain(
+      'goal_resume_failed'
+    );
   });
 });

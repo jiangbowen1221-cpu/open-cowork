@@ -121,6 +121,12 @@ describe('ClaudeAgentRunner 驭马智能体 SDK integration', () => {
     expect(agentRunnerContent).not.toContain(": JSON.stringify(event.result || '');");
   });
 
+  it('keeps complete GUI verification metadata for goal startup evidence', () => {
+    expect(agentRunnerContent).toContain(
+      "event.toolName.includes('gui_verify_vision') ? 12_000 : 800"
+    );
+  });
+
   it('uses resolved model image capability instead of assuming all providers support images', () => {
     expect(agentRunnerContent).toContain(
       "const imageCapable = Array.isArray(piModel.input) && piModel.input.includes('image');"

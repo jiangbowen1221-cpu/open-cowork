@@ -195,6 +195,44 @@ describe('AgentRunStore goal persistence', () => {
     ]);
   });
 
+  it('starts a fresh evidence epoch for each claimed resume', () => {
+    const goal = store.createGoal({
+      sessionId: 'session-1',
+      objective: '恢复后重新验证真实产物',
+      name: '证据代次',
+    });
+    store.addGoalEvidence(goal.id, {
+      kind: 'artifact',
+      criterionIds: ['artifact'],
+      summary: '中断前产物存在',
+      source: 'dist/result.zip',
+      passed: true,
+      metadata: { exists: true },
+    });
+    store.transitionGoal(goal.id, 'planning');
+    store.transitionGoal(goal.id, 'executing');
+    store.recoverInterruptedGoals();
+
+    const resumed = store.claimGoalForResume(goal.id, {
+      phase: 'execution',
+      currentAction: '重新核验证据',
+    });
+    expect(resumed).toMatchObject({ status: 'executing', evidenceEpoch: 1 });
+    const fresh = store.addGoalEvidence(goal.id, {
+      kind: 'artifact',
+      criterionIds: ['artifact'],
+      summary: '恢复后产物重新确认存在',
+      source: 'dist/result.zip',
+      passed: true,
+      metadata: { exists: true },
+    });
+
+    expect(store.listGoalEvidence(goal.id).map((item) => item.evidenceEpoch)).toEqual([0, 1]);
+    expect(store.listGoalEvidence(goal.id, { evidenceEpoch: 1 })).toEqual([fresh]);
+    expect(() => store.claimGoalForResume(goal.id)).toThrow(/not resumable/i);
+    expect(store.getGoal(goal.id)?.evidenceEpoch).toBe(1);
+  });
+
   it('keeps the latest completed goal visible while active lookup excludes it', () => {
     const goal = store.createGoal({
       sessionId: 'session-1',

@@ -66,6 +66,7 @@ export type GoalEvidenceKind =
 
 export interface GoalEvidence {
   id: string;
+  evidenceEpoch: number;
   kind: GoalEvidenceKind;
   criterionIds: string[];
   summary: string;
@@ -104,6 +105,7 @@ export interface GoalRecord {
   rootRunId?: string;
   parentGoalId?: string;
   recoveryGoalId?: string;
+  evidenceEpoch: number;
   objective: string;
   name: string;
   status: GoalStatus;

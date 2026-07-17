@@ -2809,11 +2809,12 @@ This is an isolated sandbox environment. Use ${VIRTUAL_WORKSPACE_PATH} as the ro
               const normalizedToolResult = normalizeToolExecutionResultForUi(event.result);
               const outputText = normalizedToolResult.content;
               const toolDisplayName = this.getToolDisplayName(event.toolName);
+              const traceOutputLimit = event.toolName.includes('gui_verify_vision') ? 12_000 : 800;
               this.sendTraceUpdate(session.id, toolCallId, {
                 status: isError ? 'error' : 'completed',
                 title: toolDisplayName,
                 toolName: event.toolName,
-                toolOutput: sanitizeOutputPaths(outputText).slice(0, 800),
+                toolOutput: sanitizeOutputPaths(outputText).slice(0, traceOutputLimit),
               });
 
               // Send tool result message

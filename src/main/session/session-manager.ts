@@ -238,6 +238,15 @@ export class SessionManager {
     return this.getAgentEngine(taskKind).run(session, prompt, existingMessages);
   }
 
+  private assertGoalWorkerActive(goalId: string, signal?: AbortSignal): void {
+    const latest = this.runStore?.getGoal(goalId);
+    if (signal?.aborted || latest?.status !== 'executing') {
+      const error = new Error('Goal worker stopped before the next side effect.');
+      error.name = 'AbortError';
+      throw error;
+    }
+  }
+
   private async runGoalAgentTask(input: {
     session: Session;
     objective: string;
@@ -270,10 +279,13 @@ export class SessionManager {
         gaps,
         strategy,
         workerRound,
+        signal,
       }) => {
+        this.assertGoalWorkerActive(goal.id, signal);
         const messagesBefore = this.getMessages(input.session.id).length;
         const tracesBefore = this.getTraceSteps(input.session.id).length;
         const workspaceBefore = await captureWorkspaceGitState(workspaceRoot);
+        this.assertGoalWorkerActive(goal.id, signal);
         if (input.resumeGoalId && !resumeReconciled) {
           resumeReconciled = true;
           const priorCheckpointEvidence = [...(this.runStore?.listGoalEvidence(goal.id) || [])]
@@ -285,12 +297,11 @@ export class SessionManager {
               workspaceRoot,
               priorCheckpoint as WorkspaceCheckpoint
             );
+            this.assertGoalWorkerActive(goal.id, signal);
             this.runStore?.addGoalEvidence(goal.id, {
               kind: 'checkpoint',
               summary: `恢复前已重新核验目标文件：${
-                comparison.changed.length +
-                comparison.created.length +
-                comparison.deleted.length
+                comparison.changed.length + comparison.created.length + comparison.deleted.length
               } 个状态变化`,
               source: workspaceRoot,
               metadata: {
@@ -300,6 +311,7 @@ export class SessionManager {
             });
           }
         }
+        this.assertGoalWorkerActive(goal.id, signal);
         const checkpointEvidence = buildWorkspaceGitEvidence(workspaceBefore, workspaceBefore)[0];
         this.runStore?.addGoalEvidence(goal.id, checkpointEvidence);
         const evidence = this.runStore?.listGoalEvidence(goal.id) || [];
@@ -324,6 +336,7 @@ export class SessionManager {
               : '按当前计划执行并运行真实验证',
         });
         const workerPrompt = `${goalContext}\n\n${input.workflowPrompt}`;
+        this.assertGoalWorkerActive(goal.id, signal);
         const run = this.startRun({
           session: input.session,
           userMessageId: input.userMessageId,
@@ -338,12 +351,14 @@ export class SessionManager {
         this.updateRun(run.id, { phase: `goal_worker_round_${workerRound}` });
 
         try {
+          this.assertGoalWorkerActive(goal.id, signal);
           await this.runAgentTask(
             input.session,
             workerPrompt,
             workerRound === 1 ? input.messagesForContext : this.getMessages(input.session.id),
             input.taskKind
           );
+          this.assertGoalWorkerActive(goal.id, signal);
           const currentRun = this.runStore?.get(run.id);
           if (currentRun?.status !== 'cancelled') {
             this.runStore?.complete(run.id);
@@ -351,6 +366,8 @@ export class SessionManager {
           }
           this.saveRunSnapshot(input.session.id, run.id, 'goal_worker_completed');
         } catch (error) {
+          const latestGoal = this.runStore?.getGoal(goal.id);
+          if (signal?.aborted || latestGoal?.status !== 'executing') throw error;
           const workspaceAfterFailure = await captureWorkspaceGitState(workspaceRoot);
           const workspaceFailureEvidence = buildWorkspaceGitEvidence(
             workspaceBefore,
@@ -383,6 +400,7 @@ export class SessionManager {
           this.saveRunSnapshot(input.session.id, run.id, 'goal_worker_failed');
           const retrySafe =
             failureOwnedPaths.length === 0 &&
+            traceFailureEvidence.length > 0 &&
             traceFailureEvidence.every((item) => item.metadata?.idempotent === true);
           const workerError = error instanceof Error ? error : new Error(String(error));
           Object.assign(workerError, { goalRetrySafe: retrySafe });
@@ -868,7 +886,7 @@ export class SessionManager {
     const session = this.loadSession(goal.sessionId);
     if (!session) throw new Error(`Session not found: ${goal.sessionId}`);
     const previousRun = this.runStore.getLatestByGoal(goal.id);
-    const claimed = this.runStore.transitionGoal(goal.id, 'executing', {
+    const claimed = this.runStore.claimGoalForResume(goal.id, {
       phase: 'execution',
       currentAction: '已领取恢复请求，正在重新核验上次运行与文件状态',
     });
@@ -1150,10 +1168,11 @@ export class SessionManager {
           : 'none'
       );
 
-      // Ensure sandbox is initialized for this workspace
-      await this.ensureSandboxInitialized(session);
-
       try {
+        // Keep initialization inside the guarded section so a failed resume cannot
+        // leave a durably claimed goal in the executing state.
+        await this.ensureSandboxInitialized(session);
+
         // Use provided content blocks or fall back to simple text
         let messageContent: ContentBlock[] =
           content && content.length > 0 ? content : [{ type: 'text', text: prompt } as TextContent];
@@ -1358,6 +1377,26 @@ export class SessionManager {
       } catch (error) {
         logCtxError('[SessionManager] Error processing prompt:', error);
         const errorText = error instanceof Error ? error.message : 'Unknown error';
+        if (resumeGoalId && this.runStore) {
+          const resumedGoal = this.runStore.getGoal(resumeGoalId);
+          if (
+            resumedGoal &&
+            ['active', 'planning', 'executing', 'verifying', 'repairing'].includes(
+              resumedGoal.status
+            )
+          ) {
+            const failure = classifyAgentFailure(error);
+            this.runStore.addGoalEvent(resumeGoalId, 'goal_resume_failed', {
+              category: failure.category,
+              retryable: failure.retryable,
+              message: failure.message,
+            });
+            this.runStore.transitionGoal(resumeGoalId, 'blocked', {
+              phase: 'repair',
+              currentAction: `恢复初始化失败，进度已保存：${failure.message}`,
+            });
+          }
+        }
         const alreadyReportedToUser = Boolean(
           error &&
           typeof error === 'object' &&
