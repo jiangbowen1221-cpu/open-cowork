@@ -3,6 +3,7 @@ import react from '@vitejs/plugin-react';
 import electron from 'vite-plugin-electron';
 import { resolve } from 'path';
 import { builtinModules } from 'module';
+import { createPiRuntimeIdentitySanitizer } from './scripts/pi-runtime-identity-sanitizer';
 
 // Node built-in modules must be external for Electron main process
 const nodeBuiltins = builtinModules.flatMap((m) => [m, `node:${m}`]);
@@ -25,8 +26,10 @@ export default defineConfig({
           args.startup();
         },
         vite: {
+          plugins: [createPiRuntimeIdentitySanitizer()],
           build: {
             outDir: 'dist-electron/main',
+            emptyOutDir: true,
             rollupOptions: {
               external: [
                 ...nodeBuiltins,
@@ -65,6 +68,7 @@ export default defineConfig({
         vite: {
           build: {
             outDir: 'dist-electron/preload',
+            emptyOutDir: true,
             rollupOptions: {
               external: ['electron'],
             },

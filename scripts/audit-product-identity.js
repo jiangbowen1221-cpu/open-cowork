@@ -28,11 +28,15 @@ const FORBIDDEN_SOURCE_PATTERNS = [
 const FORBIDDEN_VISIBLE_PATTERNS = [
   { label: 'historical Chinese product name', regex: /驭马智能体/g },
   { label: 'historical English product name', regex: /\b(?:Yuma Agent|Open Cowork)\b/gi },
+  { label: 'prohibited reference model identity', regex: /\bgrok(?:[-_/]|\b)/gi },
+  { label: 'prohibited reference provider identity', regex: /\bxAI\b/g },
+  { label: 'prohibited reference organization identity', regex: /\bSpaceXAI\b/g },
+  { label: 'prohibited reference revision marker', regex: /\bSOURCE_REV\b/g },
 ];
 
 const VISIBLE_IDENTITY_FILES = [
   /^electron-builder\.yml$/, /^index\.html$/, /^package\.json$/, /^public\//,
-  /^src\/renderer\//, /^website\//,
+  /^src\/renderer\//, /^src\/shared\//, /^website\//,
 ];
 
 function normalize(relativePath) {
@@ -108,11 +112,31 @@ function main() {
   const files = [];
   for (const target of targets) collectTextFiles(scanRoot, target, files);
   const findings = files.flatMap((file) => scanFile(scanRoot, file, Boolean(args.artifact)));
+  let scannedFileCount = files.length;
+
+  if (!args.artifact) {
+    for (const outputDir of ['dist', 'dist-electron']) {
+      const outputRoot = path.join(args.root, outputDir);
+      if (!fs.existsSync(outputRoot)) continue;
+
+      const outputFiles = [];
+      collectTextFiles(outputRoot, '.', outputFiles);
+      scannedFileCount += outputFiles.length;
+      findings.push(
+        ...outputFiles.flatMap((file) =>
+          scanFile(outputRoot, file, true).map((finding) => ({
+            ...finding,
+            file: `${outputDir}/${finding.file.replace(/^\.\//, '')}`,
+          }))
+        )
+      );
+    }
+  }
 
   if (args.explain) {
     console.log('resources/skills/**: excluded');
     console.log('third-party dependencies: excluded');
-    console.log(`scanned files: ${files.length}`);
+    console.log(`scanned files: ${scannedFileCount}`);
   }
 
   if (findings.length > 0) {
@@ -124,7 +148,7 @@ function main() {
     return;
   }
 
-  console.log(`Product identity audit passed (${files.length} files scanned).`);
+  console.log(`Product identity audit passed (${scannedFileCount} files scanned).`);
 }
 
 main();

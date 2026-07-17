@@ -52,4 +52,71 @@ describe('product identity audit', () => {
       fs.rmSync(fixtureRoot, { recursive: true, force: true });
     }
   });
+
+  it('rejects prohibited reference brands from built application artifacts', () => {
+    const fixtureRoot = fs.mkdtempSync(path.join(repoRoot, '.tmp-product-audit-'));
+    try {
+      fs.writeFileSync(
+        path.join(fixtureRoot, 'application.js'),
+        'window.modelDisplayName = "Grok"; window.providerDisplayName = "xAI";',
+        'utf8'
+      );
+
+      expect(() =>
+        execFileSync(process.execPath, [auditScript, '--artifact', fixtureRoot], {
+          cwd: repoRoot,
+          encoding: 'utf8',
+          stdio: 'pipe',
+        })
+      ).toThrow();
+    } finally {
+      fs.rmSync(fixtureRoot, { recursive: true, force: true });
+    }
+  });
+
+  it('rejects prohibited model identities from shared renderer presets', () => {
+    const fixtureRoot = fs.mkdtempSync(path.join(repoRoot, '.tmp-product-audit-'));
+    const sharedRoot = path.join(fixtureRoot, 'src', 'shared');
+    fs.mkdirSync(sharedRoot, { recursive: true });
+    try {
+      fs.writeFileSync(
+        path.join(sharedRoot, 'api-model-presets.ts'),
+        'export const presets = [{ id: "grok-code-fast-1" }];',
+        'utf8'
+      );
+
+      expect(() =>
+        execFileSync(process.execPath, [auditScript, '--root', fixtureRoot], {
+          cwd: repoRoot,
+          encoding: 'utf8',
+          stdio: 'pipe',
+        })
+      ).toThrow();
+    } finally {
+      fs.rmSync(fixtureRoot, { recursive: true, force: true });
+    }
+  });
+
+  it('includes current renderer and Electron outputs in the default audit', () => {
+    const fixtureRoot = fs.mkdtempSync(path.join(repoRoot, '.tmp-product-audit-'));
+    const rendererRoot = path.join(fixtureRoot, 'dist', 'assets');
+    fs.mkdirSync(rendererRoot, { recursive: true });
+    try {
+      fs.writeFileSync(
+        path.join(rendererRoot, 'application.js'),
+        'window.modelDisplayName = "Grok";',
+        'utf8'
+      );
+
+      expect(() =>
+        execFileSync(process.execPath, [auditScript, '--root', fixtureRoot], {
+          cwd: repoRoot,
+          encoding: 'utf8',
+          stdio: 'pipe',
+        })
+      ).toThrow();
+    } finally {
+      fs.rmSync(fixtureRoot, { recursive: true, force: true });
+    }
+  });
 });
