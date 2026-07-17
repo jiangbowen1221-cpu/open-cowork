@@ -26,6 +26,22 @@ describe('windows delivery preflight', () => {
     expect(source).toContain('客户受控安装包');
     expect(source).toContain('内部自用安装包');
     expect(source).toContain('授权管理后台');
+    expect(source).toContain('THIRD-PARTY-NOTICES\\.md');
+    expect(source).toContain('Apache-2\\.0\\.txt');
+  });
+
+  it('requires both third-party files in every customer and internal application package', async () => {
+    const module = await import('../scripts/windows-delivery-preflight.js');
+    const appSpecs = module.EXPECTED_PACKAGE_PATTERNS.filter(
+      (spec: { label: string }) => spec.label !== '授权管理后台'
+    );
+
+    expect(appSpecs).toHaveLength(2);
+    for (const spec of appSpecs) {
+      const patterns = spec.requiredEntries.map((entry: RegExp) => entry.source);
+      expect(patterns).toContain('THIRD-PARTY-NOTICES\\.md$');
+      expect(patterns).toContain('Apache-2\\.0\\.txt$');
+    }
   });
 
   it('exposes a package script so the user can run the check without editing code', () => {

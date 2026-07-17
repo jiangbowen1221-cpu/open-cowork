@@ -6,4 +6,8 @@ This project studied reliability mechanisms from the Grok Build source repositor
 
 The Aladdin goal runtime is a TypeScript-native implementation adapted to this application's existing architecture. It does not include the referenced terminal UI, branding, authentication, billing, telemetry, upload, or auto-update components.
 
-Apache License 2.0: <https://www.apache.org/licenses/LICENSE-2.0>
+The implementation has been translated and changed for the existing Electron/TypeScript runtime,
+storage, session, and interface architecture. No original terminal interface is distributed.
+
+A complete copy of the corresponding license is distributed at
+`third-party-licenses/Apache-2.0.txt` (and as `Apache-2.0.txt` in Windows delivery archives).

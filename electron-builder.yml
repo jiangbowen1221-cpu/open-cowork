@@ -81,6 +81,10 @@ win:
       to: skills
     - from: resources/yuma-license-server.json
       to: yuma-license-server.json
+    - from: THIRD-PARTY-NOTICES.md
+      to: THIRD-PARTY-NOTICES.md
+    - from: third-party-licenses/Apache-2.0.txt
+      to: third-party-licenses/Apache-2.0.txt
 
 mac:
   icon: resources/icon.icns
@@ -117,6 +121,10 @@ mac:
       to: skills
     - from: resources/yuma-license-server.json
       to: yuma-license-server.json
+    - from: THIRD-PARTY-NOTICES.md
+      to: THIRD-PARTY-NOTICES.md
+    - from: third-party-licenses/Apache-2.0.txt
+      to: third-party-licenses/Apache-2.0.txt
 
 linux:
   icon: resources/icon.png
@@ -138,6 +146,10 @@ linux:
       to: skills
     - from: resources/yuma-license-server.json
       to: yuma-license-server.json
+    - from: THIRD-PARTY-NOTICES.md
+      to: THIRD-PARTY-NOTICES.md
+    - from: third-party-licenses/Apache-2.0.txt
+      to: third-party-licenses/Apache-2.0.txt
 
 nsis:
   oneClick: false

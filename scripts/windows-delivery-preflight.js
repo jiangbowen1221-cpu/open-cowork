@@ -15,7 +15,12 @@ const EXPECTED_PACKAGE_PATTERNS = [
     mustHavePrivateKey: false,
     mustHaveAdminLauncher: false,
     mustHaveNodeExe: false,
-    requiredEntries: [/一键安装-客户受控\.cmd$/, /install-customer\.ps1$/],
+    requiredEntries: [
+      /一键安装-客户受控\.cmd$/,
+      /install-customer\.ps1$/,
+      /THIRD-PARTY-NOTICES\.md$/,
+      /Apache-2\.0\.txt$/,
+    ],
   },
   {
     label: '内部自用安装包',
@@ -23,7 +28,12 @@ const EXPECTED_PACKAGE_PATTERNS = [
     mustHavePrivateKey: false,
     mustHaveAdminLauncher: false,
     mustHaveNodeExe: false,
-    requiredEntries: [/一键安装-内部自用\.cmd$/, /install-internal\.ps1$/],
+    requiredEntries: [
+      /一键安装-内部自用\.cmd$/,
+      /install-internal\.ps1$/,
+      /THIRD-PARTY-NOTICES\.md$/,
+      /Apache-2\.0\.txt$/,
+    ],
   },
   {
     label: '授权管理后台',
@@ -98,7 +108,9 @@ function inspectPackage(spec) {
     HasAdminLauncher:
       entries.some((entry) => /^双击打开授权管理后台\.cmd$/i.test(entry)) &&
       entries.some((entry) => /license-server[\\/]start-admin\.cmd/i.test(entry)),
-    HasNodeExe: entries.some((entry) => /resources[\\/]node[\\/]win32-x64[\\/]node\.exe/i.test(entry)),
+    HasNodeExe: entries.some((entry) =>
+      /resources[\\/]node[\\/]win32-x64[\\/]node\.exe/i.test(entry)
+    ),
     ExeEntries: entries.filter((entry) => /\.exe$/i.test(entry)).slice(0, 5),
   };
 }
