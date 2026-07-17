@@ -89,6 +89,80 @@ export interface RunGoalInput {
   classification?: { taskKind: string; source: string };
 }
 
+export function expectedGoalEvidenceKinds(text: string): GoalEvidenceKind[] {
+  const kinds = new Set<GoalEvidenceKind>();
+  if (/(测试|test|vitest|lint|typecheck|退出码|命令结果)/i.test(text)) {
+    kinds.add('test_result');
+  }
+  if (/(启动|electron|界面|窗口|黑屏|startup)/i.test(text)) {
+    kinds.add('startup_result');
+  }
+  if (/(产物|安装包|artifact|文件存在)/i.test(text)) kinds.add('artifact');
+  if (/(git|diff|差异)/i.test(text)) kinds.add('git_diff');
+  if (/(变更文件|changed file)/i.test(text)) kinds.add('changed_file');
+  if (/(运行轨迹|runtime trace|工具轨迹)/i.test(text)) kinds.add('runtime_trace');
+  return [...kinds];
+}
+
+function normalizeGoalEvidenceLocator(value: string): string {
+  return value
+    .toLocaleLowerCase('en-US')
+    .replace(/["'`]/g, '')
+    .replace(/\\/g, '/')
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+
+export function validateGoalPlan(plan: GoalPlan): void {
+  if (!plan.title.trim() || !plan.summary.trim()) throw new Error('Goal plan is incomplete.');
+  if (!plan.criteria.some((criterion) => criterion.kind === 'required')) {
+    throw new Error('Goal plan must contain at least one required acceptance criterion.');
+  }
+  const unauditableCriterion = plan.criteria.find(
+    (criterion) =>
+      criterion.kind === 'required' &&
+      expectedGoalEvidenceKinds(`${criterion.description} ${criterion.evidenceRequired.join(' ')}`)
+        .length === 0
+  );
+  if (unauditableCriterion) {
+    throw new Error(
+      `Required acceptance criterion "${unauditableCriterion.id}" must name an auditable evidence type.`
+    );
+  }
+  const requiredCriteria = plan.criteria.filter((criterion) => criterion.kind === 'required');
+  for (const evidenceKind of [
+    'test_result',
+    'startup_result',
+    'artifact',
+    'git_diff',
+    'changed_file',
+    'runtime_trace',
+  ] as const) {
+    const sameKind = requiredCriteria.filter((criterion) =>
+      expectedGoalEvidenceKinds(
+        `${criterion.description} ${criterion.evidenceRequired.join(' ')}`
+      ).includes(evidenceKind)
+    );
+    if (sameKind.length < 2) continue;
+    const locators = sameKind.map((criterion) => ({
+      criterion,
+      locator: normalizeGoalEvidenceLocator(criterion.evidenceLocator || ''),
+    }));
+    const missing = locators.find(({ locator }) => locator.length < 6);
+    if (missing) {
+      throw new Error(
+        `Required acceptance criterion "${missing.criterion.id}" must define a unique evidenceLocator for shared evidence kind ${evidenceKind}.`
+      );
+    }
+    if (new Set(locators.map(({ locator }) => locator)).size !== locators.length) {
+      throw new Error(
+        `Required acceptance criteria sharing evidence kind ${evidenceKind} must use distinct evidenceLocator values.`
+      );
+    }
+  }
+  if (plan.steps.length === 0) throw new Error('Goal plan must contain executable steps.');
+}
+
 export class GoalOrchestrator {
   private readonly strategyThreshold: number;
   private readonly wait: (delayMs: number, signal?: AbortSignal) => Promise<void>;
@@ -558,54 +632,7 @@ export class GoalOrchestrator {
   }
 
   private validatePlan(plan: GoalPlan): void {
-    if (!plan.title.trim() || !plan.summary.trim()) throw new Error('Goal plan is incomplete.');
-    if (!plan.criteria.some((criterion) => criterion.kind === 'required')) {
-      throw new Error('Goal plan must contain at least one required acceptance criterion.');
-    }
-    const unauditableCriterion = plan.criteria.find(
-      (criterion) =>
-        criterion.kind === 'required' &&
-        this.expectedEvidenceKinds(
-          `${criterion.description} ${criterion.evidenceRequired.join(' ')}`
-        ).length === 0
-    );
-    if (unauditableCriterion) {
-      throw new Error(
-        `Required acceptance criterion "${unauditableCriterion.id}" must name an auditable evidence type.`
-      );
-    }
-    const requiredCriteria = plan.criteria.filter((criterion) => criterion.kind === 'required');
-    for (const evidenceKind of [
-      'test_result',
-      'startup_result',
-      'artifact',
-      'git_diff',
-      'changed_file',
-      'runtime_trace',
-    ] as const) {
-      const sameKind = requiredCriteria.filter((criterion) =>
-        this.expectedEvidenceKinds(
-          `${criterion.description} ${criterion.evidenceRequired.join(' ')}`
-        ).includes(evidenceKind)
-      );
-      if (sameKind.length < 2) continue;
-      const locators = sameKind.map((criterion) => ({
-        criterion,
-        locator: this.normalizeEvidenceLocator(criterion.evidenceLocator || ''),
-      }));
-      const missing = locators.find(({ locator }) => locator.length < 6);
-      if (missing) {
-        throw new Error(
-          `Required acceptance criterion "${missing.criterion.id}" must define a unique evidenceLocator for shared evidence kind ${evidenceKind}.`
-        );
-      }
-      if (new Set(locators.map(({ locator }) => locator)).size !== locators.length) {
-        throw new Error(
-          `Required acceptance criteria sharing evidence kind ${evidenceKind} must use distinct evidenceLocator values.`
-        );
-      }
-    }
-    if (plan.steps.length === 0) throw new Error('Goal plan must contain executable steps.');
+    validateGoalPlan(plan);
   }
 
   private preserveBaselineCriteria(
@@ -728,18 +755,7 @@ export class GoalOrchestrator {
   }
 
   private expectedEvidenceKinds(text: string): GoalEvidenceKind[] {
-    const kinds = new Set<GoalEvidenceKind>();
-    if (/(测试|test|vitest|lint|typecheck|退出码|命令结果)/i.test(text)) {
-      kinds.add('test_result');
-    }
-    if (/(启动|electron|界面|窗口|黑屏|startup)/i.test(text)) {
-      kinds.add('startup_result');
-    }
-    if (/(产物|安装包|artifact|文件存在)/i.test(text)) kinds.add('artifact');
-    if (/(git|diff|差异)/i.test(text)) kinds.add('git_diff');
-    if (/(变更文件|changed file)/i.test(text)) kinds.add('changed_file');
-    if (/(运行轨迹|runtime trace|工具轨迹)/i.test(text)) kinds.add('runtime_trace');
-    return [...kinds];
+    return expectedGoalEvidenceKinds(text);
   }
 
   private bindEvidenceToCriteria(
@@ -790,12 +806,7 @@ export class GoalOrchestrator {
   }
 
   private normalizeEvidenceLocator(value: string): string {
-    return value
-      .toLocaleLowerCase('en-US')
-      .replace(/["'`]/g, '')
-      .replace(/\\/g, '/')
-      .replace(/\s+/g, ' ')
-      .trim();
+    return normalizeGoalEvidenceLocator(value);
   }
 
   private isTrustworthyPassingEvidence(evidence: GoalEvidence): boolean {

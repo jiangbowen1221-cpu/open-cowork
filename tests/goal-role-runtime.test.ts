@@ -88,6 +88,42 @@ describe('goal role runtime', () => {
     expect(runOneShot.mock.calls[1][0]).toContain('严格 JSON');
   });
 
+  it('retries a structurally valid plan that fails auditable-evidence validation', async () => {
+    const unauditablePlan = {
+      ...plan(),
+      criteria: [
+        {
+          id: 'criterion-1',
+          description: '最终回复必须完整包含指定文字',
+          kind: 'required',
+          evidenceRequired: ['检查最终回复'],
+        },
+      ],
+    };
+    const runOneShot = vi
+      .fn()
+      .mockResolvedValueOnce({
+        text: JSON.stringify(unauditablePlan),
+        hasThinking: false,
+        durationMs: 1,
+      })
+      .mockResolvedValueOnce({
+        text: JSON.stringify(plan()),
+        hasThinking: false,
+        durationMs: 1,
+      });
+    const runtime = createGoalRoleRuntime({
+      getConfig: () => ({ model: 'test-model' }) as AppConfig,
+      runOneShot,
+    });
+
+    await expect(
+      runtime.planner({ objective: '固定回复任务', goal: {} as never })
+    ).resolves.toMatchObject({ title: '计划' });
+    expect(runOneShot).toHaveBeenCalledTimes(2);
+    expect(runOneShot.mock.calls[1][0]).toContain('must name an auditable evidence type');
+  });
+
   it('does not retry provider failures as if they were formatting failures', async () => {
     const runOneShot = vi.fn().mockRejectedValue(new Error('401 unauthorized'));
     const runtime = createGoalRoleRuntime({

@@ -6,6 +6,7 @@ import type {
   GoalStrategistRequest,
   GoalVerifierRequest,
 } from './goal-orchestrator';
+import { validateGoalPlan } from './goal-orchestrator';
 import {
   buildGoalPlannerPrompt,
   buildGoalStrategistPrompt,
@@ -34,6 +35,7 @@ export function createGoalRoleRuntime(dependencies: GoalRoleRuntimeDependencies)
     systemPrompt: string;
     options: Parameters<OneShotRunner>[3];
     parse: (text: string) => T;
+    validate?: (value: T) => void;
   }): Promise<T> {
     let prompt = input.prompt;
     for (let attempt = 0; attempt < 3; attempt += 1) {
@@ -49,7 +51,9 @@ export function createGoalRoleRuntime(dependencies: GoalRoleRuntimeDependencies)
         continue;
       }
       try {
-        return input.parse(result.text);
+        const parsed = input.parse(result.text);
+        input.validate?.(parsed);
+        return parsed;
       } catch (error) {
         if (attempt === 2) throw error;
         prompt = `${input.prompt}\n\n上一次输出无法解析：${
@@ -68,6 +72,7 @@ export function createGoalRoleRuntime(dependencies: GoalRoleRuntimeDependencies)
           '你是阿拉丁智能系统的目标计划器。只制定可执行、可验证且不缩小用户范围的计划。',
         options: { temperature: 0.1, maxTokens: 4_000, signal: request.signal },
         parse: parseGoalPlanResponse,
+        validate: validateGoalPlan,
       });
     },
     verifier: async (request: GoalVerifierRequest) => {
