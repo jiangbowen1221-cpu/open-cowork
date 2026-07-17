@@ -82,8 +82,44 @@ describe('goal evidence and safe checkpoints', () => {
     ]);
 
     expect(evidence).toMatchObject([
-      { kind: 'test_result', passed: true, source: 'npm test' },
-      { kind: 'test_result', passed: false, source: 'npm run build' },
+      {
+        kind: 'test_result',
+        passed: true,
+        source: 'npm test',
+        metadata: { exitCode: 0, sideEffecting: false, idempotent: true },
+      },
+      {
+        kind: 'test_result',
+        passed: false,
+        source: 'npm run build',
+        metadata: { exitCode: 1, sideEffecting: false, idempotent: true },
+      },
+    ]);
+  });
+
+  it('marks unknown write operations as side-effecting and unsafe to replay automatically', () => {
+    const evidence = collectGoalEvidenceFromTrace([
+      {
+        id: 'write-file',
+        type: 'tool_call',
+        status: 'completed',
+        title: 'Write customer file',
+        toolName: 'write_file',
+        toolInput: { path: 'customer.txt', content: 'updated' },
+        toolOutput: 'written',
+        timestamp: 5,
+      },
+    ]);
+
+    expect(evidence).toMatchObject([
+      {
+        kind: 'runtime_trace',
+        metadata: {
+          traceStepId: 'write-file',
+          sideEffecting: true,
+          idempotent: false,
+        },
+      },
     ]);
   });
 
@@ -171,6 +207,8 @@ describe('goal evidence and safe checkpoints', () => {
       ])
     );
     const diffEvidence = evidence.find((item) => item.kind === 'git_diff');
+    const checkpointEvidence = evidence.find((item) => item.kind === 'checkpoint');
+    expect(checkpointEvidence?.metadata?.fileHashes).toEqual(before.fileHashes);
     expect(diffEvidence?.metadata?.preExistingChangedFiles).toEqual(['user.txt']);
     expect(diffEvidence?.metadata?.changedDuringRun).toEqual(
       expect.arrayContaining(['goal.txt', 'tracked.txt'])

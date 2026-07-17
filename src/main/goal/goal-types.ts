@@ -67,6 +67,7 @@ export type GoalEvidenceKind =
 export interface GoalEvidence {
   id: string;
   kind: GoalEvidenceKind;
+  criterionIds: string[];
   summary: string;
   source: string;
   hash?: string;

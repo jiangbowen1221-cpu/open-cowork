@@ -82,10 +82,13 @@ import { GoalOrchestrator } from '../goal/goal-orchestrator';
 import { createGoalRoleRuntime } from '../goal/goal-role-runtime';
 import { buildGoalWorkerContext } from '../goal/goal-role-prompts';
 import {
+  buildWorkspaceCheckpoint,
   buildWorkspaceGitEvidence,
   captureWorkspaceGitState,
   collectGoalEvidenceFromTrace,
+  compareWorkspaceCheckpoint,
   formatWorkspaceGitStateForVerifier,
+  type WorkspaceCheckpoint,
 } from '../goal/goal-evidence';
 import type { GoalRecord } from '../goal/goal-types';
 
@@ -118,6 +121,7 @@ export class SessionManager {
   private skillsManager?: SkillsManager;
   private extensionManager?: AgentRuntimeExtensionManager;
   private activeSessions: Map<string, AbortController> = new Map();
+  private goalRoleControllers: Map<string, AbortController> = new Map();
   private promptQueues: Map<string, QueuedPrompt[]> = new Map();
   private pendingPermissions: Map<string, (result: PermissionResult) => void> = new Map();
   private pendingSudoPasswords: Map<
@@ -246,13 +250,18 @@ export class SessionManager {
   }): Promise<void> {
     if (!this.runStore) throw new Error('目标运行时需要可用的持久化数据库。');
     const roles = createGoalRoleRuntime({ getConfig: () => configStore.getAll() });
+    const roleController = new AbortController();
+    this.goalRoleControllers.get(input.session.id)?.abort();
+    this.goalRoleControllers.set(input.session.id, roleController);
     const workspaceRoot = input.session.cwd || process.cwd();
     let previousRunId = input.resumeFromRunId;
+    let resumeReconciled = false;
     const orchestrator = new GoalOrchestrator({
       store: this.runStore,
       planner: roles.planner,
       verifier: roles.verifier,
       strategist: roles.strategist,
+      signal: roleController.signal,
       worker: async ({
         goal,
         objective,
@@ -265,6 +274,32 @@ export class SessionManager {
         const messagesBefore = this.getMessages(input.session.id).length;
         const tracesBefore = this.getTraceSteps(input.session.id).length;
         const workspaceBefore = await captureWorkspaceGitState(workspaceRoot);
+        if (input.resumeGoalId && !resumeReconciled) {
+          resumeReconciled = true;
+          const priorCheckpointEvidence = [...(this.runStore?.listGoalEvidence(goal.id) || [])]
+            .reverse()
+            .find((item) => item.metadata?.workspaceCheckpoint);
+          const priorCheckpoint = priorCheckpointEvidence?.metadata?.workspaceCheckpoint;
+          if (priorCheckpoint && typeof priorCheckpoint === 'object') {
+            const comparison = await compareWorkspaceCheckpoint(
+              workspaceRoot,
+              priorCheckpoint as WorkspaceCheckpoint
+            );
+            this.runStore?.addGoalEvidence(goal.id, {
+              kind: 'checkpoint',
+              summary: `恢复前已重新核验目标文件：${
+                comparison.changed.length +
+                comparison.created.length +
+                comparison.deleted.length
+              } 个状态变化`,
+              source: workspaceRoot,
+              metadata: {
+                resumeComparison: comparison,
+                priorCheckpointEvidenceId: priorCheckpointEvidence?.id,
+              },
+            });
+          }
+        }
         const checkpointEvidence = buildWorkspaceGitEvidence(workspaceBefore, workspaceBefore)[0];
         this.runStore?.addGoalEvidence(goal.id, checkpointEvidence);
         const evidence = this.runStore?.listGoalEvidence(goal.id) || [];
@@ -317,19 +352,41 @@ export class SessionManager {
           this.saveRunSnapshot(input.session.id, run.id, 'goal_worker_completed');
         } catch (error) {
           const workspaceAfterFailure = await captureWorkspaceGitState(workspaceRoot);
-          for (const item of buildWorkspaceGitEvidence(
+          const workspaceFailureEvidence = buildWorkspaceGitEvidence(
             workspaceBefore,
             workspaceAfterFailure
-          ).slice(1)) {
+          ).slice(1);
+          const traceFailureEvidence = collectGoalEvidenceFromTrace(
+            this.getTraceSteps(input.session.id).slice(tracesBefore)
+          );
+          for (const item of [...traceFailureEvidence, ...workspaceFailureEvidence]) {
             this.runStore?.addGoalEvidence(goal.id, item);
           }
+          const failureOwnedPaths = workspaceFailureEvidence
+            .filter((item) => item.kind === 'changed_file')
+            .map((item) => item.source);
+          const failureCheckpoint = await buildWorkspaceCheckpoint(
+            workspaceRoot,
+            failureOwnedPaths
+          );
+          this.runStore?.addGoalEvidence(goal.id, {
+            kind: 'checkpoint',
+            summary: `失败轮次已保存 ${failureOwnedPaths.length} 个目标文件检查点`,
+            source: workspaceRoot,
+            metadata: { workspaceCheckpoint: failureCheckpoint, workerRound, failedRound: true },
+          });
           const currentRun = this.runStore?.get(run.id);
           if (currentRun?.status !== 'cancelled') {
             this.runStore?.fail(run.id, classifyAgentFailure(error));
             this.emitRunUpdate(this.runStore?.get(run.id));
           }
           this.saveRunSnapshot(input.session.id, run.id, 'goal_worker_failed');
-          throw error;
+          const retrySafe =
+            failureOwnedPaths.length === 0 &&
+            traceFailureEvidence.every((item) => item.metadata?.idempotent === true);
+          const workerError = error instanceof Error ? error : new Error(String(error));
+          Object.assign(workerError, { goalRetrySafe: retrySafe });
+          throw workerError;
         }
 
         const newMessages = this.getMessages(input.session.id).slice(messagesBefore);
@@ -347,6 +404,16 @@ export class SessionManager {
         const workspaceEvidence = buildWorkspaceGitEvidence(workspaceBefore, workspaceAfter).slice(
           1
         );
+        const goalOwnedPaths = workspaceEvidence
+          .filter((item) => item.kind === 'changed_file')
+          .map((item) => item.source);
+        const goalOwnedCheckpoint = await buildWorkspaceCheckpoint(workspaceRoot, goalOwnedPaths);
+        this.runStore?.addGoalEvidence(goal.id, {
+          kind: 'checkpoint',
+          summary: `工作轮次已保存 ${goalOwnedPaths.length} 个目标文件检查点`,
+          source: workspaceRoot,
+          metadata: { workspaceCheckpoint: goalOwnedCheckpoint, workerRound },
+        });
         const tokensUsed = newMessages.reduce(
           (sum, message) =>
             sum + (message.tokenUsage?.input || 0) + (message.tokenUsage?.output || 0),
@@ -362,12 +429,22 @@ export class SessionManager {
       },
     });
 
-    await orchestrator.run({
-      goalId: input.resumeGoalId,
-      sessionId: input.session.id,
-      objective: input.objective,
-      name: input.session.title || input.objective.slice(0, 40),
-    });
+    try {
+      await orchestrator.run({
+        goalId: input.resumeGoalId,
+        sessionId: input.session.id,
+        objective: input.objective,
+        name: input.session.title || input.objective.slice(0, 40),
+        classification: {
+          taskKind: input.taskKind,
+          source: 'session-task-classifier',
+        },
+      });
+    } finally {
+      if (this.goalRoleControllers.get(input.session.id) === roleController) {
+        this.goalRoleControllers.delete(input.session.id);
+      }
+    }
   }
 
   private createClaudeAgentRunner(): ClaudeAgentRunner {
@@ -776,6 +853,7 @@ export class SessionManager {
     });
     const cancelledRun = this.runStore.cancelActiveBySession(goal.sessionId, 'Goal paused by user');
     this.emitRunUpdate(cancelledRun);
+    this.goalRoleControllers.get(goal.sessionId)?.abort();
     this.agentRunner.cancel(goal.sessionId);
     return paused;
   }
@@ -789,8 +867,26 @@ export class SessionManager {
     }
     const session = this.loadSession(goal.sessionId);
     if (!session) throw new Error(`Session not found: ${goal.sessionId}`);
-    this.enqueuePrompt(session, `继续未完成目标：${goal.objective}`, undefined, undefined, goal.id);
-    return goal;
+    const previousRun = this.runStore.getLatestByGoal(goal.id);
+    const claimed = this.runStore.transitionGoal(goal.id, 'executing', {
+      phase: 'execution',
+      currentAction: '已领取恢复请求，正在重新核验上次运行与文件状态',
+    });
+    try {
+      this.enqueuePrompt(
+        session,
+        `继续未完成目标：${goal.objective}`,
+        undefined,
+        previousRun?.id,
+        goal.id
+      );
+    } catch (error) {
+      this.runStore.transitionGoal(goal.id, 'paused', {
+        currentAction: '恢复请求入队失败，目标保持暂停',
+      });
+      throw error;
+    }
+    return claimed;
   }
 
   cancelGoal(goalId: string): GoalRecord {
@@ -802,6 +898,7 @@ export class SessionManager {
     });
     const cancelledRun = this.runStore.cancelActiveBySession(goal.sessionId);
     this.emitRunUpdate(cancelledRun);
+    this.goalRoleControllers.get(goal.sessionId)?.abort();
     this.agentRunner.cancel(goal.sessionId);
     return cancelled;
   }

@@ -1,4 +1,8 @@
-import { computeRetryDecision, updateGoalStall } from './goal-state-machine';
+import {
+  classifyPrematureStop,
+  computeRetryDecision,
+  updateGoalStall,
+} from './goal-state-machine';
 import type {
   GoalGap,
   GoalEvidence,
@@ -14,6 +18,7 @@ import { classifyAgentFailure } from '../claude/tool-failure-classifier';
 export interface GoalPlannerRequest {
   goal: GoalRecord;
   objective: string;
+  signal?: AbortSignal;
 }
 
 export interface GoalWorkerRequest {
@@ -45,6 +50,7 @@ export interface GoalVerifierRequest {
   previousGaps: GoalGap[];
   verifierRound: number;
   readOnly: true;
+  signal?: AbortSignal;
 }
 
 export interface GoalStrategistRequest {
@@ -53,6 +59,7 @@ export interface GoalStrategistRequest {
   gaps: GoalGap[];
   gapFingerprint: string;
   repeatCount: number;
+  signal?: AbortSignal;
 }
 
 export interface GoalOrchestratorDependencies {
@@ -65,6 +72,7 @@ export interface GoalOrchestratorDependencies {
   wait?: (delayMs: number) => Promise<void>;
   retryBaseDelayMs?: number;
   maxTransientRetries?: number;
+  signal?: AbortSignal;
 }
 
 export interface RunGoalInput {
@@ -76,6 +84,7 @@ export interface RunGoalInput {
   maxVerifierRounds?: number;
   tokenLimit?: number;
   timeLimitMs?: number;
+  classification?: { taskKind: string; source: string };
 }
 
 export class GoalOrchestrator {
@@ -125,6 +134,9 @@ export class GoalOrchestrator {
           maxVerifierRounds: input.maxVerifierRounds ?? input.maxWorkerRounds ?? 8,
         },
       });
+      if (input.classification) {
+        store.addGoalEvent(goal.id, 'goal_classified', input.classification);
+      }
     }
 
     const objective = input.goalId ? goal.objective : input.objective;
@@ -136,11 +148,17 @@ export class GoalOrchestrator {
       });
       let plan: GoalPlan;
       try {
-        plan = await this.dependencies.planner({ goal, objective });
+        plan = await this.dependencies.planner({
+          goal,
+          objective,
+          signal: this.dependencies.signal,
+        });
+        this.validatePlan(plan);
       } catch (error) {
         return this.failRole(goal, 'planner', error);
       }
-      this.validatePlan(plan);
+      goal = store.getGoal(goal.id) as GoalRecord;
+      if (this.shouldStop(goal)) return goal;
       goal = store.saveGoalPlan(goal.id, plan, { freezeBaseline: true });
     }
     goal = store.transitionGoal(goal.id, 'executing', {
@@ -149,13 +167,14 @@ export class GoalOrchestrator {
     });
 
     const startedAt = Date.now();
+    const baseElapsedMs = goal.budget.elapsedMs;
     for (let round = goal.workerRounds + 1; round <= goal.budget.maxWorkerRounds; round += 1) {
       goal = store.getGoal(goal.id) as GoalRecord;
       if (this.shouldStop(goal)) return goal;
 
       goal = store.updateGoalProgress(goal.id, {
         workerRounds: round,
-        elapsedMs: Date.now() - startedAt,
+        elapsedMs: baseElapsedMs + (Date.now() - startedAt),
         currentAction: `工作模型执行第 ${round} 轮`,
       });
       let workerResult: GoalWorkerResult;
@@ -229,10 +248,13 @@ export class GoalOrchestrator {
                 gaps: [recoveryGap],
                 gapFingerprint: stall.fingerprint,
                 repeatCount: stall.repeatCount,
+                signal: this.dependencies.signal,
               });
             } catch (error) {
               return this.failRole(goal, 'strategist', error);
             }
+            goal = store.getGoal(goal.id) as GoalRecord;
+            if (this.shouldStop(goal)) return goal;
             goal = store.updateGoalProgress(goal.id, { strategy });
             store.addGoalEvent(goal.id, 'strategy_reframed', {
               repeatCount: stall.repeatCount,
@@ -251,7 +273,7 @@ export class GoalOrchestrator {
                 retryable: true,
                 attempt: Math.max(0, stall.repeatCount - 1),
                 maxAttempts: this.maxTransientRetries,
-                idempotent: true,
+                idempotent: this.isExplicitlyRetrySafe(error),
                 baseDelayMs: this.retryBaseDelayMs,
               })
             : undefined;
@@ -308,11 +330,18 @@ export class GoalOrchestrator {
         );
       }
 
+      goal = store.getGoal(goal.id) as GoalRecord;
+      if (this.shouldStop(goal)) return goal;
       goal = store.updateGoalProgress(goal.id, {
         tokensUsed: goal.budget.tokensUsed + Math.max(0, workerResult.tokensUsed),
-        elapsedMs: Date.now() - startedAt,
+        elapsedMs: baseElapsedMs + (Date.now() - startedAt),
       });
-      for (const evidence of workerResult.evidence) store.addGoalEvidence(goal.id, evidence);
+      for (const evidence of workerResult.evidence) {
+        store.addGoalEvidence(
+          goal.id,
+          this.bindEvidenceToCriteria(evidence, goal.planBaseline as GoalPlan)
+        );
+      }
 
       goal = store.getGoal(goal.id) as GoalRecord;
       if (this.shouldStop(goal)) return goal;
@@ -320,6 +349,42 @@ export class GoalOrchestrator {
         return store.transitionGoal(goal.id, 'budget_limited', {
           currentAction: '目标达到 token 或时间预算限制',
         });
+      }
+
+      const stopDecision = classifyPrematureStop(workerResult.output, {
+        hasUnmetCriteria: true,
+        hasActionableNextStep: true,
+        externalBlocker: false,
+      });
+      if (stopDecision.premature) {
+        const prematureGap: GoalGap = {
+          criterionId: 'premature-stop',
+          summary: '工作模型提前停止，但仍有可执行的验收工作，必须继续。',
+          evidence: [workerResult.output.slice(0, 500)],
+          severity: 'blocking',
+        };
+        store.addGoalEvent(goal.id, 'premature_stop_detected', {
+          workerRound: round,
+          output: workerResult.output.slice(0, 500),
+        });
+        goal = store.updateGoalProgress(goal.id, {
+          gaps: [prematureGap],
+          currentAction: '检测到提前停止，正在继续未完成工作',
+        });
+        if (round >= goal.budget.maxWorkerRounds) {
+          return store.transitionGoal(goal.id, 'budget_limited', {
+            currentAction: '提前停止后已达到最大工作轮次，进度已保存',
+          });
+        }
+        goal = store.transitionGoal(goal.id, 'repairing', {
+          phase: 'repair',
+          currentAction: '正在纠正提前停止并继续执行',
+        });
+        goal = store.transitionGoal(goal.id, 'executing', {
+          phase: 'execution',
+          currentAction: '继续执行尚未完成的验收工作',
+        });
+        continue;
       }
 
       goal = store.transitionGoal(goal.id, 'verifying', {
@@ -341,14 +406,17 @@ export class GoalOrchestrator {
           previousGaps: goal.gaps,
           verifierRound,
           readOnly: true,
+          signal: this.dependencies.signal,
         });
       } catch (error) {
         return this.failRole(goal, 'verifier', error);
       }
+      goal = store.getGoal(goal.id) as GoalRecord;
+      if (this.shouldStop(goal)) return goal;
       verdict = this.requireAllCriteria(verdict, goal.planBaseline as GoalPlan, recordedEvidence);
       goal = store.updateGoalProgress(goal.id, {
         verifierRounds: verifierRound,
-        elapsedMs: Date.now() - startedAt,
+        elapsedMs: baseElapsedMs + (Date.now() - startedAt),
       });
 
       if (verdict.passed) {
@@ -389,10 +457,13 @@ export class GoalOrchestrator {
             gaps: verdict.gaps,
             gapFingerprint: stall.fingerprint,
             repeatCount: stall.repeatCount,
+            signal: this.dependencies.signal,
           });
         } catch (error) {
           return this.failRole(goal, 'strategist', error);
         }
+        goal = store.getGoal(goal.id) as GoalRecord;
+        if (this.shouldStop(goal)) return goal;
         goal = store.updateGoalProgress(goal.id, { strategy });
         store.addGoalEvent(goal.id, 'strategy_reframed', {
           repeatCount: stall.repeatCount,
@@ -426,6 +497,18 @@ export class GoalOrchestrator {
     if (!plan.criteria.some((criterion) => criterion.kind === 'required')) {
       throw new Error('Goal plan must contain at least one required acceptance criterion.');
     }
+    const unauditableCriterion = plan.criteria.find(
+      (criterion) =>
+        criterion.kind === 'required' &&
+        this.expectedEvidenceKinds(
+          `${criterion.description} ${criterion.evidenceRequired.join(' ')}`
+        ).length === 0
+    );
+    if (unauditableCriterion) {
+      throw new Error(
+        `Required acceptance criterion "${unauditableCriterion.id}" must name an auditable evidence type.`
+      );
+    }
     if (plan.steps.length === 0) throw new Error('Goal plan must contain executable steps.');
   }
 
@@ -446,7 +529,13 @@ export class GoalOrchestrator {
             missingKinds: this.expectedEvidenceKinds(
               `${criterion.description} ${criterion.evidenceRequired.join(' ')}`
             ).filter(
-              (kind) => !evidence.some((item) => item.kind === kind && item.passed !== false)
+              (kind) =>
+                !evidence.some(
+                  (item) =>
+                    item.criterionIds.includes(criterion.id) &&
+                    item.kind === kind &&
+                    this.isTrustworthyPassingEvidence(item)
+                )
             ),
           }))
           .filter(({ missingKinds }) => missingKinds.length > 0)
@@ -523,7 +612,49 @@ export class GoalOrchestrator {
     if (/(产物|安装包|artifact|文件存在)/i.test(text)) kinds.add('artifact');
     if (/(git|diff|差异)/i.test(text)) kinds.add('git_diff');
     if (/(变更文件|changed file)/i.test(text)) kinds.add('changed_file');
+    if (/(运行轨迹|runtime trace|工具轨迹)/i.test(text)) kinds.add('runtime_trace');
     return [...kinds];
+  }
+
+  private bindEvidenceToCriteria(
+    evidence: AddGoalEvidenceInput,
+    baseline: GoalPlan
+  ): AddGoalEvidenceInput {
+    const validRequiredIds = new Set(
+      baseline.criteria.filter((criterion) => criterion.kind === 'required').map((criterion) => criterion.id)
+    );
+    const explicit = [...new Set(evidence.criterionIds || [])].filter((id) =>
+      validRequiredIds.has(id)
+    );
+    if (explicit.length > 0) return { ...evidence, criterionIds: explicit };
+
+    const candidates = baseline.criteria.filter(
+      (criterion) =>
+        criterion.kind === 'required' &&
+        this.expectedEvidenceKinds(
+          `${criterion.description} ${criterion.evidenceRequired.join(' ')}`
+        ).includes(evidence.kind)
+    );
+    return {
+      ...evidence,
+      criterionIds: candidates.length === 1 ? [candidates[0].id] : [],
+    };
+  }
+
+  private isTrustworthyPassingEvidence(evidence: GoalEvidence): boolean {
+    if (evidence.passed !== true || evidence.kind === 'checkpoint') return false;
+    const metadata = evidence.metadata || {};
+    const output = typeof metadata.output === 'string' ? metadata.output : '';
+    if (metadata.skipped === true || /(?:\bskipped?\b|跳过)/i.test(output)) return false;
+    if (/(?:\b\d+\s+failed\b|\bfail(?:ed|ure)?\b|失败)/i.test(output)) return false;
+    if (evidence.kind === 'test_result' || evidence.kind === 'startup_result') {
+      return metadata.exitCode === 0;
+    }
+    if (evidence.kind === 'artifact') return metadata.exists === true;
+    if (evidence.kind === 'git_diff' || evidence.kind === 'changed_file') {
+      return Boolean(evidence.hash);
+    }
+    return evidence.kind === 'runtime_trace' && Boolean(evidence.hash);
   }
 
   private failRole(
@@ -532,6 +663,7 @@ export class GoalOrchestrator {
     error: unknown
   ): GoalRecord {
     const current = this.dependencies.store.getGoal(goal.id) || goal;
+    if (this.shouldStop(current)) return current;
     const failure = classifyAgentFailure(error);
     this.dependencies.store.addGoalEvent(goal.id, `${role}_failed`, {
       category: failure.category,
@@ -557,6 +689,15 @@ export class GoalOrchestrator {
   private shouldStop(goal: GoalRecord): boolean {
     return ['paused', 'blocked', 'budget_limited', 'completed', 'cancelled', 'failed'].includes(
       goal.status
+    );
+  }
+
+  private isExplicitlyRetrySafe(error: unknown): boolean {
+    return Boolean(
+      error &&
+        typeof error === 'object' &&
+        'goalRetrySafe' in error &&
+        (error as { goalRetrySafe?: unknown }).goalRetrySafe === true
     );
   }
 

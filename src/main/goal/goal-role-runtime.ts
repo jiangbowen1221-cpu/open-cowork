@@ -37,6 +37,7 @@ export function createGoalRoleRuntime(dependencies: GoalRoleRuntimeDependencies)
   }): Promise<T> {
     let prompt = input.prompt;
     for (let attempt = 0; attempt < 3; attempt += 1) {
+      if (input.options?.signal?.aborted) throw new Error('Goal role aborted by user');
       let result: Awaited<ReturnType<OneShotRunner>>;
       try {
         result = await oneShot(prompt, input.systemPrompt, dependencies.getConfig(), input.options);
@@ -44,6 +45,7 @@ export function createGoalRoleRuntime(dependencies: GoalRoleRuntimeDependencies)
         const failure = classifyAgentFailure(error);
         if (!failure.retryable || attempt === 2) throw error;
         await wait(250 * 2 ** attempt);
+        if (input.options?.signal?.aborted) throw new Error('Goal role aborted by user');
         continue;
       }
       try {
@@ -64,7 +66,7 @@ export function createGoalRoleRuntime(dependencies: GoalRoleRuntimeDependencies)
         prompt: buildGoalPlannerPrompt(request.objective),
         systemPrompt:
           '你是阿拉丁智能系统的目标计划器。只制定可执行、可验证且不缩小用户范围的计划。',
-        options: { temperature: 0.1, maxTokens: 4_000 },
+        options: { temperature: 0.1, maxTokens: 4_000, signal: request.signal },
         parse: parseGoalPlanResponse,
       });
     },
@@ -81,7 +83,7 @@ export function createGoalRoleRuntime(dependencies: GoalRoleRuntimeDependencies)
         }),
         systemPrompt:
           '你是与工作模型上下文隔离的独立验收器。严格只读，依据真实证据验收，不得相信执行者自述。',
-        options: { temperature: 0, maxTokens: 4_000 },
+        options: { temperature: 0, maxTokens: 4_000, signal: request.signal },
         parse: parseGoalVerifierResponse,
       });
     },
@@ -94,7 +96,7 @@ export function createGoalRoleRuntime(dependencies: GoalRoleRuntimeDependencies)
           repeatCount: request.repeatCount,
         }),
         systemPrompt: '你是目标停滞策略器。改变失败方法，但绝不弱化原始目标或验收基线。',
-        options: { temperature: 0.2, maxTokens: 2_000 },
+        options: { temperature: 0.2, maxTokens: 2_000, signal: request.signal },
         parse: parseGoalStrategyResponse,
       });
     },

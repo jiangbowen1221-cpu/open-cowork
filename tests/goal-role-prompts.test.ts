@@ -71,6 +71,9 @@ describe('goal role prompts', () => {
 
   it('includes immutable-baseline rules in planner and strategy prompts', () => {
     expect(buildGoalPlannerPrompt('完成系统改造')).toContain('不可变验收基线');
+    expect(buildGoalPlannerPrompt('完成系统改造')).toContain(
+      '测试结果、启动结果、产物存在性、Git 差异、变更文件或运行轨迹'
+    );
     expect(
       buildGoalStrategistPrompt({
         objective: '完成系统改造',

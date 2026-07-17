@@ -173,6 +173,7 @@ describe('AgentRunStore goal persistence', () => {
       kind: 'test_result',
       summary: '目标状态测试通过',
       source: 'npx vitest run tests/goal-state-machine.test.ts',
+      criterionIds: ['criterion-1'],
       passed: true,
       hash: 'sha256:test',
       metadata: { exitCode: 0 },
@@ -180,6 +181,7 @@ describe('AgentRunStore goal persistence', () => {
     store.addGoalEvent(goal.id, 'verification_started', { verifierRound: 1 });
 
     expect(store.listGoalEvidence(goal.id)).toEqual([evidence]);
+    expect(evidence.criterionIds).toEqual(['criterion-1']);
     expect(store.listGoalEvents(goal.id)).toMatchObject([
       {
         goalId: goal.id,

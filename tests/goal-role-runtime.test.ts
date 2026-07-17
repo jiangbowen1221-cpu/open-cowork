@@ -119,6 +119,23 @@ describe('goal role runtime', () => {
     expect(runOneShot).toHaveBeenCalledTimes(2);
     expect(wait).toHaveBeenCalledWith(250);
   });
+
+  it('passes the shared goal cancellation signal to every one-shot role call', async () => {
+    const controller = new AbortController();
+    const runOneShot = vi.fn().mockResolvedValue({
+      text: JSON.stringify(plan()),
+      hasThinking: false,
+      durationMs: 1,
+    });
+    const runtime = createGoalRoleRuntime({
+      getConfig: () => ({ model: 'test-model' }) as AppConfig,
+      runOneShot,
+    });
+
+    await runtime.planner({ objective: '目标', goal: {} as never, signal: controller.signal });
+
+    expect(runOneShot.mock.calls[0][3]).toMatchObject({ signal: controller.signal });
+  });
 });
 
 function plan() {

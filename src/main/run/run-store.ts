@@ -83,6 +83,7 @@ interface GoalEvidenceRow {
   id: string;
   goal_id: string;
   kind: GoalEvidenceKind;
+  criterion_ids_json: string;
   summary: string;
   source: string;
   hash: string | null;
@@ -168,6 +169,7 @@ export interface GoalProgressUpdate {
 
 export interface AddGoalEvidenceInput {
   kind: GoalEvidenceKind;
+  criterionIds?: string[];
   summary: string;
   source: string;
   hash?: string;
@@ -322,6 +324,7 @@ export function ensureAgentRunSchema(database: Database.Database): void {
       id TEXT PRIMARY KEY,
       goal_id TEXT NOT NULL,
       kind TEXT NOT NULL,
+      criterion_ids_json TEXT NOT NULL DEFAULT '[]',
       summary TEXT NOT NULL,
       source TEXT NOT NULL,
       hash TEXT,
@@ -331,6 +334,12 @@ export function ensureAgentRunSchema(database: Database.Database): void {
       FOREIGN KEY (goal_id) REFERENCES agent_goals(id) ON DELETE CASCADE
     )
   `);
+
+  try {
+    database.exec("ALTER TABLE goal_evidence ADD COLUMN criterion_ids_json TEXT NOT NULL DEFAULT '[]'");
+  } catch {
+    // Existing or newly-created databases already contain the compatible column.
+  }
 
   database.exec(`
     CREATE INDEX IF NOT EXISTS idx_agent_runs_session_status
@@ -478,6 +487,17 @@ export class AgentRunStore {
          LIMIT 1`
       )
       .get(sessionId) as AgentRunRow | undefined;
+  }
+
+  getLatestByGoal(goalId: string): AgentRunRow | undefined {
+    return this.database
+      .prepare(
+        `SELECT * FROM agent_runs
+         WHERE goal_id = ?
+         ORDER BY updated_at DESC, rowid DESC
+         LIMIT 1`
+      )
+      .get(goalId) as AgentRunRow | undefined;
   }
 
   recoverInterruptedRuns(): AgentRunRow[] {
@@ -833,6 +853,9 @@ export class AgentRunStore {
       id: randomUUID(),
       goal_id: goalId,
       kind: input.kind,
+      criterion_ids_json: JSON.stringify(
+        [...new Set(input.criterionIds || [])].filter((id) => typeof id === 'string' && id.trim())
+      ),
       summary: input.summary,
       source: input.source,
       hash: input.hash ?? null,
@@ -843,13 +866,14 @@ export class AgentRunStore {
     this.database
       .prepare(
         `INSERT INTO goal_evidence (
-          id, goal_id, kind, summary, source, hash, passed, metadata_json, created_at
-        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`
+          id, goal_id, kind, criterion_ids_json, summary, source, hash, passed, metadata_json, created_at
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
       )
       .run(
         row.id,
         row.goal_id,
         row.kind,
+        row.criterion_ids_json,
         row.summary,
         row.source,
         row.hash,
@@ -984,6 +1008,7 @@ export class AgentRunStore {
     return {
       id: row.id,
       kind: row.kind,
+      criterionIds: parseJson<string[]>(row.criterion_ids_json, []),
       summary: row.summary,
       source: row.source,
       hash: row.hash ?? undefined,

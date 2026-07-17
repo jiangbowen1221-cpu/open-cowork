@@ -13,6 +13,23 @@ const runtime = vi.hoisted(() => ({
     prompt: string;
     existingMessages: Message[];
   }>,
+  verifierQueue: [] as Array<{
+    passed: boolean;
+    summary: string;
+    checkedCriterionIds: string[];
+    gaps: Array<{
+      criterionId: string;
+      summary: string;
+      evidence: string[];
+      severity: 'blocking';
+    }>;
+  }>,
+  emitCompactionOnce: false,
+  blockWorker: false,
+  workerStarted: [] as string[],
+  workerResolvers: new Map<string, () => void>(),
+  cancelledSessions: new Set<string>(),
+  onWorkerRelease: undefined as undefined | ((cancelled: boolean) => void),
 }));
 
 vi.mock('electron', () => ({
@@ -86,12 +103,13 @@ vi.mock('../src/main/goal/goal-role-runtime', () => ({
       ],
       deviations: [],
     }),
-    verifier: async () => ({
-      passed: true,
-      summary: '真实入口、测试和启动证据均已核对',
-      checkedCriterionIds: ['test-and-startup'],
-      gaps: [],
-    }),
+    verifier: async () =>
+      runtime.verifierQueue.shift() || {
+        passed: true,
+        summary: '真实入口、测试和启动证据均已核对',
+        checkedCriterionIds: ['test-and-startup'],
+        gaps: [],
+      },
     strategist: async () => ({
       reason: '无需重构',
       changedApproach: [],
@@ -114,6 +132,30 @@ vi.mock('../src/main/claude/agent-runner', () => ({
 
     async run(session: Session, prompt: string, existingMessages: Message[]): Promise<void> {
       runtime.workerCalls.push({ session, prompt, existingMessages });
+      if (runtime.blockWorker) {
+        runtime.workerStarted.push(session.id);
+        await new Promise<void>((resolve) => runtime.workerResolvers.set(session.id, resolve));
+        runtime.workerResolvers.delete(session.id);
+        const cancelled = runtime.cancelledSessions.has(session.id);
+        runtime.onWorkerRelease?.(cancelled);
+        if (cancelled) return;
+      }
+      if (runtime.emitCompactionOnce) {
+        runtime.emitCompactionOnce = false;
+        this.options.sendToRenderer({
+          type: 'trace.step',
+          payload: {
+            sessionId: session.id,
+            step: {
+              id: `compaction-${runtime.workerCalls.length}`,
+              type: 'thinking',
+              status: 'completed',
+              title: 'Context compaction completed',
+              timestamp: Date.now(),
+            },
+          },
+        });
+      }
       this.options.sendToRenderer({
         type: 'trace.step',
         payload: {
@@ -139,13 +181,17 @@ vi.mock('../src/main/claude/agent-runner', () => ({
       });
     }
 
-    cancel = vi.fn();
+    cancel = vi.fn((sessionId: string) => {
+      runtime.cancelledSessions.add(sessionId);
+      runtime.workerResolvers.get(sessionId)?.();
+    });
     handleQuestionResponse = vi.fn();
   },
 }));
 
 import { closeDatabase, initDatabase } from '../src/main/db/database';
 import { AgentRunStore } from '../src/main/run/run-store';
+import { buildWorkspaceCheckpoint } from '../src/main/goal/goal-evidence';
 import { SessionManager } from '../src/main/session/session-manager';
 
 describe('SessionManager goal-mode integration', () => {
@@ -155,6 +201,13 @@ describe('SessionManager goal-mode integration', () => {
     root = fs.mkdtempSync(path.join(os.tmpdir(), 'aladdin-goal-session-'));
     runtime.userDataPath = path.join(root, 'user-data');
     runtime.workerCalls.length = 0;
+    runtime.verifierQueue.length = 0;
+    runtime.emitCompactionOnce = false;
+    runtime.blockWorker = false;
+    runtime.workerStarted.length = 0;
+    runtime.workerResolvers.clear();
+    runtime.cancelledSessions.clear();
+    runtime.onWorkerRelease = undefined;
   });
 
   afterEach(() => {
@@ -257,6 +310,137 @@ describe('SessionManager goal-mode integration', () => {
     expect(evidenceKinds.map((row) => row.kind)).toEqual(
       expect.arrayContaining(['checkpoint', 'test_result', 'startup_result'])
     );
+    const evidenceMetadata = db.raw
+      .prepare(
+        'SELECT metadata_json FROM goal_evidence WHERE goal_id = (SELECT id FROM agent_goals WHERE session_id = ?)'
+      )
+      .all(session.id) as Array<{ metadata_json: string | null }>;
+    expect(
+      evidenceMetadata.some((row) => {
+        const metadata = row.metadata_json ? JSON.parse(row.metadata_json) : {};
+        return Boolean(metadata.workspaceCheckpoint);
+      })
+    ).toBe(true);
+  });
+
+  it('rebuilds the original goal and keeps the specialized skill bound after context compaction', async () => {
+    const workspace = path.join(root, 'compaction-workspace');
+    fs.mkdirSync(workspace, { recursive: true });
+    fs.writeFileSync(
+      path.join(workspace, 'SKILL.md'),
+      '---\nname: customer-report\ndescription: Generate a customer report.\n---\n',
+      'utf8'
+    );
+    runtime.emitCompactionOnce = true;
+    runtime.verifierQueue.push(
+      {
+        passed: false,
+        summary: '第一轮仍缺少可核验的最终启动结果',
+        checkedCriterionIds: ['test-and-startup'],
+        gaps: [
+          {
+            criterionId: 'test-and-startup',
+            summary: '压缩后继续补齐最终启动证据',
+            evidence: ['真实启动输出'],
+            severity: 'blocking',
+          },
+        ],
+      },
+      {
+        passed: true,
+        summary: '压缩后的第二轮仍保留原目标、验收基线和技能绑定',
+        checkedCriterionIds: ['test-and-startup'],
+        gaps: [],
+      }
+    );
+    const db = initDatabase();
+    const skillsManager = {
+      listSkills: vi.fn(async () => [
+        {
+          id: 'global-customer-report',
+          name: 'customer-report',
+          displayName: '客户经营报告',
+          enabled: true,
+          runtimeStatus: 'ready',
+          rootPath: workspace,
+          validation: { errors: [], warnings: [] },
+          resources: [],
+          source: 'global',
+          type: 'custom',
+          createdAt: 1,
+        },
+      ]),
+    };
+    const manager = new SessionManager(db, vi.fn(), undefined, undefined, skillsManager as never);
+    const objective = '压缩上下文后继续完成客户经营报告并真实启动验证';
+
+    const session = await manager.startSession(
+      '上下文压缩恢复',
+      objective,
+      workspace,
+      ['read', 'bash'],
+      undefined,
+      true,
+      'global-customer-report',
+      'goal'
+    );
+
+    await vi.waitFor(
+      () => {
+        const goal = new AgentRunStore(db.raw).getLatestGoalBySession(session.id);
+        expect(goal?.status).toBe('completed');
+      },
+      { timeout: 5_000, interval: 20 }
+    );
+
+    expect(runtime.workerCalls).toHaveLength(2);
+    expect(runtime.workerCalls[0].session.specializedSkill?.id).toBe('global-customer-report');
+    expect(runtime.workerCalls[1].session.specializedSkill?.id).toBe('global-customer-report');
+    expect(runtime.workerCalls[0].prompt).toContain(objective);
+    expect(runtime.workerCalls[1].prompt).toContain(objective);
+    expect(runtime.workerCalls[1].prompt).toContain('真实入口集成验收');
+    expect(runtime.workerCalls[1].prompt).toContain('压缩后继续补齐最终启动证据');
+  });
+
+  it('cancels an in-flight goal before the agent can perform a later file write', async () => {
+    const workspace = path.join(root, 'cancel-workspace');
+    fs.mkdirSync(workspace, { recursive: true });
+    const lateWrite = path.join(workspace, 'must-not-exist.txt');
+    runtime.blockWorker = true;
+    runtime.onWorkerRelease = (cancelled) => {
+      if (!cancelled) fs.writeFileSync(lateWrite, 'late side effect', 'utf8');
+    };
+    const db = initDatabase();
+    const manager = new SessionManager(db, vi.fn());
+
+    const session = await manager.startSession(
+      '取消长期目标',
+      '用户取消后不允许继续写文件',
+      workspace,
+      ['read', 'write', 'bash'],
+      undefined,
+      true,
+      undefined,
+      'goal'
+    );
+
+    await vi.waitFor(() => expect(runtime.workerStarted).toContain(session.id), {
+      timeout: 5_000,
+      interval: 20,
+    });
+    const store = new AgentRunStore(db.raw);
+    const goal = store.getLatestGoalBySession(session.id);
+    expect(goal?.status).toBe('executing');
+
+    const cancelled = manager.cancelGoal(goal?.id || '');
+    expect(cancelled.status).toBe('cancelled');
+
+    await vi.waitFor(() => expect(store.getGoal(cancelled.id)?.status).toBe('cancelled'), {
+      timeout: 5_000,
+      interval: 20,
+    });
+    expect(runtime.cancelledSessions.has(session.id)).toBe(true);
+    expect(fs.existsSync(lateWrite)).toBe(false);
   });
 
   it('recovers an in-flight persisted goal after restart and resumes the same immutable baseline', async () => {
@@ -316,11 +500,28 @@ describe('SessionManager goal-mode integration', () => {
       { freezeBaseline: true }
     );
     store.transitionGoal(goal.id, 'executing');
+    fs.writeFileSync(path.join(workspace, 'owned.txt'), 'before', 'utf8');
+    const persistedCheckpoint = await buildWorkspaceCheckpoint(workspace, ['owned.txt']);
+    store.addGoalEvidence(goal.id, {
+      kind: 'checkpoint',
+      summary: '重启前目标文件检查点',
+      source: workspace,
+      hash: persistedCheckpoint.files[0].sha256,
+      metadata: { workspaceCheckpoint: persistedCheckpoint },
+    });
+    fs.writeFileSync(path.join(workspace, 'owned.txt'), 'changed while interrupted', 'utf8');
+    const priorRun = store.start({
+      sessionId: 'restart-session',
+      prompt: '重启前运行',
+      goalId: goal.id,
+    });
 
     const manager = new SessionManager(db, vi.fn());
     expect(store.getGoal(goal.id)?.status).toBe('interrupted');
 
-    manager.resumeGoal(goal.id);
+    const claimed = manager.resumeGoal(goal.id);
+    expect(claimed.status).toBe('executing');
+    expect(() => manager.resumeGoal(goal.id)).toThrow(/不支持继续/);
 
     await vi.waitFor(
       () => {
@@ -335,5 +536,14 @@ describe('SessionManager goal-mode integration', () => {
     expect(restored?.planBaseline?.title).toBe('不可变恢复计划');
     expect(runtime.workerCalls).toHaveLength(1);
     expect(runtime.workerCalls[0].prompt).toContain('恢复后继续完成真实检查和应用启动');
+    const resumedRun = store.getLatestBySession('restart-session');
+    expect(resumedRun?.id).not.toBe(priorRun.id);
+    expect(resumedRun?.parent_run_id).toBe(priorRun.id);
+    const resumeEvidence = store
+      .listGoalEvidence(goal.id)
+      .find((item) => item.metadata?.resumeComparison);
+    expect(resumeEvidence?.metadata?.resumeComparison).toMatchObject({
+      changed: ['owned.txt'],
+    });
   });
 });

@@ -168,6 +168,7 @@ export function buildWorkspaceGitEvidence(
         ...baseMetadata,
         capturedAt: before.capturedAt,
         status: before.status,
+        fileHashes: before.fileHashes,
         error: before.error,
       },
     },
@@ -291,6 +292,11 @@ const STARTUP_COMMAND =
   /(?:^|\s)(?:npm|pnpm|yarn|bun)\s+(?:run\s+)?(?:dev(?::[\w-]+)?|start(?::[\w-]+)?)\b|(?:^|\s)(?:electron(?:\.exe)?)\b/i;
 const ARTIFACT_CHECK_COMMAND =
   /\b(?:Test-Path|Get-Item|Get-FileHash)\b|(?:^|\s)(?:tar\s+-tf|unzip\s+-l|7z\s+l)\b/i;
+const WRITE_TOOL =
+  /(?:^|[_-])(?:write|edit|patch|delete|remove|move|rename|upload|publish|deploy)(?:[_-]|$)/i;
+const READ_ONLY_TOOL = /(?:^|[_-])(?:read|list|search|find|stat|inspect)(?:[_-]|$)/i;
+const SIDE_EFFECT_COMMAND =
+  /(?:^|\s)(?:rm|del|erase|mv|move|git\s+(?:commit|push|reset|checkout)|npm\s+publish)\b|\b(?:curl|Invoke-WebRequest)\b[^\n]*(?:-X|Method)\s*(?:POST|PUT|PATCH|DELETE)\b/i;
 
 function commandFromTrace(step: TraceStep): string | undefined {
   const input = step.toolInput;
@@ -317,10 +323,24 @@ export function collectGoalEvidenceFromTrace(
       if (command && ARTIFACT_CHECK_COMMAND.test(command)) kinds.add('artifact');
       if (kinds.size === 0) kinds.add('runtime_trace');
       const source = command || step.toolName || step.title;
+      const explicitlySideEffecting =
+        WRITE_TOOL.test(step.toolName || '') || Boolean(command && SIDE_EFFECT_COMMAND.test(command));
+      const explicitlyReadOnly =
+        READ_ONLY_TOOL.test(step.toolName || '') ||
+        Boolean(command && (VALIDATION_COMMAND.test(command) || ARTIFACT_CHECK_COMMAND.test(command)));
+      const sideEffecting = explicitlySideEffecting || !explicitlyReadOnly;
+      const idempotent = explicitlyReadOnly && !explicitlySideEffecting;
       return [...kinds].map((kind) => {
+        const skipped = /(?:\bskipped?\b|跳过)/i.test(output);
+        const failedOutput = /(?:\b\d+\s+failed\b|\bfail(?:ed|ure)?\b|失败)/i.test(output);
+        const artifactMissing =
+          kind === 'artifact' &&
+          /(?:^|\s)(?:false|不存在|not found|missing)(?:\s|$)/i.test(output);
         const passed =
           commandPassed &&
-          !(kind === 'artifact' && /^\s*(?:false|不存在|not found)\s*$/i.test(output));
+          !failedOutput &&
+          !skipped &&
+          !artifactMissing;
         return {
           kind,
           summary: `${step.title}: ${passed ? '成功' : '失败'}`,
@@ -331,6 +351,11 @@ export function collectGoalEvidenceFromTrace(
             traceStepId: step.id,
             output,
             timestamp: step.timestamp,
+            exitCode: commandPassed ? 0 : 1,
+            skipped,
+            sideEffecting,
+            idempotent,
+            ...(kind === 'artifact' ? { exists: !artifactMissing } : {}),
           },
         } satisfies AddGoalEvidenceInput;
       });

@@ -127,7 +127,7 @@ export function buildGoalPlannerPrompt(objective: string): string {
 原始目标：
 ${objective}
 
-生成少量、具体、可验证的步骤和验收标准。区分 required 与 supporting；可启动程序必须包含真实入口启动检查，界面必须包含结构测试和真实视觉验收。首次结果将成为不可变验收基线，后续不得静默删除或弱化标准。
+生成少量、具体、可验证的步骤和验收标准。区分 required 与 supporting；可启动程序必须包含真实入口启动检查，界面必须包含结构测试和真实视觉验收。每个 required 标准的 description 或 evidenceRequired 必须明确写出至少一种可审计证据：测试结果、启动结果、产物存在性、Git 差异、变更文件或运行轨迹，不能只写“确认正确”“符合要求”等模糊表述。首次结果将成为不可变验收基线，后续不得静默删除或弱化标准。
 
 只输出 JSON：{"title":"","summary":"","steps":[{"id":"","description":"","criterionIds":[""],"status":"pending"}],"criteria":[{"id":"","description":"","kind":"required","evidenceRequired":[""]}],"deviations":[]}`;
 }
