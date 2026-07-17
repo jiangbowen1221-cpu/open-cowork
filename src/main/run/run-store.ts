@@ -675,6 +675,18 @@ export class AgentRunStore {
     return row ? this.mapGoal(row) : undefined;
   }
 
+  getLatestGoalBySession(sessionId: string): GoalRecord | undefined {
+    const row = this.database
+      .prepare(
+        `SELECT * FROM agent_goals
+         WHERE session_id = ?
+         ORDER BY updated_at DESC, rowid DESC
+         LIMIT 1`
+      )
+      .get(sessionId) as AgentGoalRow | undefined;
+    return row ? this.mapGoal(row) : undefined;
+  }
+
   transitionGoal(id: string, status: GoalStatus, update: GoalTransitionUpdate = {}): GoalRecord {
     const existing = this.getGoal(id);
     if (!existing) throw new Error(`Goal not found: ${id}`);

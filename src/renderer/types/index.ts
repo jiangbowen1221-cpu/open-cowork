@@ -12,6 +12,8 @@ export interface Session {
   model?: string;
   /** Omitted only by legacy in-memory callers; persisted sessions are normalized to general. */
   mode?: 'general' | 'specialized';
+  /** Chat preserves the historical one-turn behavior; goal enables persistent verified execution. */
+  agentMode?: 'chat' | 'goal';
   specializedSkill?: SpecializedSessionSkill;
   createdAt: number;
   updatedAt: number;
@@ -182,6 +184,52 @@ export interface AgentRunSnapshot {
   status: AgentRunStatus;
   snapshot: unknown;
   createdAt: number;
+}
+
+export type AgentGoalStatus =
+  | 'active'
+  | 'planning'
+  | 'executing'
+  | 'verifying'
+  | 'repairing'
+  | 'paused'
+  | 'interrupted'
+  | 'blocked'
+  | 'budget_limited'
+  | 'completed'
+  | 'cancelled'
+  | 'failed';
+
+export interface AgentGoalGap {
+  criterionId: string;
+  summary: string;
+  evidence: string[];
+  severity: 'blocking' | 'warning';
+}
+
+export interface AgentGoal {
+  id: string;
+  sessionId: string;
+  objective: string;
+  name: string;
+  status: AgentGoalStatus;
+  phase: string;
+  workerRounds: number;
+  verifierRounds: number;
+  gaps: AgentGoalGap[];
+  stallCount: number;
+  currentAction?: string;
+  createdAt: string;
+  updatedAt: string;
+  completedAt?: string;
+  budget: {
+    tokenLimit?: number;
+    tokensUsed: number;
+    timeLimitMs?: number;
+    elapsedMs: number;
+    maxWorkerRounds: number;
+    maxVerifierRounds: number;
+  };
 }
 
 export type ScheduleRepeatUnit = 'minute' | 'hour' | 'day';
@@ -677,6 +725,7 @@ export type ClientEvent =
         content?: ContentBlock[];
         memoryEnabled?: boolean;
         specializedSkillId?: string;
+        agentMode?: 'chat' | 'goal';
       };
     }
   | {

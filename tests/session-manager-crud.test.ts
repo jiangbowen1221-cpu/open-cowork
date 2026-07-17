@@ -165,6 +165,41 @@ describe('SessionManager.listSessions', () => {
     });
   });
 
+  it('restores goal mode independently from general or specialized skill mode', () => {
+    const row = {
+      id: 'goal-1',
+      title: '长期交付任务',
+      claude_session_id: null,
+      openai_thread_id: null,
+      status: 'idle',
+      cwd: '/tmp/workspace',
+      mounted_paths: '[]',
+      allowed_tools: '[]',
+      memory_enabled: 1,
+      model: null,
+      mode: 'general',
+      agent_mode: 'goal',
+      specialized_skill_id: null,
+      specialized_skill_name: null,
+      specialized_skill_display_name: null,
+      created_at: 1,
+      updated_at: 2,
+    };
+    const db = makeDb({
+      sessions: {
+        create: vi.fn(),
+        get: vi.fn(),
+        getAll: vi.fn(() => [row]),
+        update: vi.fn(),
+        delete: vi.fn(),
+      } as unknown as DatabaseInstance['sessions'],
+    });
+
+    const [session] = new SessionManager(db, vi.fn()).listSessions();
+    expect(session.mode).toBe('general');
+    expect(session.agentMode).toBe('goal');
+  });
+
   it('falls back to empty arrays when mounted_paths or allowed_tools JSON is malformed', () => {
     const row = {
       id: 's2',

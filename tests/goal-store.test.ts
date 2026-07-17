@@ -192,6 +192,21 @@ describe('AgentRunStore goal persistence', () => {
       },
     ]);
   });
+
+  it('keeps the latest completed goal visible while active lookup excludes it', () => {
+    const goal = store.createGoal({
+      sessionId: 'session-1',
+      objective: '完成后仍可查看',
+      name: '历史目标',
+    });
+    store.transitionGoal(goal.id, 'planning');
+    store.transitionGoal(goal.id, 'executing');
+    store.transitionGoal(goal.id, 'verifying');
+    store.transitionGoal(goal.id, 'completed');
+
+    expect(store.getActiveGoalBySession('session-1')).toBeUndefined();
+    expect(store.getLatestGoalBySession('session-1')?.id).toBe(goal.id);
+  });
 });
 
 function createPlan(criterion: string): GoalPlan {

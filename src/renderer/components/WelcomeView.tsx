@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { ArrowRight, BriefcaseBusiness } from 'lucide-react';
+import { ArrowRight, BriefcaseBusiness, MessageCircle, Target } from 'lucide-react';
 import { useAppStore } from '../store';
 import { useIPC } from '../hooks/useIPC';
 import { getInitialSessionTitle } from '../../shared/session-title';
@@ -8,6 +8,7 @@ import welcomeLogoSrc from '../assets/logo.svg';
 
 export function WelcomeView() {
   const [prompt, setPrompt] = useState('');
+  const [agentMode, setAgentMode] = useState<'chat' | 'goal'>('chat');
   const { startSession, changeWorkingDir } = useIPC();
   const workingDir = useAppStore((state) => state.workingDir);
   const isConfigured = useAppStore((state) => state.isConfigured);
@@ -96,11 +97,43 @@ export function WelcomeView() {
           </span>
         </button>
 
+        <div className="flex flex-wrap items-center gap-2 rounded-xl border border-border-muted bg-background/70 p-1.5">
+          <button
+            type="button"
+            onClick={() => setAgentMode('chat')}
+            className={`inline-flex items-center gap-2 rounded-lg px-3 py-2 text-sm transition ${
+              agentMode === 'chat'
+                ? 'bg-accent text-white shadow-sm'
+                : 'text-text-secondary hover:bg-surface-hover'
+            }`}
+          >
+            <MessageCircle className="h-4 w-4" />
+            普通对话
+          </button>
+          <button
+            type="button"
+            onClick={() => setAgentMode('goal')}
+            className={`inline-flex items-center gap-2 rounded-lg px-3 py-2 text-sm transition ${
+              agentMode === 'goal'
+                ? 'bg-accent text-white shadow-sm'
+                : 'text-text-secondary hover:bg-surface-hover'
+            }`}
+          >
+            <Target className="h-4 w-4" />
+            长期目标
+          </button>
+          <span className="min-w-[220px] flex-1 px-2 text-xs text-text-muted">
+            {agentMode === 'goal'
+              ? '持续执行、独立验收，不通过会自动返工；可暂停并在重启后继续。'
+              : '保持原有快速对话和自动调用技能的方式。'}
+          </span>
+        </div>
+
         <TaskComposer
           value={prompt}
           onChange={setPrompt}
           placeholder="发消息，输入 @ 选择技能或 / 选择文件"
-          submitLabel="开始对话"
+          submitLabel={agentMode === 'goal' ? '开始长期目标' : '开始对话'}
           workingDir={workingDir}
           onSelectWorkingDir={() => {
             void selectWorkingDir();
@@ -110,7 +143,8 @@ export function WelcomeView() {
               await startSession(
                 getInitialSessionTitle(text, firstFileName),
                 contentBlocks,
-                workingDir || undefined
+                workingDir || undefined,
+                { agentMode }
               )
             )
           }

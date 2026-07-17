@@ -159,18 +159,23 @@ export class GoalOrchestrator {
         currentAction: `独立验收第 ${goal.verifierRounds + 1} 轮`,
       });
       const verifierRound = goal.verifierRounds + 1;
+      const recordedEvidence = store.listGoalEvidence(goal.id);
       let verdict = await this.dependencies.verifier({
         goal,
         objective: input.objective,
         planBaseline: goal.planBaseline as GoalPlan,
         currentPlan: goal.currentPlan as GoalPlan,
         workerResult,
-        evidence: store.listGoalEvidence(goal.id),
+        evidence: recordedEvidence,
         previousGaps: goal.gaps,
         verifierRound,
         readOnly: true,
       });
-      verdict = this.requireAllCriteria(verdict, goal.planBaseline as GoalPlan);
+      verdict = this.requireAllCriteria(
+        verdict,
+        goal.planBaseline as GoalPlan,
+        recordedEvidence.length
+      );
       goal = store.updateGoalProgress(goal.id, {
         verifierRounds: verifierRound,
         elapsedMs: Date.now() - startedAt,
@@ -251,16 +256,20 @@ export class GoalOrchestrator {
 
   private requireAllCriteria(
     verdict: GoalVerifierVerdict,
-    baseline: GoalPlan
+    baseline: GoalPlan,
+    evidenceCount: number
   ): GoalVerifierVerdict {
     const checked = new Set(verdict.checkedCriterionIds);
     const missing = baseline.criteria.filter(
       (criterion) => criterion.kind === 'required' && !checked.has(criterion.id)
     );
-    if (missing.length === 0) return verdict;
+    if (missing.length === 0 && (!verdict.passed || evidenceCount > 0)) return verdict;
     return {
       passed: false,
-      summary: '验收器未检查全部强制验收标准。',
+      summary:
+        evidenceCount === 0
+          ? '没有记录任何可独立核验的真实证据。'
+          : '验收器未检查全部强制验收标准。',
       checkedCriterionIds: verdict.checkedCriterionIds,
       gaps: [
         ...verdict.gaps,
@@ -270,6 +279,16 @@ export class GoalOrchestrator {
           evidence: [],
           severity: 'blocking' as const,
         })),
+        ...(evidenceCount === 0
+          ? [
+              {
+                criterionId: 'evidence',
+                summary: '执行者只有完成声明，缺少真实证据，不能判定目标完成。',
+                evidence: [],
+                severity: 'blocking' as const,
+              },
+            ]
+          : []),
       ],
     };
   }

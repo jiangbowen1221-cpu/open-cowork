@@ -103,6 +103,32 @@ describe('GoalOrchestrator', () => {
     expect(result.gaps[0].summary).toMatch(/未检查/);
   });
 
+  it('does not accept a passing verdict when no real evidence was recorded', async () => {
+    const orchestrator = new GoalOrchestrator({
+      store,
+      planner: async () => plan(),
+      worker: async () => ({
+        output: '我说测试通过了',
+        summary: '只有口头声明',
+        evidence: [],
+        tokensUsed: 10,
+      }),
+      verifier: async () => verdict(true),
+      strategist: async () => strategy(),
+    });
+
+    const result = await orchestrator.run({
+      sessionId: 'session-1',
+      objective: '必须用真实证据完成',
+      name: '证据门槛',
+      maxWorkerRounds: 1,
+      maxVerifierRounds: 1,
+    });
+
+    expect(result.status).toBe('budget_limited');
+    expect(result.gaps[0].summary).toMatch(/真实证据/);
+  });
+
   it('triggers a strategy reframe after the same gap repeats', async () => {
     const strategist = vi.fn(async () => strategy());
     const orchestrator = new GoalOrchestrator({
@@ -177,7 +203,14 @@ describe('GoalOrchestrator', () => {
       worker: async () => ({
         output: '已恢复并完成真实测试',
         summary: '恢复完成',
-        evidence: [],
+        evidence: [
+          {
+            kind: 'test_result',
+            summary: '恢复测试通过',
+            source: 'npm test',
+            passed: true,
+          },
+        ],
         tokensUsed: 20,
       }),
       verifier: async () => verdict(true),
