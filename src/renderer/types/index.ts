@@ -147,6 +147,10 @@ export type AgentFailureCategory =
   | 'mcp'
   | 'sandbox'
   | 'tool_runtime'
+  | 'command_not_found'
+  | 'invalid_arguments'
+  | 'file_conflict'
+  | 'model_format'
   | 'loop_guard'
   | 'cancelled'
   | 'unknown';

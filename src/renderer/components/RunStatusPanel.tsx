@@ -41,6 +41,10 @@ const failureLabels: Record<string, string> = {
   mcp: 'MCP 工具',
   sandbox: '沙盒环境',
   tool_runtime: '工具执行',
+  command_not_found: '命令不存在',
+  invalid_arguments: '参数错误',
+  file_conflict: '文件冲突',
+  model_format: '模型格式',
   loop_guard: '重复调用保护',
   cancelled: '用户取消',
   unknown: '未知错误',
@@ -130,6 +134,11 @@ export function RunStatusPanel({
       goal.status
     );
     const canCancel = !['completed', 'cancelled', 'failed'].includes(goal.status);
+    const elapsedMs = ['completed', 'cancelled', 'failed', 'paused', 'blocked'].includes(
+      goal.status
+    )
+      ? goal.budget.elapsedMs
+      : Math.max(goal.budget.elapsedMs, Date.now() - new Date(goal.createdAt).getTime());
     return (
       <section className="mb-3 rounded-xl border border-accent/25 bg-accent/5 px-4 py-3 text-sm">
         <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
@@ -144,7 +153,7 @@ export function RunStatusPanel({
           <span className="text-xs text-text-muted">工作 {goal.workerRounds} 轮</span>
           <span className="text-xs text-text-muted">验收 {goal.verifierRounds} 轮</span>
           <span className="text-xs text-text-muted">
-            已运行 {Math.max(0, Math.round(goal.budget.elapsedMs / 1000))} 秒
+            已运行 {Math.max(0, Math.round(elapsedMs / 1000))} 秒
           </span>
         </div>
         {goal.currentAction && (

@@ -7,7 +7,15 @@ const TERMINAL_STATUSES = new Set<GoalStatus>(['completed', 'cancelled', 'failed
 const TRANSITIONS: Readonly<Record<GoalStatus, ReadonlySet<GoalStatus>>> = {
   active: new Set(['planning', 'paused', 'cancelled', 'failed']),
   planning: new Set(['executing', 'paused', 'blocked', 'budget_limited', 'cancelled', 'failed']),
-  executing: new Set(['verifying', 'paused', 'blocked', 'budget_limited', 'cancelled', 'failed']),
+  executing: new Set([
+    'verifying',
+    'repairing',
+    'paused',
+    'blocked',
+    'budget_limited',
+    'cancelled',
+    'failed',
+  ]),
   verifying: new Set([
     'repairing',
     'completed',

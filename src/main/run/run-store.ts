@@ -754,6 +754,27 @@ export class AgentRunStore {
     return this.getGoal(id) as GoalRecord;
   }
 
+  extendGoalBudget(
+    id: string,
+    additional: { workerRounds: number; verifierRounds: number }
+  ): GoalRecord {
+    const existing = this.getGoal(id);
+    if (!existing) throw new Error(`Goal not found: ${id}`);
+    const workerRounds = Math.max(0, Math.floor(additional.workerRounds));
+    const verifierRounds = Math.max(0, Math.floor(additional.verifierRounds));
+    this.database
+      .prepare(
+        `UPDATE agent_goals
+         SET max_worker_rounds = max_worker_rounds + ?,
+             max_verifier_rounds = max_verifier_rounds + ?,
+             updated_at = ?
+         WHERE id = ?`
+      )
+      .run(workerRounds, verifierRounds, Date.now(), id);
+    this.addGoalEvent(id, 'budget_extended', { workerRounds, verifierRounds });
+    return this.getGoal(id) as GoalRecord;
+  }
+
   saveGoalPlan(id: string, plan: GoalPlan, options: { freezeBaseline?: boolean } = {}): GoalRecord {
     const row = this.database.prepare('SELECT * FROM agent_goals WHERE id = ?').get(id) as
       | AgentGoalRow

@@ -40,4 +40,36 @@ describe('classifyAgentFailure', () => {
       'loop_guard'
     );
   });
+
+  it('separates command, argument, file conflict, and model format failures', () => {
+    expect(classifyAgentFailure(new Error('spawn rg ENOENT: command not found'))).toMatchObject({
+      category: 'command_not_found',
+      retryable: false,
+    });
+    expect(classifyAgentFailure(new Error('invalid argument: missing --cwd'))).toMatchObject({
+      category: 'invalid_arguments',
+      retryable: false,
+    });
+    expect(classifyAgentFailure(new Error('file changed on disk: patch conflict'))).toMatchObject({
+      category: 'file_conflict',
+      retryable: false,
+    });
+    expect(classifyAgentFailure(new Error('model returned invalid structured JSON'))).toMatchObject(
+      {
+        category: 'model_format',
+        retryable: true,
+      }
+    );
+  });
+
+  it('does not blindly retry unknown or side-effecting tool runtime errors', () => {
+    expect(classifyAgentFailure(new Error('Tool execution failed: exit code 1'))).toMatchObject({
+      category: 'tool_runtime',
+      retryable: false,
+    });
+    expect(classifyAgentFailure(new Error('unexpected failure'))).toMatchObject({
+      category: 'unknown',
+      retryable: false,
+    });
+  });
 });

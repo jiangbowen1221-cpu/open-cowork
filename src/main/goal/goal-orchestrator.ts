@@ -1,12 +1,14 @@
 import { updateGoalStall } from './goal-state-machine';
 import type {
   GoalGap,
+  GoalEvidence,
   GoalPlan,
   GoalRecord,
   GoalStrategy,
   GoalVerifierVerdict,
 } from './goal-types';
 import type { AddGoalEvidenceInput, AgentRunStore } from '../run/run-store';
+import { classifyAgentFailure } from '../claude/tool-failure-classifier';
 
 export interface GoalPlannerRequest {
   goal: GoalRecord;
@@ -91,7 +93,13 @@ export class GoalOrchestrator {
           `Goal ${existing.id} cannot resume from terminal status ${existing.status}.`
         );
       }
-      goal = existing;
+      goal =
+        existing.status === 'budget_limited'
+          ? store.extendGoalBudget(existing.id, {
+              workerRounds: input.maxWorkerRounds ?? 8,
+              verifierRounds: input.maxVerifierRounds ?? input.maxWorkerRounds ?? 8,
+            })
+          : existing;
     } else {
       goal = store.createGoal({
         sessionId: input.sessionId,
@@ -130,15 +138,91 @@ export class GoalOrchestrator {
         elapsedMs: Date.now() - startedAt,
         currentAction: `工作模型执行第 ${round} 轮`,
       });
-      const workerResult = await this.dependencies.worker({
-        goal,
-        objective: input.objective,
-        planBaseline: goal.planBaseline as GoalPlan,
-        currentPlan: goal.currentPlan as GoalPlan,
-        gaps: goal.gaps,
-        strategy: goal.strategy,
-        workerRound: round,
-      });
+      let workerResult: GoalWorkerResult;
+      try {
+        workerResult = await this.dependencies.worker({
+          goal,
+          objective: input.objective,
+          planBaseline: goal.planBaseline as GoalPlan,
+          currentPlan: goal.currentPlan as GoalPlan,
+          gaps: goal.gaps,
+          strategy: goal.strategy,
+          workerRound: round,
+        });
+      } catch (error) {
+        goal = store.getGoal(goal.id) as GoalRecord;
+        if (this.shouldStop(goal)) return goal;
+        const failure = classifyAgentFailure(error);
+        store.addGoalEvent(goal.id, 'worker_failed', {
+          workerRound: round,
+          category: failure.category,
+          retryable: failure.retryable,
+          message: failure.message,
+        });
+        const recoverable = failure.category === 'loop_guard' || failure.retryable;
+        if (recoverable && round < goal.budget.maxWorkerRounds) {
+          const recoveryGap: GoalGap = {
+            criterionId: 'runtime-recovery',
+            summary:
+              failure.category === 'loop_guard'
+                ? '工作过程出现重复调用，必须检查真实状态并改用不同方法继续。'
+                : `工作轮次因${failure.category}中断，继续前必须核验已产生的副作用和文件状态。`,
+            evidence: [failure.message],
+            severity: 'blocking',
+          };
+          const stall = updateGoalStall(
+            goal.gapFingerprint,
+            goal.stallCount,
+            [recoveryGap],
+            this.strategyThreshold
+          );
+          goal = store.updateGoalProgress(goal.id, {
+            gaps: [recoveryGap],
+            gapFingerprint: stall.fingerprint,
+            stallCount: stall.repeatCount,
+            currentAction: '工作轮次失败，正在检查真实状态并切换方法',
+          });
+          if (stall.shouldReframeStrategy) {
+            const strategy = await this.dependencies.strategist({
+              goal,
+              planBaseline: goal.planBaseline as GoalPlan,
+              gaps: [recoveryGap],
+              gapFingerprint: stall.fingerprint,
+              repeatCount: stall.repeatCount,
+            });
+            goal = store.updateGoalProgress(goal.id, { strategy });
+          }
+          store.addGoalEvent(goal.id, 'worker_recovery_requested', {
+            workerRound: round,
+            category: failure.category,
+            repeatCount: stall.repeatCount,
+          });
+          goal = store.transitionGoal(goal.id, 'repairing', {
+            phase: stall.shouldReframeStrategy ? 'strategy' : 'repair',
+            currentAction: '正在根据失败证据重新规划',
+          });
+          goal = store.transitionGoal(goal.id, 'executing', {
+            phase: 'execution',
+            currentAction: '已切换恢复策略，开始下一轮执行',
+          });
+          continue;
+        }
+        const blockingCategories = new Set([
+          'provider_config',
+          'auth',
+          'permission_denied',
+          'command_not_found',
+          'invalid_arguments',
+          'file_conflict',
+        ]);
+        return store.transitionGoal(
+          goal.id,
+          blockingCategories.has(failure.category) ? 'blocked' : 'failed',
+          {
+            currentAction: `工作轮次停止：${failure.message}`,
+          }
+        );
+      }
 
       goal = store.updateGoalProgress(goal.id, {
         tokensUsed: goal.budget.tokensUsed + Math.max(0, workerResult.tokensUsed),
@@ -171,11 +255,7 @@ export class GoalOrchestrator {
         verifierRound,
         readOnly: true,
       });
-      verdict = this.requireAllCriteria(
-        verdict,
-        goal.planBaseline as GoalPlan,
-        recordedEvidence.length
-      );
+      verdict = this.requireAllCriteria(verdict, goal.planBaseline as GoalPlan, recordedEvidence);
       goal = store.updateGoalProgress(goal.id, {
         verifierRounds: verifierRound,
         elapsedMs: Date.now() - startedAt,
@@ -257,19 +337,33 @@ export class GoalOrchestrator {
   private requireAllCriteria(
     verdict: GoalVerifierVerdict,
     baseline: GoalPlan,
-    evidenceCount: number
+    evidence: GoalEvidence[]
   ): GoalVerifierVerdict {
     const checked = new Set(verdict.checkedCriterionIds);
     const missing = baseline.criteria.filter(
       (criterion) => criterion.kind === 'required' && !checked.has(criterion.id)
     );
-    if (missing.length === 0 && (!verdict.passed || evidenceCount > 0)) return verdict;
+    const unresolvedFailures = new Map<string, GoalEvidence>();
+    for (const item of evidence) {
+      if (item.passed === undefined) continue;
+      const key = `${item.kind}:${item.source}`;
+      if (item.passed) unresolvedFailures.delete(key);
+      else unresolvedFailures.set(key, item);
+    }
+    if (
+      missing.length === 0 &&
+      (!verdict.passed || (evidence.length > 0 && unresolvedFailures.size === 0))
+    ) {
+      return verdict;
+    }
     return {
       passed: false,
       summary:
-        evidenceCount === 0
+        evidence.length === 0
           ? '没有记录任何可独立核验的真实证据。'
-          : '验收器未检查全部强制验收标准。',
+          : unresolvedFailures.size > 0
+            ? '仍有未被后续成功结果覆盖的真实失败证据。'
+            : '验收器未检查全部强制验收标准。',
       checkedCriterionIds: verdict.checkedCriterionIds,
       gaps: [
         ...verdict.gaps,
@@ -279,7 +373,7 @@ export class GoalOrchestrator {
           evidence: [],
           severity: 'blocking' as const,
         })),
-        ...(evidenceCount === 0
+        ...(evidence.length === 0
           ? [
               {
                 criterionId: 'evidence',
@@ -289,6 +383,12 @@ export class GoalOrchestrator {
               },
             ]
           : []),
+        ...[...unresolvedFailures.values()].map((item) => ({
+          criterionId: 'failed-evidence',
+          summary: `存在未解决的真实失败证据：${item.summary}`,
+          evidence: [item.source],
+          severity: 'blocking' as const,
+        })),
       ],
     };
   }

@@ -129,6 +129,39 @@ describe('GoalOrchestrator', () => {
     expect(result.gaps[0].summary).toMatch(/真实证据/);
   });
 
+  it('does not accept a passing verdict while the latest real test evidence is failing', async () => {
+    const orchestrator = new GoalOrchestrator({
+      store,
+      planner: async () => plan(),
+      worker: async () => ({
+        output: '测试失败但我认为可以完成',
+        summary: '错误完成声明',
+        evidence: [
+          {
+            kind: 'test_result',
+            summary: '测试失败',
+            source: 'npm test',
+            passed: false,
+          },
+        ],
+        tokensUsed: 10,
+      }),
+      verifier: async () => verdict(true),
+      strategist: async () => strategy(),
+    });
+
+    const result = await orchestrator.run({
+      sessionId: 'session-1',
+      objective: '测试必须通过',
+      name: '失败证据门槛',
+      maxWorkerRounds: 1,
+      maxVerifierRounds: 1,
+    });
+
+    expect(result.status).toBe('budget_limited');
+    expect(result.gaps[0].summary).toMatch(/失败证据/);
+  });
+
   it('triggers a strategy reframe after the same gap repeats', async () => {
     const strategist = vi.fn(async () => strategy());
     const orchestrator = new GoalOrchestrator({
@@ -228,6 +261,126 @@ describe('GoalOrchestrator', () => {
     expect(result.status).toBe('completed');
     expect(result.planBaseline).toEqual(plan());
     expect(planner).not.toHaveBeenCalled();
+  });
+
+  it('recovers from a loop-guard stop by feeding a concrete gap into the next worker round', async () => {
+    const worker = vi
+      .fn()
+      .mockRejectedValueOnce(new Error('Stopped: tool-call loop detected'))
+      .mockResolvedValueOnce({
+        output: '改变方法后完成',
+        summary: '已改用新方法',
+        evidence: [
+          {
+            kind: 'test_result',
+            summary: '验证通过',
+            source: 'npm test',
+            passed: true,
+          },
+        ],
+        tokensUsed: 20,
+      });
+    const orchestrator = new GoalOrchestrator({
+      store,
+      planner: async () => plan(),
+      worker,
+      verifier: async () => verdict(true),
+      strategist: async () => strategy(),
+    });
+
+    const result = await orchestrator.run({
+      sessionId: 'session-1',
+      objective: '从循环中自救',
+      name: '循环恢复',
+      maxWorkerRounds: 3,
+      maxVerifierRounds: 3,
+    });
+
+    expect(result.status).toBe('completed');
+    expect(worker).toHaveBeenCalledTimes(2);
+    expect(worker.mock.calls[1][0].gaps[0].summary).toMatch(/重复调用/);
+    expect(store.listGoalEvents(result.id).map((event) => event.type)).toContain(
+      'worker_recovery_requested'
+    );
+  });
+
+  it('stops on non-recoverable worker errors instead of replaying side effects', async () => {
+    const worker = vi.fn().mockRejectedValue(new Error('invalid argument: missing --cwd'));
+    const verifier = vi.fn(async () => verdict(true));
+    const orchestrator = new GoalOrchestrator({
+      store,
+      planner: async () => plan(),
+      worker,
+      verifier,
+      strategist: async () => strategy(),
+    });
+
+    const result = await orchestrator.run({
+      sessionId: 'session-1',
+      objective: '不能盲目重放',
+      name: '错误处理',
+    });
+
+    expect(result.status).toBe('blocked');
+    expect(worker).toHaveBeenCalledTimes(1);
+    expect(verifier).not.toHaveBeenCalled();
+  });
+
+  it('can continue a budget-limited goal with additional persisted rounds', async () => {
+    const worker = vi
+      .fn()
+      .mockResolvedValueOnce({
+        output: '第一轮未完成',
+        summary: '缺少结果',
+        evidence: [],
+        tokensUsed: 10,
+      })
+      .mockResolvedValueOnce({
+        output: '第二轮完成',
+        summary: '已完成',
+        evidence: [
+          {
+            kind: 'test_result',
+            summary: '测试通过',
+            source: 'npm test',
+            passed: true,
+          },
+        ],
+        tokensUsed: 10,
+      });
+    const verifier = vi
+      .fn()
+      .mockResolvedValueOnce(verdict(false, ['第一轮缺口']))
+      .mockResolvedValueOnce(verdict(true));
+    const orchestrator = new GoalOrchestrator({
+      store,
+      planner: async () => plan(),
+      worker,
+      verifier,
+      strategist: async () => strategy(),
+    });
+
+    const limited = await orchestrator.run({
+      sessionId: 'session-1',
+      objective: '分轮完成',
+      name: '预算恢复',
+      maxWorkerRounds: 1,
+      maxVerifierRounds: 1,
+    });
+    expect(limited.status).toBe('budget_limited');
+
+    const completed = await orchestrator.run({
+      goalId: limited.id,
+      sessionId: 'session-1',
+      objective: '分轮完成',
+      name: '预算恢复',
+      maxWorkerRounds: 1,
+      maxVerifierRounds: 1,
+    });
+
+    expect(completed.status).toBe('completed');
+    expect(completed.workerRounds).toBe(2);
+    expect(completed.budget.maxWorkerRounds).toBe(2);
   });
 });
 

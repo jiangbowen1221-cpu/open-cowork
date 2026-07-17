@@ -16,6 +16,7 @@ describe('goal state machine', () => {
       ['active', 'planning'],
       ['planning', 'executing'],
       ['executing', 'verifying'],
+      ['executing', 'repairing'],
       ['verifying', 'repairing'],
       ['repairing', 'verifying'],
       ['verifying', 'completed'],
