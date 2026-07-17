@@ -6,3 +6,6 @@
 
 法律 NOTICE 中出现参考项目名称是许可证审计信息，不得用于产品界面、营销文案或客户功能命名。
 
+构建时会把阿拉丁 `LICENSE` 与 `THIRD-PARTY-NOTICES.md` 放入 Windows 解压目录的 `resources`，并把两份文本放在客户 ZIP 根目录，用户无需解包 ASAR 即可查看。产品身份审计明确排除这两类法定许可文件，但会检查源码、当前 `dist`/`dist-electron` 和实际 `app.asar`，防止参考项目名称或模型标识进入客户可运行产品。
+
+本实现是独立的 TypeScript/Electron 适配：参考的是目标状态、证据门槛、独立验收、停滞恢复等思想；会话接线、SQLite 表、IPC、UI 和测试均按阿拉丁现有架构编写。第三方 Skills 如自行带有上游来源和许可证，仍由各 Skill 自身目录负责，不等同于阿拉丁产品来源。
