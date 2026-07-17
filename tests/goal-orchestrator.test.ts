@@ -1,7 +1,11 @@
 import Database from 'better-sqlite3';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { GoalOrchestrator, type GoalWorkerResult } from '../src/main/goal/goal-orchestrator';
+import {
+  GoalOrchestrator,
+  validateGoalPlan,
+  type GoalWorkerResult,
+} from '../src/main/goal/goal-orchestrator';
 import type { GoalPlan, GoalStrategy, GoalVerifierVerdict } from '../src/main/goal/goal-types';
 import { AgentRunStore } from '../src/main/run/run-store';
 
@@ -17,6 +21,40 @@ describe('GoalOrchestrator', () => {
   });
 
   afterEach(() => database.close());
+
+  it('rejects overlapping locators that could bind one command to two criteria', () => {
+    expect(() =>
+      validateGoalPlan({
+        title: 'Run tests',
+        summary: 'Run two distinct test suites',
+        steps: [
+          {
+            id: 'tests',
+            description: 'Run both suites',
+            criterionIds: ['base', 'coverage'],
+            status: 'pending',
+          },
+        ],
+        criteria: [
+          {
+            id: 'base',
+            description: 'Base tests pass',
+            kind: 'required',
+            evidenceLocator: 'npx vitest run tests/a.test.ts',
+            evidenceRequired: ['test result and exit code'],
+          },
+          {
+            id: 'coverage',
+            description: 'Coverage tests pass',
+            kind: 'required',
+            evidenceLocator: 'npx vitest run tests/a.test.ts --coverage',
+            evidenceRequired: ['test result and exit code'],
+          },
+        ],
+        deviations: [],
+      })
+    ).toThrow(/overlap|prefix/i);
+  });
 
   it('rejects a worker completion claim, repairs the gap, and completes only after verification', async () => {
     const worker = vi

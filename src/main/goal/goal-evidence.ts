@@ -291,18 +291,39 @@ export async function compareWorkspaceCheckpoint(
 }
 
 const VALIDATION_COMMAND =
-  /(?:^|\s)(?:npm|npx|pnpm|yarn|bun|cargo|pytest|python\s+-m\s+pytest)\b.*(?:test|vitest|lint|typecheck|build|check|audit|preflight)/i;
-const BUILD_COMMAND =
-  /(?:^|\s)(?:npm|npx|pnpm|yarn|bun|cargo)\b[^\n]*(?:\brun\s+)?\bbuild(?::[\w-]+)?\b/i;
+  /^(?:npm|npx|pnpm|yarn|bun|cargo|pytest|python\s+-m\s+pytest)\b.*(?:test|vitest|lint|typecheck|build|check|audit|preflight)/i;
+const BUILD_COMMAND = /^(?:npm|npx|pnpm|yarn|bun|cargo)\b[^\n]*(?:\brun\s+)?\bbuild(?::[\w-]+)?\b/i;
 const STARTUP_COMMAND =
-  /(?:^|\s)(?:npm|pnpm|yarn|bun)\s+(?:run\s+)?(?:dev(?::[\w-]+)?|start(?::[\w-]+)?)\b|(?:^|\s)(?:electron(?:\.exe)?)\b/i;
+  /^(?:(?:npm|pnpm|yarn|bun)\s+(?:run\s+)?(?:dev(?::[\w-]+)?|start(?::[\w-]+)?)\b|(?:electron(?:\.exe)?)\b)/i;
 const ARTIFACT_CHECK_COMMAND =
-  /\b(?:Test-Path|Get-Item|Get-FileHash)\b|(?:^|\s)(?:tar\s+-tf|unzip\s+-l|7z\s+l)\b/i;
+  /^(?:(?:Test-Path|Get-Item|Get-FileHash)\b|(?:tar\s+-tf|unzip\s+-l|7z\s+l)\b)/i;
 const WRITE_TOOL =
   /(?:^|[_-])(?:write|edit|patch|delete|remove|move|rename|upload|publish|deploy)(?:[_-]|$)/i;
 const READ_ONLY_TOOL = /(?:^|[_-])(?:read|list|search|find|stat|inspect)(?:[_-]|$)/i;
 const SIDE_EFFECT_COMMAND =
   /(?:^|\s)(?:rm|del|erase|mv|move|git\s+(?:commit|push|reset|checkout)|npm\s+publish)\b|\b(?:curl|Invoke-WebRequest)\b[^\n]*(?:-X|Method)\s*(?:POST|PUT|PATCH|DELETE)\b/i;
+
+function auditableCommandSegments(command: string): string[] {
+  // Redirects and pipes can hide or replace the output that is being attested.
+  // Treat the entire trace as a generic runtime event rather than strong evidence.
+  if (/[|<>]/.test(command)) return [];
+  return command
+    .split(/&&|[;\r\n]|(?<![<>])&(?![<>])/)
+    .map((segment) => segment.trim())
+    .map((segment) => {
+      const powershellCommand = segment.match(
+        /^(?:powershell|pwsh)(?:\.exe)?\b.*?\s-Command\s+["'](.+)["']$/i
+      );
+      if (powershellCommand) return powershellCommand[1].trim();
+      const cmdCommand = segment.match(/^cmd(?:\.exe)?\s+\/c\s+["']?(.+?)["']?$/i);
+      return (cmdCommand?.[1] || segment).trim();
+    })
+    .filter(Boolean);
+}
+
+function hasAuditableCommand(command: string, pattern: RegExp): boolean {
+  return auditableCommandSegments(command).some((segment) => pattern.test(segment));
+}
 
 function commandFromTrace(step: TraceStep): string | undefined {
   const input = step.toolInput;
@@ -388,16 +409,16 @@ export function collectGoalEvidenceFromTrace(
         return (
           candidate.status === 'completed' &&
           !candidate.isError &&
-          Boolean(candidateCommand && STARTUP_COMMAND.test(candidateCommand))
+          Boolean(candidateCommand && hasAuditableCommand(candidateCommand, STARTUP_COMMAND))
         );
       });
     const guiStartupVerification = parseGuiStartupVerification(step, output, startupStep);
     const screenshotHash = guiStartupVerification?.screenshotHash;
     const kinds = new Set<AddGoalEvidenceInput['kind']>();
-    if (command && VALIDATION_COMMAND.test(command)) kinds.add('test_result');
-    if (command && STARTUP_COMMAND.test(command)) kinds.add('startup_result');
+    if (command && hasAuditableCommand(command, VALIDATION_COMMAND)) kinds.add('test_result');
+    if (command && hasAuditableCommand(command, STARTUP_COMMAND)) kinds.add('startup_result');
     if (guiStartupVerification) kinds.add('startup_result');
-    if (command && ARTIFACT_CHECK_COMMAND.test(command)) kinds.add('artifact');
+    if (command && hasAuditableCommand(command, ARTIFACT_CHECK_COMMAND)) kinds.add('artifact');
     if (kinds.size === 0) kinds.add('runtime_trace');
     const source = guiStartupVerification
       ? `${step.toolName || 'gui_verify_vision'}:${
@@ -406,14 +427,20 @@ export function collectGoalEvidenceFromTrace(
       : command || step.toolName || step.title;
     const explicitlySideEffecting =
       WRITE_TOOL.test(step.toolName || '') ||
-      Boolean(command && (SIDE_EFFECT_COMMAND.test(command) || BUILD_COMMAND.test(command)));
+      Boolean(
+        command &&
+        (SIDE_EFFECT_COMMAND.test(command) ||
+          /[<>]/.test(command) ||
+          hasAuditableCommand(command, BUILD_COMMAND))
+      );
     const explicitlyReadOnly =
       READ_ONLY_TOOL.test(step.toolName || '') ||
       Boolean(guiStartupVerification) ||
       Boolean(
         command &&
-        !BUILD_COMMAND.test(command) &&
-        (VALIDATION_COMMAND.test(command) || ARTIFACT_CHECK_COMMAND.test(command))
+        !hasAuditableCommand(command, BUILD_COMMAND) &&
+        (hasAuditableCommand(command, VALIDATION_COMMAND) ||
+          hasAuditableCommand(command, ARTIFACT_CHECK_COMMAND))
       );
     const sideEffecting = explicitlySideEffecting || !explicitlyReadOnly;
     const idempotent = explicitlyReadOnly && !explicitlySideEffecting;

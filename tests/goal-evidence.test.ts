@@ -97,6 +97,52 @@ describe('goal evidence and safe checkpoints', () => {
     ]);
   });
 
+  it('does not treat echoed validation or startup text as executed evidence', () => {
+    const evidence = collectGoalEvidenceFromTrace([
+      {
+        id: 'echo-test',
+        type: 'tool_call',
+        status: 'completed',
+        title: 'Echo a test command',
+        toolName: 'bash',
+        toolInput: { command: 'echo npx vitest run tests/security.test.ts' },
+        toolOutput: 'npx vitest run tests/security.test.ts',
+        timestamp: 1,
+      },
+      {
+        id: 'echo-start',
+        type: 'tool_call',
+        status: 'completed',
+        title: 'Echo a startup command',
+        toolName: 'bash',
+        toolInput: { command: 'echo npm run dev:desktop' },
+        toolOutput: 'npm run dev:desktop',
+        timestamp: 2,
+      },
+    ]);
+
+    expect(evidence.filter((item) => item.kind === 'test_result')).toHaveLength(0);
+    expect(evidence.filter((item) => item.kind === 'startup_result')).toHaveLength(0);
+    expect(evidence.map((item) => item.kind)).toEqual(['runtime_trace', 'runtime_trace']);
+  });
+
+  it('does not accept redirected validation commands as auditable test evidence', () => {
+    const evidence = collectGoalEvidenceFromTrace([
+      {
+        id: 'hidden-test-output',
+        type: 'tool_call',
+        status: 'completed',
+        title: 'Hide test output',
+        toolName: 'bash',
+        toolInput: { command: 'npx vitest run tests/security.test.ts > nul' },
+        toolOutput: '',
+        timestamp: 1,
+      },
+    ]);
+
+    expect(evidence).toMatchObject([{ kind: 'runtime_trace' }]);
+  });
+
   it('does not treat a successful zero-failure summary as failed evidence', () => {
     const evidence = collectGoalEvidenceFromTrace([
       {

@@ -159,6 +159,18 @@ export function validateGoalPlan(plan: GoalPlan): void {
         `Required acceptance criteria sharing evidence kind ${evidenceKind} must use distinct evidenceLocator values.`
       );
     }
+    const overlapping = locators.find(({ locator }, index) =>
+      locators.some(
+        ({ locator: other }, otherIndex) =>
+          index !== otherIndex &&
+          (locator.startsWith(`${other} `) || other.startsWith(`${locator} `))
+      )
+    );
+    if (overlapping) {
+      throw new Error(
+        `Required acceptance criteria sharing evidence kind ${evidenceKind} must not use overlapping evidenceLocator prefixes.`
+      );
+    }
   }
   if (plan.steps.length === 0) throw new Error('Goal plan must contain executable steps.');
 }
@@ -786,7 +798,8 @@ export class GoalOrchestrator {
             const explicitLocator = this.normalizeEvidenceLocator(criterion.evidenceLocator || '');
             if (explicitLocator.length >= 6) {
               return (
-                normalizedSource === explicitLocator || normalizedSource.includes(explicitLocator)
+                normalizedSource === explicitLocator ||
+                normalizedSource.startsWith(`${explicitLocator}:`)
               );
             }
             return criterion.evidenceRequired.some((requirement) =>

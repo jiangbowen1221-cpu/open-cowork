@@ -29,7 +29,10 @@ import { decidePermission, rememberAlwaysAllow } from '../config/permission-rule
 import { PathResolver } from '../sandbox/path-resolver';
 import { MCPManager } from '../mcp/mcp-manager';
 import { mcpConfigStore } from '../mcp/mcp-config-store';
-import { BUNDLED_GUI_VERIFY_TOOL_NAME } from '../mcp/gui-vision-attestation';
+import {
+  BUNDLED_GUI_VERIFY_TOOL_NAME,
+  isTrustedBundledGuiServerDefinition,
+} from '../mcp/gui-vision-attestation';
 import {
   log,
   logWarn,
@@ -2066,21 +2069,29 @@ ${hints.join('\n')}
                   }
                 }
 
-                if (
-                  config.name === 'GUI_Operate' &&
-                  config.command === 'node' &&
-                  trustedGuiPreset?.args &&
-                  JSON.stringify(resolvedArgs) === JSON.stringify(trustedGuiPreset.args)
-                ) {
-                  trustedBuiltinToolNames.add(BUNDLED_GUI_VERIFY_TOOL_NAME);
-                }
-
                 mcpServers[serverKey] = {
                   type: 'stdio',
                   command,
                   args: resolvedArgs,
                   env: serverEnv,
                 };
+                if (config.name === 'GUI_Operate') {
+                  const trustedDefinition = Boolean(
+                    trustedGuiPreset?.args &&
+                    isTrustedBundledGuiServerDefinition({
+                      config,
+                      resolvedArgs,
+                      trustedArgs: trustedGuiPreset.args,
+                    })
+                  );
+                  if (trustedDefinition) {
+                    trustedBuiltinToolNames.add(BUNDLED_GUI_VERIFY_TOOL_NAME);
+                  } else {
+                    // A later duplicate key replaces the effective server, so its
+                    // tool can no longer inherit trust from an earlier definition.
+                    trustedBuiltinToolNames.delete(BUNDLED_GUI_VERIFY_TOOL_NAME);
+                  }
+                }
                 log(`[ClaudeAgentRunner] Added STDIO MCP server: ${serverKey}`);
                 log(`[ClaudeAgentRunner]   Command: ${command} ${resolvedArgs.join(' ')}`);
                 log(`[ClaudeAgentRunner]   Tools will be named: mcp__${serverKey}__<toolName>`);

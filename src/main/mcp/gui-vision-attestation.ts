@@ -3,6 +3,7 @@ import { readFileSync, statSync } from 'node:fs';
 import { basename, resolve } from 'node:path';
 
 export const BUNDLED_GUI_VERIFY_TOOL_NAME = 'mcp__GUI_Operate__gui_verify_vision';
+export const BUILTIN_GUI_OPERATE_SERVER_ID = 'builtin-gui-operate';
 export const GUI_VISION_ATTESTATION_SOURCE = 'aladdin-bundled-gui-operate';
 export const GUI_VISION_ATTESTATION_VERSION = 1;
 
@@ -10,6 +11,30 @@ const PNG_SIGNATURE = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0
 const MAX_CAPTURE_AGE_MS = 2 * 60_000;
 const MAX_CAPTURE_DURATION_MS = 2 * 60_000;
 const MAX_FILE_TIME_SKEW_MS = 60_000;
+
+export function isTrustedBundledGuiServerDefinition(input: {
+  config: {
+    id: string;
+    name: string;
+    type: string;
+    command?: string;
+    env?: Record<string, string>;
+    enabled: boolean;
+  };
+  resolvedArgs: readonly string[];
+  trustedArgs: readonly string[];
+}): boolean {
+  const { config } = input;
+  return (
+    config.id === BUILTIN_GUI_OPERATE_SERVER_ID &&
+    config.name === 'GUI_Operate' &&
+    config.type === 'stdio' &&
+    config.command === 'node' &&
+    config.enabled === true &&
+    Object.keys(config.env || {}).length === 0 &&
+    JSON.stringify(input.resolvedArgs) === JSON.stringify(input.trustedArgs)
+  );
+}
 
 export interface GuiVisionAttestation {
   verification_source: typeof GUI_VISION_ATTESTATION_SOURCE;

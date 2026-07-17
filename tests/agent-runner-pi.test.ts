@@ -134,6 +134,13 @@ describe('ClaudeAgentRunner 驭马智能体 SDK integration', () => {
     );
   });
 
+  it('revokes GUI trust when a later server definition overrides the reserved name', () => {
+    expect(agentRunnerContent).toContain('isTrustedBundledGuiServerDefinition');
+    expect(agentRunnerContent).toContain(
+      'trustedBuiltinToolNames.delete(BUNDLED_GUI_VERIFY_TOOL_NAME)'
+    );
+  });
+
   it('uses resolved model image capability instead of assuming all providers support images', () => {
     expect(agentRunnerContent).toContain(
       "const imageCapable = Array.isArray(piModel.input) && piModel.input.includes('image');"
