@@ -7,6 +7,8 @@ const { execFileSync, spawnSync } = require('node:child_process');
 
 const PROJECT_ROOT = path.join(__dirname, '..');
 const RELEASE_DIR = path.join(PROJECT_ROOT, 'release');
+const PACKAGED_APP_ARCHIVE = path.join(RELEASE_DIR, 'win-unpacked', 'resources', 'app.asar');
+const PACKAGED_IDENTITY_AUDIT = path.join(__dirname, 'audit-packaged-app-identity.js');
 
 const EXPECTED_PACKAGE_PATTERNS = [
   {
@@ -198,6 +200,30 @@ function runInstalledAppSmokeTest(shortcuts) {
   };
 }
 
+function runPackagedAppIdentityAudit() {
+  if (!fs.existsSync(PACKAGED_APP_ARCHIVE)) {
+    return {
+      Passed: false,
+      Archive: PACKAGED_APP_ARCHIVE,
+      Error: 'release/win-unpacked/resources/app.asar not found',
+      Output: '',
+    };
+  }
+
+  const result = spawnSync(process.execPath, [PACKAGED_IDENTITY_AUDIT, PACKAGED_APP_ARCHIVE], {
+    encoding: 'utf8',
+    timeout: 30000,
+    windowsHide: true,
+  });
+  return {
+    Passed: result.status === 0,
+    Archive: PACKAGED_APP_ARCHIVE,
+    Status: result.status,
+    Error: result.error ? result.error.message : '',
+    Output: `${result.stdout || ''}${result.stderr || ''}`.trim().slice(-4000),
+  };
+}
+
 function validatePackageInspection(row) {
   const problems = [];
   if (!row.Exists) {
@@ -226,6 +252,7 @@ function main() {
   const shortcuts = findDesktopShortcuts();
   const staleShortcuts = shortcuts.filter(isStaleDesktopShortcut);
   const installedSmoke = runInstalledAppSmokeTest(shortcuts);
+  const packagedIdentityAudit = runPackagedAppIdentityAudit();
   const problems = packageRows.flatMap(validatePackageInspection);
 
   console.log('\n=== 阿拉丁智能系统交付自检 ===\n');
@@ -277,6 +304,19 @@ function main() {
     );
   }
 
+  console.log('\n=== Packaged Application Identity Audit ===');
+  console.log(`Archive: ${packagedIdentityAudit.Archive}`);
+  console.log(`Passed: ${packagedIdentityAudit.Passed}`);
+  if (packagedIdentityAudit.Output) {
+    console.log(packagedIdentityAudit.Output);
+  }
+  if (packagedIdentityAudit.Error) {
+    console.log(`Error: ${packagedIdentityAudit.Error}`);
+  }
+  if (!packagedIdentityAudit.Passed) {
+    problems.push('Packaged application identity audit failed.');
+  }
+
   if (problems.length === 0) {
     console.log('PASS：交付包结构正确，未发现旧桌面入口。');
     return;
@@ -299,5 +339,6 @@ module.exports = {
   findLatestPackage,
   inspectPackage,
   isStaleDesktopShortcut,
+  runPackagedAppIdentityAudit,
   runInstalledAppSmokeTest,
 };

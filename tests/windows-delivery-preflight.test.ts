@@ -15,6 +15,9 @@ describe('windows delivery preflight', () => {
     expect(source).toContain('install-customer\\.ps1');
     expect(source).toContain('install-internal\\.ps1');
     expect(source).toContain('runInstalledAppSmokeTest');
+    expect(source).toContain('runPackagedAppIdentityAudit');
+    expect(source).toContain('audit-packaged-app-identity.js');
+    expect(source).toContain('Packaged Application Identity Audit');
     expect(source).toContain('--smoke-test');
     expect(source).toContain('better-sqlite3 native module ABI');
     expect(source).toContain('HasPrivateKey');

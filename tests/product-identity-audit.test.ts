@@ -1,11 +1,13 @@
 import { execFileSync } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
+import * as asar from '@electron/asar';
 
 import { describe, expect, it } from 'vitest';
 
 const repoRoot = path.resolve(import.meta.dirname, '..');
 const auditScript = path.join(repoRoot, 'scripts', 'audit-product-identity.js');
+const packagedAuditScript = path.join(repoRoot, 'scripts', 'audit-packaged-app-identity.js');
 
 describe('product identity audit', () => {
   it('rejects upstream project identity from customer-delivery surfaces', () => {
@@ -110,6 +112,75 @@ describe('product identity audit', () => {
 
       expect(() =>
         execFileSync(process.execPath, [auditScript, '--root', fixtureRoot], {
+          cwd: repoRoot,
+          encoding: 'utf8',
+          stdio: 'pipe',
+        })
+      ).toThrow();
+    } finally {
+      fs.rmSync(fixtureRoot, { recursive: true, force: true });
+    }
+  });
+
+  it('does not skip nested build directories when auditing an extracted application', () => {
+    const fixtureRoot = fs.mkdtempSync(path.join(repoRoot, '.tmp-product-audit-'));
+    const builtMainRoot = path.join(fixtureRoot, 'dist-electron', 'main');
+    fs.mkdirSync(builtMainRoot, { recursive: true });
+    try {
+      fs.writeFileSync(
+        path.join(builtMainRoot, 'index.js'),
+        'const forbiddenDisplayName = "Grok";',
+        'utf8'
+      );
+
+      expect(() =>
+        execFileSync(process.execPath, [auditScript, '--artifact', fixtureRoot], {
+          cwd: repoRoot,
+          encoding: 'utf8',
+          stdio: 'pipe',
+        })
+      ).toThrow();
+    } finally {
+      fs.rmSync(fixtureRoot, { recursive: true, force: true });
+    }
+  });
+
+  it('audits the actual renderer and Electron files stored inside app.asar', async () => {
+    const fixtureRoot = fs.mkdtempSync(path.join(repoRoot, '.tmp-product-audit-'));
+    const appRoot = path.join(fixtureRoot, 'app');
+    const mainRoot = path.join(appRoot, 'dist-electron', 'main');
+    const archivePath = path.join(fixtureRoot, 'app.asar');
+    fs.mkdirSync(mainRoot, { recursive: true });
+    try {
+      fs.writeFileSync(path.join(mainRoot, 'index.js'), 'const productName = "阿拉丁";', 'utf8');
+      await asar.createPackage(appRoot, archivePath);
+
+      const output = execFileSync(process.execPath, [packagedAuditScript, archivePath], {
+        cwd: repoRoot,
+        encoding: 'utf8',
+      });
+      expect(output).toContain('Packaged application identity audit passed');
+    } finally {
+      fs.rmSync(fixtureRoot, { recursive: true, force: true });
+    }
+  });
+
+  it('rejects prohibited identities stored inside app.asar', async () => {
+    const fixtureRoot = fs.mkdtempSync(path.join(repoRoot, '.tmp-product-audit-'));
+    const appRoot = path.join(fixtureRoot, 'app');
+    const rendererRoot = path.join(appRoot, 'dist', 'assets');
+    const archivePath = path.join(fixtureRoot, 'app.asar');
+    fs.mkdirSync(rendererRoot, { recursive: true });
+    try {
+      fs.writeFileSync(
+        path.join(rendererRoot, 'application.js'),
+        'window.modelDisplayName = "Grok";',
+        'utf8'
+      );
+      await asar.createPackage(appRoot, archivePath);
+
+      expect(() =>
+        execFileSync(process.execPath, [packagedAuditScript, archivePath], {
           cwd: repoRoot,
           encoding: 'utf8',
           stdio: 'pipe',
