@@ -129,6 +129,97 @@ describe('GoalOrchestrator', () => {
     expect(result.gaps[0].summary).toMatch(/真实证据/);
   });
 
+  it('does not treat a checkpoint alone as the required test-output evidence', async () => {
+    const orchestrator = new GoalOrchestrator({
+      store,
+      planner: async () => plan(),
+      worker: async () => ({
+        output: '完成',
+        summary: '只有工作区检查点',
+        evidence: [
+          {
+            kind: 'checkpoint' as const,
+            summary: '已保存检查点',
+            source: 'workspace',
+            hash: 'abc',
+          },
+        ],
+        tokensUsed: 10,
+      }),
+      verifier: async () => verdict(true),
+      strategist: async () => strategy(),
+    });
+
+    const result = await orchestrator.run({
+      sessionId: 'session-1',
+      objective: '测试必须真实运行',
+      name: '证据类型门槛',
+      maxWorkerRounds: 1,
+      maxVerifierRounds: 1,
+    });
+
+    expect(result.status).toBe('budget_limited');
+    expect(result.gaps.map((gap) => gap.summary).join(' ')).toMatch(/测试.*证据|test_result/i);
+  });
+
+  it('persists a failed state when planning cannot produce valid structured output', async () => {
+    const worker = vi.fn();
+    const orchestrator = new GoalOrchestrator({
+      store,
+      planner: async () => {
+        throw new Error('Model returned invalid structured JSON after bounded retry');
+      },
+      worker,
+      verifier: async () => verdict(true),
+      strategist: async () => strategy(),
+    });
+
+    const result = await orchestrator.run({
+      sessionId: 'session-1',
+      objective: '规划失败也要可恢复地记录',
+      name: '规划失败',
+    });
+
+    expect(result.status).toBe('failed');
+    expect(result.currentAction).toMatch(/计划器/);
+    expect(worker).not.toHaveBeenCalled();
+    expect(store.listGoalEvents(result.id).map((event) => event.type)).toContain('planner_failed');
+  });
+
+  it('cannot complete when the isolated verifier fails after bounded retries', async () => {
+    const orchestrator = new GoalOrchestrator({
+      store,
+      planner: async () => plan(),
+      worker: async () => ({
+        output: 'done',
+        summary: 'done',
+        evidence: [
+          {
+            kind: 'test_result' as const,
+            summary: '测试通过',
+            source: 'npm test',
+            passed: true,
+          },
+        ],
+        tokensUsed: 10,
+      }),
+      verifier: async () => {
+        throw new Error('Invalid verifier verdict after bounded retry');
+      },
+      strategist: async () => strategy(),
+    });
+
+    const result = await orchestrator.run({
+      sessionId: 'session-1',
+      objective: '验收失败不能完成',
+      name: '验收失败',
+    });
+
+    expect(result.status).toBe('failed');
+    expect(result.currentAction).toMatch(/验收器/);
+    expect(store.listGoalEvents(result.id).map((event) => event.type)).toContain('verifier_failed');
+  });
+
   it('does not accept a passing verdict while the latest real test evidence is failing', async () => {
     const orchestrator = new GoalOrchestrator({
       store,
@@ -230,29 +321,31 @@ describe('GoalOrchestrator', () => {
     store.transitionGoal(existing.id, 'executing');
     store.recoverInterruptedGoals();
     const planner = vi.fn(async () => plan());
+    const worker = vi.fn(async () => ({
+      output: '已恢复并完成真实测试',
+      summary: '恢复完成',
+      evidence: [
+        {
+          kind: 'test_result' as const,
+          summary: '恢复测试通过',
+          source: 'npm test',
+          passed: true,
+        },
+      ],
+      tokensUsed: 20,
+    }));
+    const verifier = vi.fn(async () => verdict(true));
     const orchestrator = new GoalOrchestrator({
       store,
       planner,
-      worker: async () => ({
-        output: '已恢复并完成真实测试',
-        summary: '恢复完成',
-        evidence: [
-          {
-            kind: 'test_result',
-            summary: '恢复测试通过',
-            source: 'npm test',
-            passed: true,
-          },
-        ],
-        tokensUsed: 20,
-      }),
-      verifier: async () => verdict(true),
+      worker,
+      verifier,
       strategist: async () => strategy(),
     });
 
     const result = await orchestrator.run({
       sessionId: 'session-1',
-      objective: '恢复原始目标',
+      objective: '继续未完成目标：恢复原始目标',
       name: '恢复目标',
       goalId: existing.id,
     });
@@ -261,6 +354,41 @@ describe('GoalOrchestrator', () => {
     expect(result.status).toBe('completed');
     expect(result.planBaseline).toEqual(plan());
     expect(planner).not.toHaveBeenCalled();
+    expect(worker.mock.calls[0][0].objective).toBe('恢复原始目标');
+    expect(verifier.mock.calls[0][0].objective).toBe('恢复原始目标');
+  });
+
+  it('passes the real workspace diff from the worker to the isolated verifier', async () => {
+    const verifier = vi.fn(async () => verdict(true));
+    const orchestrator = new GoalOrchestrator({
+      store,
+      planner: async () => plan(),
+      worker: async () => ({
+        output: 'done',
+        summary: 'done',
+        evidence: [
+          {
+            kind: 'test_result' as const,
+            summary: '测试通过',
+            source: 'npm test',
+            passed: true,
+          },
+        ],
+        workspaceDiff: 'diff --git a/src/a.ts b/src/a.ts',
+        tokensUsed: 10,
+      }),
+      verifier,
+      strategist: async () => strategy(),
+    });
+
+    const result = await orchestrator.run({
+      sessionId: 'session-1',
+      objective: '读取真实差异',
+      name: '差异验收',
+    });
+
+    expect(result.status).toBe('completed');
+    expect(verifier.mock.calls[0][0].workspaceDiff).toBe('diff --git a/src/a.ts b/src/a.ts');
   });
 
   it('recovers from a loop-guard stop by feeding a concrete gap into the next worker round', async () => {

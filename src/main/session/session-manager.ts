@@ -81,7 +81,12 @@ import { isSkillRunnable } from '../skills/skill-runtime-readiness';
 import { GoalOrchestrator } from '../goal/goal-orchestrator';
 import { createGoalRoleRuntime } from '../goal/goal-role-runtime';
 import { buildGoalWorkerContext } from '../goal/goal-role-prompts';
-import { collectGoalEvidenceFromTrace } from '../goal/goal-evidence';
+import {
+  buildWorkspaceGitEvidence,
+  captureWorkspaceGitState,
+  collectGoalEvidenceFromTrace,
+  formatWorkspaceGitStateForVerifier,
+} from '../goal/goal-evidence';
 import type { GoalRecord } from '../goal/goal-types';
 
 interface AgentRunner {
@@ -241,18 +246,30 @@ export class SessionManager {
   }): Promise<void> {
     if (!this.runStore) throw new Error('目标运行时需要可用的持久化数据库。');
     const roles = createGoalRoleRuntime({ getConfig: () => configStore.getAll() });
+    const workspaceRoot = input.session.cwd || process.cwd();
     let previousRunId = input.resumeFromRunId;
     const orchestrator = new GoalOrchestrator({
       store: this.runStore,
       planner: roles.planner,
       verifier: roles.verifier,
       strategist: roles.strategist,
-      worker: async ({ goal, planBaseline, currentPlan, gaps, strategy, workerRound }) => {
+      worker: async ({
+        goal,
+        objective,
+        planBaseline,
+        currentPlan,
+        gaps,
+        strategy,
+        workerRound,
+      }) => {
         const messagesBefore = this.getMessages(input.session.id).length;
         const tracesBefore = this.getTraceSteps(input.session.id).length;
+        const workspaceBefore = await captureWorkspaceGitState(workspaceRoot);
+        const checkpointEvidence = buildWorkspaceGitEvidence(workspaceBefore, workspaceBefore)[0];
+        this.runStore?.addGoalEvidence(goal.id, checkpointEvidence);
         const evidence = this.runStore?.listGoalEvidence(goal.id) || [];
         const goalContext = buildGoalWorkerContext({
-          objective: input.objective,
+          objective,
           planBaseline,
           currentPlan,
           gaps,
@@ -299,6 +316,13 @@ export class SessionManager {
           }
           this.saveRunSnapshot(input.session.id, run.id, 'goal_worker_completed');
         } catch (error) {
+          const workspaceAfterFailure = await captureWorkspaceGitState(workspaceRoot);
+          for (const item of buildWorkspaceGitEvidence(
+            workspaceBefore,
+            workspaceAfterFailure
+          ).slice(1)) {
+            this.runStore?.addGoalEvidence(goal.id, item);
+          }
           const currentRun = this.runStore?.get(run.id);
           if (currentRun?.status !== 'cancelled') {
             this.runStore?.fail(run.id, classifyAgentFailure(error));
@@ -319,6 +343,10 @@ export class SessionManager {
         const traceEvidence = collectGoalEvidenceFromTrace(
           this.getTraceSteps(input.session.id).slice(tracesBefore)
         );
+        const workspaceAfter = await captureWorkspaceGitState(workspaceRoot);
+        const workspaceEvidence = buildWorkspaceGitEvidence(workspaceBefore, workspaceAfter).slice(
+          1
+        );
         const tokensUsed = newMessages.reduce(
           (sum, message) =>
             sum + (message.tokenUsage?.input || 0) + (message.tokenUsage?.output || 0),
@@ -327,7 +355,8 @@ export class SessionManager {
         return {
           output,
           summary: output.slice(0, 4_000) || '工作轮次已结束，但没有可用的文字总结。',
-          evidence: traceEvidence,
+          evidence: [...traceEvidence, ...workspaceEvidence],
+          workspaceDiff: formatWorkspaceGitStateForVerifier(workspaceAfter),
           tokensUsed,
         };
       },

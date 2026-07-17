@@ -1,5 +1,6 @@
 import type { AppConfig } from '../config/config-store';
 import { runPiAiOneShot } from '../claude/claude-sdk-one-shot';
+import { classifyAgentFailure } from '../claude/tool-failure-classifier';
 import type {
   GoalPlannerRequest,
   GoalStrategistRequest,
@@ -19,50 +20,83 @@ type OneShotRunner = typeof runPiAiOneShot;
 export interface GoalRoleRuntimeDependencies {
   getConfig: () => AppConfig;
   runOneShot?: OneShotRunner;
+  wait?: (delayMs: number) => Promise<void>;
 }
 
 export function createGoalRoleRuntime(dependencies: GoalRoleRuntimeDependencies) {
   const oneShot = dependencies.runOneShot ?? runPiAiOneShot;
+  const wait =
+    dependencies.wait ??
+    ((delayMs: number) => new Promise<void>((resolveWait) => setTimeout(resolveWait, delayMs)));
+
+  async function runStructuredRole<T>(input: {
+    prompt: string;
+    systemPrompt: string;
+    options: Parameters<OneShotRunner>[3];
+    parse: (text: string) => T;
+  }): Promise<T> {
+    let prompt = input.prompt;
+    for (let attempt = 0; attempt < 3; attempt += 1) {
+      let result: Awaited<ReturnType<OneShotRunner>>;
+      try {
+        result = await oneShot(prompt, input.systemPrompt, dependencies.getConfig(), input.options);
+      } catch (error) {
+        const failure = classifyAgentFailure(error);
+        if (!failure.retryable || attempt === 2) throw error;
+        await wait(250 * 2 ** attempt);
+        continue;
+      }
+      try {
+        return input.parse(result.text);
+      } catch (error) {
+        if (attempt === 2) throw error;
+        prompt = `${input.prompt}\n\n上一次输出无法解析：${
+          error instanceof Error ? error.message : String(error)
+        }。请纠正格式，只输出满足约定字段的严格 JSON，不要使用 Markdown 或补充说明。`;
+      }
+    }
+    throw new Error('Structured role exhausted its bounded format retry.');
+  }
+
   return {
     planner: async (request: GoalPlannerRequest) => {
-      const result = await oneShot(
-        buildGoalPlannerPrompt(request.objective),
-        '你是阿拉丁智能系统的目标计划器。只制定可执行、可验证且不缩小用户范围的计划。',
-        dependencies.getConfig(),
-        { temperature: 0.1, maxTokens: 4_000 }
-      );
-      return parseGoalPlanResponse(result.text);
+      return runStructuredRole({
+        prompt: buildGoalPlannerPrompt(request.objective),
+        systemPrompt:
+          '你是阿拉丁智能系统的目标计划器。只制定可执行、可验证且不缩小用户范围的计划。',
+        options: { temperature: 0.1, maxTokens: 4_000 },
+        parse: parseGoalPlanResponse,
+      });
     },
     verifier: async (request: GoalVerifierRequest) => {
-      const result = await oneShot(
-        buildGoalVerifierPrompt({
+      return runStructuredRole({
+        prompt: buildGoalVerifierPrompt({
           objective: request.objective,
           planBaseline: request.planBaseline,
           currentPlan: request.currentPlan,
           previousGaps: request.previousGaps,
           evidence: request.evidence,
           workerSummary: request.workerResult.summary,
-          workspaceDiff: '',
+          workspaceDiff: request.workspaceDiff,
         }),
-        '你是与工作模型上下文隔离的独立验收器。严格只读，依据真实证据验收，不得相信执行者自述。',
-        dependencies.getConfig(),
-        { temperature: 0, maxTokens: 4_000 }
-      );
-      return parseGoalVerifierResponse(result.text);
+        systemPrompt:
+          '你是与工作模型上下文隔离的独立验收器。严格只读，依据真实证据验收，不得相信执行者自述。',
+        options: { temperature: 0, maxTokens: 4_000 },
+        parse: parseGoalVerifierResponse,
+      });
     },
     strategist: async (request: GoalStrategistRequest) => {
-      const result = await oneShot(
-        buildGoalStrategistPrompt({
+      return runStructuredRole({
+        prompt: buildGoalStrategistPrompt({
           objective: request.goal.objective,
           planBaseline: request.planBaseline,
           gaps: request.gaps,
           repeatCount: request.repeatCount,
         }),
-        '你是目标停滞策略器。改变失败方法，但绝不弱化原始目标或验收基线。',
-        dependencies.getConfig(),
-        { temperature: 0.2, maxTokens: 2_000 }
-      );
-      return parseGoalStrategyResponse(result.text);
+        systemPrompt: '你是目标停滞策略器。改变失败方法，但绝不弱化原始目标或验收基线。',
+        options: { temperature: 0.2, maxTokens: 2_000 },
+        parse: parseGoalStrategyResponse,
+      });
     },
   };
 }

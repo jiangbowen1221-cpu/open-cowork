@@ -2,6 +2,7 @@ import { updateGoalStall } from './goal-state-machine';
 import type {
   GoalGap,
   GoalEvidence,
+  GoalEvidenceKind,
   GoalPlan,
   GoalRecord,
   GoalStrategy,
@@ -29,6 +30,7 @@ export interface GoalWorkerResult {
   output: string;
   summary: string;
   evidence: AddGoalEvidenceInput[];
+  workspaceDiff?: string;
   tokensUsed: number;
 }
 
@@ -39,6 +41,7 @@ export interface GoalVerifierRequest {
   currentPlan: GoalPlan;
   workerResult: GoalWorkerResult;
   evidence: ReturnType<AgentRunStore['listGoalEvidence']>;
+  workspaceDiff: string;
   previousGaps: GoalGap[];
   verifierRound: number;
   readOnly: true;
@@ -114,12 +117,19 @@ export class GoalOrchestrator {
       });
     }
 
+    const objective = input.goalId ? goal.objective : input.objective;
+
     if (!goal.planBaseline) {
       goal = store.transitionGoal(goal.id, 'planning', {
         phase: 'planning',
         currentAction: '正在生成结构化计划和验收基线',
       });
-      const plan = await this.dependencies.planner({ goal, objective: input.objective });
+      let plan: GoalPlan;
+      try {
+        plan = await this.dependencies.planner({ goal, objective });
+      } catch (error) {
+        return this.failRole(goal, 'planner', error);
+      }
       this.validatePlan(plan);
       goal = store.saveGoalPlan(goal.id, plan, { freezeBaseline: true });
     }
@@ -142,7 +152,7 @@ export class GoalOrchestrator {
       try {
         workerResult = await this.dependencies.worker({
           goal,
-          objective: input.objective,
+          objective,
           planBaseline: goal.planBaseline as GoalPlan,
           currentPlan: goal.currentPlan as GoalPlan,
           gaps: goal.gaps,
@@ -183,13 +193,18 @@ export class GoalOrchestrator {
             currentAction: '工作轮次失败，正在检查真实状态并切换方法',
           });
           if (stall.shouldReframeStrategy) {
-            const strategy = await this.dependencies.strategist({
-              goal,
-              planBaseline: goal.planBaseline as GoalPlan,
-              gaps: [recoveryGap],
-              gapFingerprint: stall.fingerprint,
-              repeatCount: stall.repeatCount,
-            });
+            let strategy: GoalStrategy;
+            try {
+              strategy = await this.dependencies.strategist({
+                goal,
+                planBaseline: goal.planBaseline as GoalPlan,
+                gaps: [recoveryGap],
+                gapFingerprint: stall.fingerprint,
+                repeatCount: stall.repeatCount,
+              });
+            } catch (error) {
+              return this.failRole(goal, 'strategist', error);
+            }
             goal = store.updateGoalProgress(goal.id, { strategy });
           }
           store.addGoalEvent(goal.id, 'worker_recovery_requested', {
@@ -244,17 +259,23 @@ export class GoalOrchestrator {
       });
       const verifierRound = goal.verifierRounds + 1;
       const recordedEvidence = store.listGoalEvidence(goal.id);
-      let verdict = await this.dependencies.verifier({
-        goal,
-        objective: input.objective,
-        planBaseline: goal.planBaseline as GoalPlan,
-        currentPlan: goal.currentPlan as GoalPlan,
-        workerResult,
-        evidence: recordedEvidence,
-        previousGaps: goal.gaps,
-        verifierRound,
-        readOnly: true,
-      });
+      let verdict: GoalVerifierVerdict;
+      try {
+        verdict = await this.dependencies.verifier({
+          goal,
+          objective,
+          planBaseline: goal.planBaseline as GoalPlan,
+          currentPlan: goal.currentPlan as GoalPlan,
+          workerResult,
+          evidence: recordedEvidence,
+          workspaceDiff: workerResult.workspaceDiff || '',
+          previousGaps: goal.gaps,
+          verifierRound,
+          readOnly: true,
+        });
+      } catch (error) {
+        return this.failRole(goal, 'verifier', error);
+      }
       verdict = this.requireAllCriteria(verdict, goal.planBaseline as GoalPlan, recordedEvidence);
       goal = store.updateGoalProgress(goal.id, {
         verifierRounds: verifierRound,
@@ -291,13 +312,18 @@ export class GoalOrchestrator {
       });
 
       if (stall.shouldReframeStrategy) {
-        const strategy = await this.dependencies.strategist({
-          goal,
-          planBaseline: goal.planBaseline as GoalPlan,
-          gaps: verdict.gaps,
-          gapFingerprint: stall.fingerprint,
-          repeatCount: stall.repeatCount,
-        });
+        let strategy: GoalStrategy;
+        try {
+          strategy = await this.dependencies.strategist({
+            goal,
+            planBaseline: goal.planBaseline as GoalPlan,
+            gaps: verdict.gaps,
+            gapFingerprint: stall.fingerprint,
+            repeatCount: stall.repeatCount,
+          });
+        } catch (error) {
+          return this.failRole(goal, 'strategist', error);
+        }
         goal = store.updateGoalProgress(goal.id, { strategy });
         store.addGoalEvent(goal.id, 'strategy_reframed', {
           repeatCount: stall.repeatCount,
@@ -343,6 +369,21 @@ export class GoalOrchestrator {
     const missing = baseline.criteria.filter(
       (criterion) => criterion.kind === 'required' && !checked.has(criterion.id)
     );
+    const missingEvidence = verdict.passed
+      ? baseline.criteria
+          .filter((criterion) => criterion.kind === 'required' && checked.has(criterion.id))
+          .map((criterion) => ({
+            criterion,
+            expectedKinds: this.expectedEvidenceKinds(
+              `${criterion.description} ${criterion.evidenceRequired.join(' ')}`
+            ),
+          }))
+          .filter(
+            ({ expectedKinds }) =>
+              expectedKinds.length > 0 &&
+              !evidence.some((item) => expectedKinds.includes(item.kind) && item.passed !== false)
+          )
+      : [];
     const unresolvedFailures = new Map<string, GoalEvidence>();
     for (const item of evidence) {
       if (item.passed === undefined) continue;
@@ -352,6 +393,7 @@ export class GoalOrchestrator {
     }
     if (
       missing.length === 0 &&
+      missingEvidence.length === 0 &&
       (!verdict.passed || (evidence.length > 0 && unresolvedFailures.size === 0))
     ) {
       return verdict;
@@ -363,7 +405,9 @@ export class GoalOrchestrator {
           ? '没有记录任何可独立核验的真实证据。'
           : unresolvedFailures.size > 0
             ? '仍有未被后续成功结果覆盖的真实失败证据。'
-            : '验收器未检查全部强制验收标准。',
+            : missingEvidence.length > 0
+              ? '强制验收项缺少类型匹配的真实证据。'
+              : '验收器未检查全部强制验收标准。',
       checkedCriterionIds: verdict.checkedCriterionIds,
       gaps: [
         ...verdict.gaps,
@@ -389,8 +433,58 @@ export class GoalOrchestrator {
           evidence: [item.source],
           severity: 'blocking' as const,
         })),
+        ...missingEvidence.map(({ criterion, expectedKinds }) => ({
+          criterionId: criterion.id,
+          summary: `强制验收项“${criterion.description}”缺少 ${expectedKinds.join(
+            ' / '
+          )} 类型的真实通过证据。`,
+          evidence: criterion.evidenceRequired,
+          severity: 'blocking' as const,
+        })),
       ],
     };
+  }
+
+  private expectedEvidenceKinds(text: string): GoalEvidenceKind[] {
+    const kinds = new Set<GoalEvidenceKind>();
+    if (/(测试|test|vitest|lint|typecheck|退出码|命令结果)/i.test(text)) {
+      kinds.add('test_result');
+    }
+    if (/(启动|electron|界面|窗口|黑屏|startup)/i.test(text)) {
+      kinds.add('startup_result');
+    }
+    if (/(产物|安装包|artifact|文件存在)/i.test(text)) kinds.add('artifact');
+    if (/(git|diff|差异)/i.test(text)) kinds.add('git_diff');
+    if (/(变更文件|changed file)/i.test(text)) kinds.add('changed_file');
+    return [...kinds];
+  }
+
+  private failRole(
+    goal: GoalRecord,
+    role: 'planner' | 'verifier' | 'strategist',
+    error: unknown
+  ): GoalRecord {
+    const current = this.dependencies.store.getGoal(goal.id) || goal;
+    const failure = classifyAgentFailure(error);
+    this.dependencies.store.addGoalEvent(goal.id, `${role}_failed`, {
+      category: failure.category,
+      retryable: failure.retryable,
+      message: failure.message,
+    });
+    const blockedCategories = new Set([
+      'provider_config',
+      'auth',
+      'permission_denied',
+      'command_not_found',
+      'invalid_arguments',
+      'file_conflict',
+    ]);
+    const roleLabel = role === 'planner' ? '计划器' : role === 'verifier' ? '独立验收器' : '策略器';
+    return this.dependencies.store.transitionGoal(
+      current.id,
+      blockedCategories.has(failure.category) ? 'blocked' : 'failed',
+      { currentAction: `${roleLabel}停止：${failure.message}` }
+    );
   }
 
   private shouldStop(goal: GoalRecord): boolean {

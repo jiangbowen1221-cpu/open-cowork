@@ -39,6 +39,7 @@ describe('goal role runtime', () => {
       currentPlan: planned,
       previousGaps: [],
       evidence: [],
+      workspaceDiff: 'diff --git a/src/a.ts b/src/a.ts',
       workerResult: { output: 'done', summary: 'done', evidence: [], tokensUsed: 0 },
       verifierRound: 1,
       readOnly: true,
@@ -62,6 +63,61 @@ describe('goal role runtime', () => {
       expect.stringContaining('策略器'),
     ]);
     expect(runOneShot.mock.calls[1][2]).not.toBe(runOneShot.mock.calls[0][2]);
+    expect(runOneShot.mock.calls[1][0]).toContain('diff --git a/src/a.ts b/src/a.ts');
+  });
+
+  it('retries one malformed structured response with an explicit correction request', async () => {
+    const runOneShot = vi
+      .fn()
+      .mockResolvedValueOnce({ text: 'not-json', hasThinking: false, durationMs: 1 })
+      .mockResolvedValueOnce({
+        text: JSON.stringify(plan()),
+        hasThinking: false,
+        durationMs: 1,
+      });
+    const runtime = createGoalRoleRuntime({
+      getConfig: () => ({ model: 'test-model' }) as AppConfig,
+      runOneShot,
+    });
+
+    await expect(runtime.planner({ objective: '目标', goal: {} as never })).resolves.toMatchObject({
+      title: '计划',
+    });
+    expect(runOneShot).toHaveBeenCalledTimes(2);
+    expect(runOneShot.mock.calls[1][0]).toContain('上一次输出');
+    expect(runOneShot.mock.calls[1][0]).toContain('严格 JSON');
+  });
+
+  it('does not retry provider failures as if they were formatting failures', async () => {
+    const runOneShot = vi.fn().mockRejectedValue(new Error('401 unauthorized'));
+    const runtime = createGoalRoleRuntime({
+      getConfig: () => ({ model: 'test-model' }) as AppConfig,
+      runOneShot,
+    });
+
+    await expect(runtime.planner({ objective: '目标', goal: {} as never })).rejects.toThrow(
+      '401 unauthorized'
+    );
+    expect(runOneShot).toHaveBeenCalledTimes(1);
+  });
+
+  it('retries transient read-only role failures with bounded exponential backoff', async () => {
+    const runOneShot = vi
+      .fn()
+      .mockRejectedValueOnce(new Error('ECONNRESET'))
+      .mockResolvedValueOnce({ text: JSON.stringify(plan()), hasThinking: false, durationMs: 1 });
+    const wait = vi.fn(async () => undefined);
+    const runtime = createGoalRoleRuntime({
+      getConfig: () => ({ model: 'test-model' }) as AppConfig,
+      runOneShot,
+      wait,
+    });
+
+    await expect(runtime.planner({ objective: '目标', goal: {} as never })).resolves.toMatchObject({
+      title: '计划',
+    });
+    expect(runOneShot).toHaveBeenCalledTimes(2);
+    expect(wait).toHaveBeenCalledWith(250);
   });
 });
 

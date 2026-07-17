@@ -1,4 +1,5 @@
 import { createHash } from 'node:crypto';
+import { execFile } from 'node:child_process';
 import { readFile, stat } from 'node:fs/promises';
 import { isAbsolute, relative, resolve } from 'node:path';
 
@@ -23,6 +24,188 @@ export interface WorkspaceCheckpointComparison {
   created: string[];
   deleted: string[];
   unchanged: string[];
+}
+
+export interface WorkspaceGitState {
+  root: string;
+  capturedAt: string;
+  isGit: boolean;
+  status: string;
+  changedFiles: string[];
+  fileHashes: Record<string, string | undefined>;
+  diff: string;
+  diffTruncated: boolean;
+  hash: string;
+  error?: string;
+}
+
+const MAX_GIT_DIFF_CHARS = 120_000;
+
+function runGit(root: string, args: string[]): Promise<string> {
+  return new Promise((resolveOutput, rejectOutput) => {
+    execFile(
+      'git',
+      ['-C', resolve(root), ...args],
+      { encoding: 'utf8', maxBuffer: 6 * 1024 * 1024, windowsHide: true },
+      (error, stdout, stderr) => {
+        if (error) {
+          rejectOutput(
+            new Error((stderr || error.message || 'Git command failed').toString().trim())
+          );
+          return;
+        }
+        resolveOutput(stdout.toString());
+      }
+    );
+  });
+}
+
+function parsePorcelainPaths(status: string): string[] {
+  const entries = status.split('\0').filter(Boolean);
+  const paths: string[] = [];
+  for (let index = 0; index < entries.length; index += 1) {
+    const entry = entries[index];
+    const code = entry.slice(0, 2);
+    const path = entry.slice(3).replace(/\\/g, '/');
+    if (path) paths.push(path);
+    if (/[RC]/.test(code) && entries[index + 1]) {
+      paths.push(entries[index + 1].replace(/\\/g, '/'));
+      index += 1;
+    }
+  }
+  return [...new Set(paths)].sort((a, b) => a.localeCompare(b));
+}
+
+export async function captureWorkspaceGitState(root: string): Promise<WorkspaceGitState> {
+  const absoluteRoot = resolve(root);
+  const capturedAt = new Date().toISOString();
+  try {
+    const inside = (await runGit(absoluteRoot, ['rev-parse', '--is-inside-work-tree'])).trim();
+    if (inside !== 'true') throw new Error('Path is not inside a Git worktree.');
+    const status = await runGit(absoluteRoot, ['status', '--porcelain=v1', '-z']);
+    const changedFiles = parsePorcelainPaths(status);
+    const fileSnapshots = await Promise.all(
+      changedFiles.map(async (path) => [path, await inspectFile(absoluteRoot, path)] as const)
+    );
+    const fileHashes = Object.fromEntries(
+      fileSnapshots.map(([path, snapshot]) => [path, snapshot.sha256])
+    );
+    let fullDiff = '';
+    try {
+      fullDiff = await runGit(absoluteRoot, [
+        'diff',
+        '--no-ext-diff',
+        '--binary',
+        'HEAD',
+        '--',
+        '.',
+      ]);
+    } catch {
+      fullDiff = await runGit(absoluteRoot, ['diff', '--no-ext-diff', '--binary', '--', '.']);
+    }
+    const hash = createHash('sha256')
+      .update(status)
+      .update('\n')
+      .update(fullDiff)
+      .update('\n')
+      .update(JSON.stringify(fileHashes))
+      .digest('hex');
+    return {
+      root: absoluteRoot,
+      capturedAt,
+      isGit: true,
+      status: status.replace(/\0/g, '\n').trim(),
+      changedFiles,
+      fileHashes,
+      diff: fullDiff.slice(0, MAX_GIT_DIFF_CHARS),
+      diffTruncated: fullDiff.length > MAX_GIT_DIFF_CHARS,
+      hash,
+    };
+  } catch (error) {
+    const message = error instanceof Error ? error.message : String(error);
+    return {
+      root: absoluteRoot,
+      capturedAt,
+      isGit: false,
+      status: '',
+      changedFiles: [],
+      fileHashes: {},
+      diff: '',
+      diffTruncated: false,
+      hash: createHash('sha256').update(`${absoluteRoot}\n${message}`).digest('hex'),
+      error: message,
+    };
+  }
+}
+
+export function buildWorkspaceGitEvidence(
+  before: WorkspaceGitState,
+  after: WorkspaceGitState
+): AddGoalEvidenceInput[] {
+  if (resolve(before.root).toLocaleLowerCase() !== resolve(after.root).toLocaleLowerCase()) {
+    throw new Error('Git snapshots belong to different workspaces.');
+  }
+  const preExistingChangedFiles = before.changedFiles;
+  const allPaths = new Set([...before.changedFiles, ...after.changedFiles]);
+  const changedDuringRun = [...allPaths]
+    .filter((path) => before.fileHashes[path] !== after.fileHashes[path])
+    .sort((a, b) => a.localeCompare(b));
+  const baseMetadata = {
+    root: after.root,
+    isGit: after.isGit,
+    preExistingChangedFiles,
+    changedDuringRun,
+  };
+  const evidence: AddGoalEvidenceInput[] = [
+    {
+      kind: 'checkpoint',
+      summary: before.isGit
+        ? `工作轮次开始前已保存 Git 状态指纹（${preExistingChangedFiles.length} 个既有改动）`
+        : '工作目录不是 Git 工作区，已保存路径和错误指纹',
+      source: before.root,
+      hash: before.hash,
+      metadata: {
+        ...baseMetadata,
+        capturedAt: before.capturedAt,
+        status: before.status,
+        error: before.error,
+      },
+    },
+  ];
+  if (after.isGit) {
+    evidence.push({
+      kind: 'git_diff',
+      summary: `已读取真实 Git 差异；本轮检测到 ${changedDuringRun.length} 个文件状态变化`,
+      source: after.root,
+      hash: after.hash,
+      metadata: {
+        ...baseMetadata,
+        capturedAt: after.capturedAt,
+        status: after.status,
+        diff: after.diff,
+        diffTruncated: after.diffTruncated,
+      },
+    });
+    evidence.push(
+      ...changedDuringRun.map(
+        (path): AddGoalEvidenceInput => ({
+          kind: 'changed_file',
+          summary: `本轮文件状态发生变化：${path}`,
+          source: path,
+          hash: after.fileHashes[path],
+          metadata: { root: after.root, preExisting: preExistingChangedFiles.includes(path) },
+        })
+      )
+    );
+  }
+  return evidence;
+}
+
+export function formatWorkspaceGitStateForVerifier(state: WorkspaceGitState): string {
+  if (!state.isGit) return `无法读取 Git 差异：${state.error || '不是 Git 工作区'}`;
+  return `git status --porcelain:\n${state.status || '(clean)'}\n\ngit diff:\n${
+    state.diff || '(no tracked diff)'
+  }${state.diffTruncated ? '\n[diff truncated]' : ''}`;
 }
 
 function safeWorkspacePath(

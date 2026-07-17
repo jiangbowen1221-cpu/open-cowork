@@ -1,15 +1,20 @@
+import { execFile } from 'node:child_process';
 import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { promisify } from 'node:util';
 import { afterEach, describe, expect, it } from 'vitest';
 
 import {
   buildWorkspaceCheckpoint,
+  buildWorkspaceGitEvidence,
+  captureWorkspaceGitState,
   collectGoalEvidenceFromTrace,
   compareWorkspaceCheckpoint,
 } from '../src/main/goal/goal-evidence';
 
 describe('goal evidence and safe checkpoints', () => {
+  const execFileAsync = promisify(execFile);
   const roots: string[] = [];
   afterEach(async () => {
     await Promise.all(roots.splice(0).map((root) => rm(root, { recursive: true, force: true })));
@@ -86,5 +91,42 @@ describe('goal evidence and safe checkpoints', () => {
     const root = await mkdtemp(join(tmpdir(), 'aladdin-goal-checkpoint-'));
     roots.push(root);
     await expect(buildWorkspaceCheckpoint(root, ['../secret.txt'])).rejects.toThrow(/workspace/i);
+  });
+
+  it('captures a real bounded Git diff and records pre-existing changes separately', async () => {
+    const root = await mkdtemp(join(tmpdir(), 'aladdin-goal-git-'));
+    roots.push(root);
+    await execFileAsync('git', ['init'], { cwd: root });
+    await execFileAsync('git', ['config', 'user.email', 'test@example.com'], { cwd: root });
+    await execFileAsync('git', ['config', 'user.name', 'Goal Test'], { cwd: root });
+    await writeFile(join(root, 'tracked.txt'), 'baseline\n', 'utf8');
+    await execFileAsync('git', ['add', 'tracked.txt'], { cwd: root });
+    await execFileAsync('git', ['commit', '-m', 'baseline'], { cwd: root });
+
+    await writeFile(join(root, 'user.txt'), 'pre-existing\n', 'utf8');
+    const before = await captureWorkspaceGitState(root);
+    await writeFile(join(root, 'tracked.txt'), 'changed by goal\n', 'utf8');
+    await writeFile(join(root, 'goal.txt'), 'created by goal\n', 'utf8');
+    const after = await captureWorkspaceGitState(root);
+    const evidence = buildWorkspaceGitEvidence(before, after);
+
+    expect(after.isGit).toBe(true);
+    expect(after.diff).toContain('changed by goal');
+    expect(after.changedFiles).toEqual(
+      expect.arrayContaining(['goal.txt', 'tracked.txt', 'user.txt'])
+    );
+    expect(evidence).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({ kind: 'checkpoint', hash: before.hash }),
+        expect.objectContaining({ kind: 'git_diff', hash: after.hash }),
+        expect.objectContaining({ kind: 'changed_file', source: 'tracked.txt' }),
+        expect.objectContaining({ kind: 'changed_file', source: 'goal.txt' }),
+      ])
+    );
+    const diffEvidence = evidence.find((item) => item.kind === 'git_diff');
+    expect(diffEvidence?.metadata?.preExistingChangedFiles).toEqual(['user.txt']);
+    expect(diffEvidence?.metadata?.changedDuringRun).toEqual(
+      expect.arrayContaining(['goal.txt', 'tracked.txt'])
+    );
   });
 });
