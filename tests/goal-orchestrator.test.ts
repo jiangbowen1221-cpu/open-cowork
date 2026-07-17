@@ -162,6 +162,52 @@ describe('GoalOrchestrator', () => {
     expect(result.gaps.map((gap) => gap.summary).join(' ')).toMatch(/测试.*证据|test_result/i);
   });
 
+  it('requires every evidence kind named by one mandatory criterion', async () => {
+    const orchestrator = new GoalOrchestrator({
+      store,
+      planner: async () => ({
+        ...plan(),
+        criteria: [
+          {
+            id: 'tests-and-startup',
+            description: '实际运行测试并启动 Electron 确认界面可见',
+            kind: 'required',
+            evidenceRequired: ['真实测试命令结果', '真实启动输出'],
+          },
+        ],
+      }),
+      worker: async () => ({
+        output: '只有测试证据',
+        summary: '尚未启动应用',
+        evidence: [
+          {
+            kind: 'test_result' as const,
+            summary: '测试通过',
+            source: 'npm test',
+            passed: true,
+          },
+        ],
+        tokensUsed: 10,
+      }),
+      verifier: async () => ({
+        ...verdict(true),
+        checkedCriterionIds: ['tests-and-startup'],
+      }),
+      strategist: async () => strategy(),
+    });
+
+    const result = await orchestrator.run({
+      sessionId: 'session-1',
+      objective: '测试并真实启动 Electron',
+      name: '复合证据门槛',
+      maxWorkerRounds: 1,
+      maxVerifierRounds: 1,
+    });
+
+    expect(result.status).toBe('budget_limited');
+    expect(result.gaps.map((gap) => gap.summary).join(' ')).toMatch(/startup_result/);
+  });
+
   it('persists a failed state when planning cannot produce valid structured output', async () => {
     const worker = vi.fn();
     const orchestrator = new GoalOrchestrator({

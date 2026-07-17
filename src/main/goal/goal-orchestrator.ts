@@ -374,15 +374,13 @@ export class GoalOrchestrator {
           .filter((criterion) => criterion.kind === 'required' && checked.has(criterion.id))
           .map((criterion) => ({
             criterion,
-            expectedKinds: this.expectedEvidenceKinds(
+            missingKinds: this.expectedEvidenceKinds(
               `${criterion.description} ${criterion.evidenceRequired.join(' ')}`
+            ).filter(
+              (kind) => !evidence.some((item) => item.kind === kind && item.passed !== false)
             ),
           }))
-          .filter(
-            ({ expectedKinds }) =>
-              expectedKinds.length > 0 &&
-              !evidence.some((item) => expectedKinds.includes(item.kind) && item.passed !== false)
-          )
+          .filter(({ missingKinds }) => missingKinds.length > 0)
       : [];
     const unresolvedFailures = new Map<string, GoalEvidence>();
     for (const item of evidence) {
@@ -433,9 +431,9 @@ export class GoalOrchestrator {
           evidence: [item.source],
           severity: 'blocking' as const,
         })),
-        ...missingEvidence.map(({ criterion, expectedKinds }) => ({
+        ...missingEvidence.map(({ criterion, missingKinds }) => ({
           criterionId: criterion.id,
-          summary: `强制验收项“${criterion.description}”缺少 ${expectedKinds.join(
+          summary: `强制验收项“${criterion.description}”缺少 ${missingKinds.join(
             ' / '
           )} 类型的真实通过证据。`,
           evidence: criterion.evidenceRequired,
