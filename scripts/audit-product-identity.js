@@ -15,6 +15,7 @@ const EXCLUDED_SEGMENTS = new Set([
   '.git', '.superpowers', 'data', 'dist', 'dist-electron', 'docs', 'node_modules',
   'release', 'skills', 'tests',
 ]);
+const EXCLUDED_ARTIFACT_SEGMENTS = new Set(['.git', 'node_modules', 'skills']);
 
 const FORBIDDEN_SOURCE_PATTERNS = [
   { label: 'original GitHub organization', regex: /YumaAgentAI|OpenCoworkAI/gi },
@@ -28,22 +29,27 @@ const FORBIDDEN_SOURCE_PATTERNS = [
 const FORBIDDEN_VISIBLE_PATTERNS = [
   { label: 'historical Chinese product name', regex: /驭马智能体/g },
   { label: 'historical English product name', regex: /\b(?:Yuma Agent|Open Cowork)\b/gi },
+  { label: 'prohibited reference model identity', regex: /\bgrok(?:[-_/]|\b)/gi },
+  { label: 'prohibited reference provider identity', regex: /\bxAI\b/g },
+  { label: 'prohibited reference organization identity', regex: /\bSpaceXAI\b/g },
+  { label: 'prohibited reference revision marker', regex: /\bSOURCE_REV\b/g },
 ];
 
 const VISIBLE_IDENTITY_FILES = [
   /^electron-builder\.yml$/, /^index\.html$/, /^package\.json$/, /^public\//,
-  /^src\/renderer\//, /^website\//,
+  /^src\/renderer\//, /^src\/shared\//, /^website\//,
 ];
 
 function normalize(relativePath) {
   return relativePath.split(path.sep).join('/');
 }
 
-function isExcluded(relativePath) {
-  return normalize(relativePath).split('/').some((segment) => EXCLUDED_SEGMENTS.has(segment));
+function isExcluded(relativePath, artifactMode) {
+  const excludedSegments = artifactMode ? EXCLUDED_ARTIFACT_SEGMENTS : EXCLUDED_SEGMENTS;
+  return normalize(relativePath).split('/').some((segment) => excludedSegments.has(segment));
 }
 
-function collectTextFiles(root, target, output) {
+function collectTextFiles(root, target, output, artifactMode = false) {
   const absolutePath = path.join(root, target);
   if (!fs.existsSync(absolutePath)) return;
   const stat = fs.statSync(absolutePath);
@@ -51,13 +57,17 @@ function collectTextFiles(root, target, output) {
   if (stat.isDirectory()) {
     for (const entry of fs.readdirSync(absolutePath)) {
       const relativePath = path.join(target, entry);
-      if (!isExcluded(relativePath)) collectTextFiles(root, relativePath, output);
+      if (!isExcluded(relativePath, artifactMode)) {
+        collectTextFiles(root, relativePath, output, artifactMode);
+      }
     }
     return;
   }
 
+  const normalizedTarget = normalize(target);
   if (
-    normalize(target) !== 'scripts/audit-product-identity.js' &&
+    normalizedTarget !== 'scripts/audit-product-identity.js' &&
+    normalizedTarget !== 'scripts/audit-packaged-app-identity.js' &&
     TEXT_EXTENSIONS.has(path.extname(absolutePath).toLowerCase())
   ) {
     output.push(target);
@@ -106,13 +116,33 @@ function main() {
   const scanRoot = args.artifact || args.root;
   const targets = args.artifact ? ['.'] : SOURCE_TARGETS;
   const files = [];
-  for (const target of targets) collectTextFiles(scanRoot, target, files);
+  for (const target of targets) collectTextFiles(scanRoot, target, files, Boolean(args.artifact));
   const findings = files.flatMap((file) => scanFile(scanRoot, file, Boolean(args.artifact)));
+  let scannedFileCount = files.length;
+
+  if (!args.artifact) {
+    for (const outputDir of ['dist', 'dist-electron']) {
+      const outputRoot = path.join(args.root, outputDir);
+      if (!fs.existsSync(outputRoot)) continue;
+
+      const outputFiles = [];
+      collectTextFiles(outputRoot, '.', outputFiles, true);
+      scannedFileCount += outputFiles.length;
+      findings.push(
+        ...outputFiles.flatMap((file) =>
+          scanFile(outputRoot, file, true).map((finding) => ({
+            ...finding,
+            file: `${outputDir}/${finding.file.replace(/^\.\//, '')}`,
+          }))
+        )
+      );
+    }
+  }
 
   if (args.explain) {
     console.log('resources/skills/**: excluded');
     console.log('third-party dependencies: excluded');
-    console.log(`scanned files: ${files.length}`);
+    console.log(`scanned files: ${scannedFileCount}`);
   }
 
   if (findings.length > 0) {
@@ -124,7 +154,7 @@ function main() {
     return;
   }
 
-  console.log(`Product identity audit passed (${files.length} files scanned).`);
+  console.log(`Product identity audit passed (${scannedFileCount} files scanned).`);
 }
 
 main();

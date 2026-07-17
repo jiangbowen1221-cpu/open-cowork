@@ -66,6 +66,7 @@ export interface SessionRow {
   memory_enabled: number;
   model: string | null;
   mode: 'general' | 'specialized';
+  agent_mode: 'chat' | 'goal';
   specialized_skill_id: string | null;
   specialized_skill_name: string | null;
   specialized_skill_display_name: string | null;
@@ -93,6 +94,7 @@ export interface TraceStepRow {
   tool_name: string | null;
   tool_input: string | null; // JSON string
   tool_output: string | null;
+  tool_provenance: string | null;
   is_error: number | null;
   timestamp: number;
   duration: number | null;
@@ -239,6 +241,7 @@ function initializeSchema(database: Database.Database): void {
       allowed_tools TEXT NOT NULL DEFAULT '[]',
       memory_enabled INTEGER NOT NULL DEFAULT 0,
       mode TEXT NOT NULL DEFAULT 'general',
+      agent_mode TEXT NOT NULL DEFAULT 'chat',
       specialized_skill_id TEXT,
       specialized_skill_name TEXT,
       specialized_skill_display_name TEXT,
@@ -250,6 +253,7 @@ function initializeSchema(database: Database.Database): void {
     ensureColumn(database, 'sessions', 'openai_thread_id', 'openai_thread_id TEXT');
     ensureColumn(database, 'sessions', 'model', 'model TEXT');
     ensureColumn(database, 'sessions', 'mode', "mode TEXT NOT NULL DEFAULT 'general'");
+    ensureColumn(database, 'sessions', 'agent_mode', "agent_mode TEXT NOT NULL DEFAULT 'chat'");
     ensureColumn(database, 'sessions', 'specialized_skill_id', 'specialized_skill_id TEXT');
     ensureColumn(database, 'sessions', 'specialized_skill_name', 'specialized_skill_name TEXT');
     ensureColumn(
@@ -286,12 +290,14 @@ function initializeSchema(database: Database.Database): void {
       tool_name TEXT,
       tool_input TEXT,
       tool_output TEXT,
+      tool_provenance TEXT,
       is_error INTEGER,
       timestamp INTEGER NOT NULL,
       duration INTEGER,
       FOREIGN KEY (session_id) REFERENCES sessions(id) ON DELETE CASCADE
     )
   `);
+    ensureColumn(database, 'trace_steps', 'tool_provenance', 'tool_provenance TEXT');
 
     // Create index for faster message queries
     database.exec(`
@@ -452,8 +458,8 @@ export function initDatabase(): DatabaseInstance {
   // Prepare statements for better performance
   const insertSession = rawDb.prepare(`
     INSERT OR REPLACE INTO sessions
-    (id, title, claude_session_id, openai_thread_id, status, cwd, mounted_paths, allowed_tools, memory_enabled, model, mode, specialized_skill_id, specialized_skill_name, specialized_skill_display_name, created_at, updated_at)
-    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+    (id, title, claude_session_id, openai_thread_id, status, cwd, mounted_paths, allowed_tools, memory_enabled, model, mode, agent_mode, specialized_skill_id, specialized_skill_name, specialized_skill_display_name, created_at, updated_at)
+    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
   `);
 
   // Note: Dynamic update queries are built in sessions.update() for flexibility
@@ -496,9 +502,9 @@ export function initDatabase(): DatabaseInstance {
 
   const insertTraceStep = rawDb.prepare(`
     INSERT OR REPLACE INTO trace_steps (
-      id, session_id, type, status, title, content, tool_name, tool_input, tool_output, is_error, timestamp, duration
+      id, session_id, type, status, title, content, tool_name, tool_input, tool_output, tool_provenance, is_error, timestamp, duration
     )
-    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
   `);
 
   const getTraceStepsBySessionStmt = rawDb.prepare(`
@@ -545,6 +551,7 @@ export function initDatabase(): DatabaseInstance {
           session.memory_enabled,
           session.model,
           session.mode,
+          session.agent_mode,
           session.specialized_skill_id,
           session.specialized_skill_name,
           session.specialized_skill_display_name,
@@ -639,6 +646,7 @@ export function initDatabase(): DatabaseInstance {
           step.tool_name,
           step.tool_input,
           step.tool_output,
+          step.tool_provenance,
           step.is_error,
           step.timestamp,
           step.duration

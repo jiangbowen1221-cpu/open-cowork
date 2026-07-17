@@ -34,6 +34,7 @@ import type {
   LicenseActivationResult,
   AgentRun,
   AgentRunSnapshot,
+  AgentGoal,
 } from '../renderer/types';
 import type { DiagnosticInput, DiagnosticResult } from '../renderer/types';
 import type {
@@ -463,6 +464,14 @@ contextBridge.exposeInMainWorld('electronAPI', {
       ipcRenderer.invoke('runs.getLatestSnapshot', sessionId),
   },
 
+  goals: {
+    getLatest: (sessionId: string): Promise<AgentGoal | null> =>
+      ipcRenderer.invoke('goals.getLatest', sessionId),
+    pause: (goalId: string): Promise<AgentGoal> => ipcRenderer.invoke('goals.pause', goalId),
+    resume: (goalId: string): Promise<AgentGoal> => ipcRenderer.invoke('goals.resume', goalId),
+    cancel: (goalId: string): Promise<AgentGoal> => ipcRenderer.invoke('goals.cancel', goalId),
+  },
+
   memory: {
     getOverview: (cwd?: string): Promise<MemoryOverview> =>
       ipcRenderer.invoke('memory.getOverview', cwd),
@@ -788,6 +797,12 @@ declare global {
         ) => Promise<{ accepted: true; sessionId: string; parentRunId: string }>;
         getLatest: (sessionId: string) => Promise<AgentRun | null>;
         getLatestSnapshot: (sessionId: string) => Promise<AgentRunSnapshot | null>;
+      };
+      goals: {
+        getLatest: (sessionId: string) => Promise<AgentGoal | null>;
+        pause: (goalId: string) => Promise<AgentGoal>;
+        resume: (goalId: string) => Promise<AgentGoal>;
+        cancel: (goalId: string) => Promise<AgentGoal>;
       };
       memory: {
         getOverview: (cwd?: string) => Promise<MemoryOverview>;

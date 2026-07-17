@@ -13,4 +13,9 @@ describe('vite watch ignores build artifacts', () => {
     expect(viteConfigContent).toContain("'**/dist-electron/**'");
     expect(viteConfigContent).toContain('ignored: ignoredWatchPaths');
   });
+
+  it('cleans both Electron output directories before every build', () => {
+    const cleanOutputDeclarations = viteConfigContent.match(/emptyOutDir:\s*true/g) ?? [];
+    expect(cleanOutputDeclarations).toHaveLength(3);
+  });
 });

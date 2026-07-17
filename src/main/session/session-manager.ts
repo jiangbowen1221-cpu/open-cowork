@@ -78,6 +78,20 @@ import {
 } from '../workflow/artifact-validation';
 import { getBusinessSkillName } from '../../shared/skill-business';
 import { isSkillRunnable } from '../skills/skill-runtime-readiness';
+import { GoalOrchestrator } from '../goal/goal-orchestrator';
+import { createGoalRoleRuntime } from '../goal/goal-role-runtime';
+import { buildGoalWorkerContext } from '../goal/goal-role-prompts';
+import {
+  buildAssistantResponseEvidence,
+  buildWorkspaceCheckpoint,
+  buildWorkspaceGitEvidence,
+  captureWorkspaceGitState,
+  collectGoalEvidenceFromTrace,
+  compareWorkspaceCheckpoint,
+  formatWorkspaceGitStateForVerifier,
+  type WorkspaceCheckpoint,
+} from '../goal/goal-evidence';
+import type { GoalRecord } from '../goal/goal-types';
 
 interface AgentRunner {
   run(session: Session, prompt: string, existingMessages: Message[]): Promise<void>;
@@ -90,6 +104,7 @@ interface QueuedPrompt {
   prompt: string;
   content?: ContentBlock[];
   resumeFromRunId?: string;
+  resumeGoalId?: string;
 }
 
 const WORKSPACE_MOUNT_VIRTUAL_PATH = '/mnt/workspace';
@@ -107,6 +122,7 @@ export class SessionManager {
   private skillsManager?: SkillsManager;
   private extensionManager?: AgentRuntimeExtensionManager;
   private activeSessions: Map<string, AbortController> = new Map();
+  private goalRoleControllers: Map<string, AbortController> = new Map();
   private promptQueues: Map<string, QueuedPrompt[]> = new Map();
   private pendingPermissions: Map<string, (result: PermissionResult) => void> = new Map();
   private pendingSudoPasswords: Map<
@@ -133,6 +149,7 @@ export class SessionManager {
       try {
         this.runStore = new AgentRunStore(db.raw);
         recoveredRuns = this.runStore.recoverInterruptedRuns();
+        this.runStore.recoverInterruptedGoals();
       } catch (error) {
         logWarn(
           '[SessionManager] Failed to initialize run store; continuing without run state:',
@@ -220,6 +237,250 @@ export class SessionManager {
     taskKind: TaskKind
   ): Promise<void> {
     return this.getAgentEngine(taskKind).run(session, prompt, existingMessages);
+  }
+
+  private assertGoalWorkerActive(goalId: string, signal?: AbortSignal): void {
+    const latest = this.runStore?.getGoal(goalId);
+    if (signal?.aborted || latest?.status !== 'executing') {
+      const error = new Error('Goal worker stopped before the next side effect.');
+      error.name = 'AbortError';
+      throw error;
+    }
+  }
+
+  private async runGoalAgentTask(input: {
+    session: Session;
+    objective: string;
+    workflowPrompt: string;
+    messagesForContext: Message[];
+    taskKind: TaskKind;
+    userMessageId: string;
+    resumeFromRunId?: string;
+    resumeGoalId?: string;
+  }): Promise<void> {
+    if (!this.runStore) throw new Error('目标运行时需要可用的持久化数据库。');
+    const roles = createGoalRoleRuntime({ getConfig: () => configStore.getAll() });
+    const roleController = new AbortController();
+    this.goalRoleControllers.get(input.session.id)?.abort();
+    this.goalRoleControllers.set(input.session.id, roleController);
+    const workspaceRoot = input.session.cwd || process.cwd();
+    let previousRunId = input.resumeFromRunId;
+    let resumeReconciled = false;
+    const orchestrator = new GoalOrchestrator({
+      store: this.runStore,
+      planner: roles.planner,
+      verifier: roles.verifier,
+      strategist: roles.strategist,
+      signal: roleController.signal,
+      worker: async ({
+        goal,
+        objective,
+        planBaseline,
+        currentPlan,
+        gaps,
+        strategy,
+        workerRound,
+        signal,
+      }) => {
+        this.assertGoalWorkerActive(goal.id, signal);
+        const messagesBefore = this.getMessages(input.session.id).length;
+        const tracesBefore = this.getTraceSteps(input.session.id).length;
+        const workspaceBefore = await captureWorkspaceGitState(workspaceRoot);
+        this.assertGoalWorkerActive(goal.id, signal);
+        if (input.resumeGoalId && !resumeReconciled) {
+          resumeReconciled = true;
+          const priorCheckpointEvidence = [...(this.runStore?.listGoalEvidence(goal.id) || [])]
+            .reverse()
+            .find((item) => item.metadata?.workspaceCheckpoint);
+          const priorCheckpoint = priorCheckpointEvidence?.metadata?.workspaceCheckpoint;
+          if (priorCheckpoint && typeof priorCheckpoint === 'object') {
+            const comparison = await compareWorkspaceCheckpoint(
+              workspaceRoot,
+              priorCheckpoint as WorkspaceCheckpoint
+            );
+            this.assertGoalWorkerActive(goal.id, signal);
+            this.runStore?.addGoalEvidence(
+              goal.id,
+              {
+                kind: 'checkpoint',
+                summary: `恢复前已重新核验目标文件：${
+                  comparison.changed.length + comparison.created.length + comparison.deleted.length
+                } 个状态变化`,
+                source: workspaceRoot,
+                metadata: {
+                  resumeComparison: comparison,
+                  priorCheckpointEvidenceId: priorCheckpointEvidence?.id,
+                },
+              },
+              { expectedEvidenceEpoch: goal.evidenceEpoch }
+            );
+          }
+        }
+        this.assertGoalWorkerActive(goal.id, signal);
+        const checkpointEvidence = buildWorkspaceGitEvidence(workspaceBefore, workspaceBefore)[0];
+        this.runStore?.addGoalEvidence(goal.id, checkpointEvidence, {
+          expectedEvidenceEpoch: goal.evidenceEpoch,
+        });
+        const evidence = this.runStore?.listGoalEvidence(goal.id) || [];
+        const goalContext = buildGoalWorkerContext({
+          objective,
+          planBaseline,
+          currentPlan,
+          gaps,
+          completedWork: evidence
+            .filter((item) => item.passed)
+            .slice(-12)
+            .map((item) => item.summary),
+          keyDecisions: strategy?.changedApproach || [],
+          keyFiles: evidence
+            .filter((item) => item.kind === 'changed_file')
+            .slice(-20)
+            .map((item) => item.source),
+          evidenceSummary: evidence.slice(-20).map((item) => item.summary),
+          nextStep:
+            gaps.length > 0
+              ? `优先修复：${gaps.map((gap) => gap.summary).join('；')}`
+              : '按当前计划执行并运行真实验证',
+        });
+        const workerPrompt = `${goalContext}\n\n${input.workflowPrompt}`;
+        this.assertGoalWorkerActive(goal.id, signal);
+        const run = this.startRun({
+          session: input.session,
+          userMessageId: input.userMessageId,
+          prompt: workerPrompt,
+          taskKind: input.taskKind,
+          resumeFromRunId: previousRunId,
+          goalId: goal.id,
+        });
+        if (!run) throw new Error('无法创建目标工作运行记录。');
+        previousRunId = run.id;
+        if (!goal.rootRunId) this.runStore?.updateGoalProgress(goal.id, { rootRunId: run.id });
+        this.updateRun(run.id, { phase: `goal_worker_round_${workerRound}` });
+
+        try {
+          this.assertGoalWorkerActive(goal.id, signal);
+          await this.runAgentTask(
+            input.session,
+            workerPrompt,
+            workerRound === 1 ? input.messagesForContext : this.getMessages(input.session.id),
+            input.taskKind
+          );
+          this.assertGoalWorkerActive(goal.id, signal);
+          const currentRun = this.runStore?.get(run.id);
+          if (currentRun?.status !== 'cancelled') {
+            this.runStore?.complete(run.id);
+            this.emitRunUpdate(this.runStore?.get(run.id));
+          }
+          this.saveRunSnapshot(input.session.id, run.id, 'goal_worker_completed');
+        } catch (error) {
+          const latestGoal = this.runStore?.getGoal(goal.id);
+          if (signal?.aborted || latestGoal?.status !== 'executing') throw error;
+          const workspaceAfterFailure = await captureWorkspaceGitState(workspaceRoot);
+          const workspaceFailureEvidence = buildWorkspaceGitEvidence(
+            workspaceBefore,
+            workspaceAfterFailure
+          ).slice(1);
+          const traceFailureEvidence = collectGoalEvidenceFromTrace(
+            this.getTraceSteps(input.session.id).slice(tracesBefore)
+          );
+          for (const item of [...traceFailureEvidence, ...workspaceFailureEvidence]) {
+            this.runStore?.addGoalEvidence(goal.id, item, {
+              expectedEvidenceEpoch: goal.evidenceEpoch,
+            });
+          }
+          const failureOwnedPaths = workspaceFailureEvidence
+            .filter((item) => item.kind === 'changed_file')
+            .map((item) => item.source);
+          const failureCheckpoint = await buildWorkspaceCheckpoint(
+            workspaceRoot,
+            failureOwnedPaths
+          );
+          this.runStore?.addGoalEvidence(
+            goal.id,
+            {
+              kind: 'checkpoint',
+              summary: `失败轮次已保存 ${failureOwnedPaths.length} 个目标文件检查点`,
+              source: workspaceRoot,
+              metadata: { workspaceCheckpoint: failureCheckpoint, workerRound, failedRound: true },
+            },
+            { expectedEvidenceEpoch: goal.evidenceEpoch }
+          );
+          const currentRun = this.runStore?.get(run.id);
+          if (currentRun?.status !== 'cancelled') {
+            this.runStore?.fail(run.id, classifyAgentFailure(error));
+            this.emitRunUpdate(this.runStore?.get(run.id));
+          }
+          this.saveRunSnapshot(input.session.id, run.id, 'goal_worker_failed');
+          const retrySafe =
+            failureOwnedPaths.length === 0 &&
+            traceFailureEvidence.length > 0 &&
+            traceFailureEvidence.every((item) => item.metadata?.idempotent === true);
+          const workerError = error instanceof Error ? error : new Error(String(error));
+          Object.assign(workerError, { goalRetrySafe: retrySafe });
+          throw workerError;
+        }
+
+        const newMessages = this.getMessages(input.session.id).slice(messagesBefore);
+        const output = newMessages
+          .filter((message) => message.role === 'assistant')
+          .flatMap((message) => message.content)
+          .filter((block): block is TextContent => block.type === 'text')
+          .map((block) => block.text)
+          .join('\n')
+          .trim();
+        const traceEvidence = collectGoalEvidenceFromTrace(
+          this.getTraceSteps(input.session.id).slice(tracesBefore)
+        );
+        const responseEvidence = buildAssistantResponseEvidence(output);
+        const workspaceAfter = await captureWorkspaceGitState(workspaceRoot);
+        const workspaceEvidence = buildWorkspaceGitEvidence(workspaceBefore, workspaceAfter).slice(
+          1
+        );
+        const goalOwnedPaths = workspaceEvidence
+          .filter((item) => item.kind === 'changed_file')
+          .map((item) => item.source);
+        const goalOwnedCheckpoint = await buildWorkspaceCheckpoint(workspaceRoot, goalOwnedPaths);
+        this.runStore?.addGoalEvidence(
+          goal.id,
+          {
+            kind: 'checkpoint',
+            summary: `工作轮次已保存 ${goalOwnedPaths.length} 个目标文件检查点`,
+            source: workspaceRoot,
+            metadata: { workspaceCheckpoint: goalOwnedCheckpoint, workerRound },
+          },
+          { expectedEvidenceEpoch: goal.evidenceEpoch }
+        );
+        const tokensUsed = newMessages.reduce(
+          (sum, message) =>
+            sum + (message.tokenUsage?.input || 0) + (message.tokenUsage?.output || 0),
+          0
+        );
+        return {
+          output,
+          summary: output.slice(0, 4_000) || '工作轮次已结束，但没有可用的文字总结。',
+          evidence: [...traceEvidence, ...responseEvidence, ...workspaceEvidence],
+          workspaceDiff: formatWorkspaceGitStateForVerifier(workspaceAfter),
+          tokensUsed,
+        };
+      },
+    });
+
+    try {
+      await orchestrator.run({
+        goalId: input.resumeGoalId,
+        sessionId: input.session.id,
+        objective: input.objective,
+        name: input.session.title || input.objective.slice(0, 40),
+        classification: {
+          taskKind: input.taskKind,
+          source: 'session-task-classifier',
+        },
+      });
+    } finally {
+      if (this.goalRoleControllers.get(input.session.id) === roleController) {
+        this.goalRoleControllers.delete(input.session.id);
+      }
+    }
   }
 
   private createClaudeAgentRunner(): ClaudeAgentRunner {
@@ -343,7 +604,8 @@ export class SessionManager {
     allowedTools?: string[],
     content?: ContentBlock[],
     memoryEnabled?: boolean,
-    specializedSkillId?: string
+    specializedSkillId?: string,
+    agentMode: NonNullable<Session['agentMode']> = 'chat'
   ): Promise<Session> {
     log('[SessionManager] Starting new session:', title);
 
@@ -359,7 +621,14 @@ export class SessionManager {
         displayName: getBusinessSkillName(skill),
       };
     }
-    const session = this.createSession(title, cwd, allowedTools, memoryEnabled, specializedSkill);
+    const session = this.createSession(
+      title,
+      cwd,
+      allowedTools,
+      memoryEnabled,
+      specializedSkill,
+      agentMode
+    );
 
     // Save to database
     this.saveSession(session);
@@ -383,7 +652,8 @@ export class SessionManager {
     cwd?: string,
     allowedTools?: string[],
     memoryEnabled?: boolean,
-    specializedSkill?: Session['specializedSkill']
+    specializedSkill?: Session['specializedSkill'],
+    agentMode: NonNullable<Session['agentMode']> = 'chat'
   ): Session {
     const now = Date.now();
     // Prefer frontend-provided cwd; fallback to env vars if provided
@@ -415,6 +685,7 @@ export class SessionManager {
       memoryEnabled: resolvedMemoryEnabled,
       model: configStore.get('model') || undefined,
       mode: specializedSkill ? 'specialized' : 'general',
+      agentMode,
       ...(specializedSkill ? { specializedSkill } : {}),
       createdAt: now,
       updatedAt: now,
@@ -435,6 +706,7 @@ export class SessionManager {
       memory_enabled: session.memoryEnabled ? 1 : 0,
       model: session.model || null,
       mode: session.mode || 'general',
+      agent_mode: session.agentMode || 'chat',
       specialized_skill_id: session.specializedSkill?.id || null,
       specialized_skill_name: session.specializedSkill?.name || null,
       specialized_skill_display_name: session.specializedSkill?.displayName || null,
@@ -476,6 +748,7 @@ export class SessionManager {
       memoryEnabled: row.memory_enabled === 1,
       model: row.model || undefined,
       mode: row.mode === 'specialized' ? 'specialized' : 'general',
+      agentMode: row.agent_mode === 'goal' ? 'goal' : 'chat',
       ...(row.mode === 'specialized' && row.specialized_skill_id && row.specialized_skill_name
         ? {
             specializedSkill: {
@@ -535,6 +808,7 @@ export class SessionManager {
         memoryEnabled: row.memory_enabled === 1,
         model: row.model || undefined,
         mode: row.mode === 'specialized' ? 'specialized' : 'general',
+        agentMode: row.agent_mode === 'goal' ? 'goal' : 'chat',
         ...(row.mode === 'specialized' && row.specialized_skill_id && row.specialized_skill_name
           ? {
               specializedSkill: {
@@ -600,6 +874,69 @@ export class SessionManager {
   getLatestRunSnapshot(sessionId: string): AgentRunSnapshot | null {
     const snapshot = this.runStore?.getLatestSnapshot(sessionId);
     return snapshot ? this.toAgentRunSnapshot(snapshot) : null;
+  }
+
+  getLatestGoal(sessionId: string): GoalRecord | null {
+    return this.runStore?.getLatestGoalBySession(sessionId) || null;
+  }
+
+  pauseGoal(goalId: string): GoalRecord {
+    if (!this.runStore) throw new Error('目标运行时不可用。');
+    const goal = this.runStore.getGoal(goalId);
+    if (!goal) throw new Error(`Goal not found: ${goalId}`);
+    const paused = this.runStore.transitionGoal(goalId, 'paused', {
+      currentAction: '用户已暂停，全部进度和证据已保存',
+    });
+    const cancelledRun = this.runStore.cancelActiveBySession(goal.sessionId, 'Goal paused by user');
+    this.emitRunUpdate(cancelledRun);
+    this.goalRoleControllers.get(goal.sessionId)?.abort();
+    this.agentRunner.cancel(goal.sessionId);
+    return paused;
+  }
+
+  resumeGoal(goalId: string): GoalRecord {
+    if (!this.runStore) throw new Error('目标运行时不可用。');
+    const goal = this.runStore.getGoal(goalId);
+    if (!goal) throw new Error(`Goal not found: ${goalId}`);
+    if (!['paused', 'interrupted', 'blocked', 'budget_limited'].includes(goal.status)) {
+      throw new Error(`目标当前状态 ${goal.status} 不支持继续。`);
+    }
+    const session = this.loadSession(goal.sessionId);
+    if (!session) throw new Error(`Session not found: ${goal.sessionId}`);
+    const previousRun = this.runStore.getLatestByGoal(goal.id);
+    const claimed = this.runStore.claimGoalForResume(goal.id, {
+      phase: 'execution',
+      currentAction: '已领取恢复请求，正在重新核验上次运行与文件状态',
+    });
+    try {
+      this.enqueuePrompt(
+        session,
+        `继续未完成目标：${goal.objective}`,
+        undefined,
+        previousRun?.id,
+        goal.id
+      );
+    } catch (error) {
+      this.runStore.transitionGoal(goal.id, 'paused', {
+        currentAction: '恢复请求入队失败，目标保持暂停',
+      });
+      throw error;
+    }
+    return claimed;
+  }
+
+  cancelGoal(goalId: string): GoalRecord {
+    if (!this.runStore) throw new Error('目标运行时不可用。');
+    const goal = this.runStore.getGoal(goalId);
+    if (!goal) throw new Error(`Goal not found: ${goalId}`);
+    const cancelled = this.runStore.transitionGoal(goalId, 'cancelled', {
+      currentAction: '用户已取消目标',
+    });
+    const cancelledRun = this.runStore.cancelActiveBySession(goal.sessionId);
+    this.emitRunUpdate(cancelledRun);
+    this.goalRoleControllers.get(goal.sessionId)?.abort();
+    this.agentRunner.cancel(goal.sessionId);
+    return cancelled;
   }
 
   async generateSessionTitleFromPrompt(prompt: string): Promise<string> {
@@ -831,7 +1168,8 @@ export class SessionManager {
     session: Session,
     prompt: string,
     content?: ContentBlock[],
-    resumeFromRunId?: string
+    resumeFromRunId?: string,
+    resumeGoalId?: string
   ): Promise<void> {
     const traceId = generateTraceId();
     return runWithLogContext({ sessionId: session.id, traceId }, async () => {
@@ -848,10 +1186,11 @@ export class SessionManager {
           : 'none'
       );
 
-      // Ensure sandbox is initialized for this workspace
-      await this.ensureSandboxInitialized(session);
-
       try {
+        // Keep initialization inside the guarded section so a failed resume cannot
+        // leave a durably claimed goal in the executing state.
+        await this.ensureSandboxInitialized(session);
+
         // Use provided content blocks or fall back to simple text
         let messageContent: ContentBlock[] =
           content && content.length > 0 ? content : [{ type: 'text', text: prompt } as TextContent];
@@ -916,111 +1255,124 @@ export class SessionManager {
           ? `${workflowPrefix}\n\n${enhancedPrompt}`
           : enhancedPrompt;
 
-        const run = this.startRun({
-          session,
-          userMessageId: userMessage.id,
-          prompt: workflowPrompt,
-          taskKind,
-          resumeFromRunId,
-        });
-        if (run) {
-          this.updateRun(run.id, { phase: 'agent_running' });
-          this.updateRunWorkflow(run.id, { workflowPhase: 'execute' });
-        }
+        if (session.agentMode === 'goal') {
+          await this.runGoalAgentTask({
+            session,
+            objective: enhancedPrompt,
+            workflowPrompt,
+            messagesForContext,
+            taskKind,
+            userMessageId: userMessage.id,
+            resumeFromRunId,
+            resumeGoalId,
+          });
+        } else {
+          const run = this.startRun({
+            session,
+            userMessageId: userMessage.id,
+            prompt: workflowPrompt,
+            taskKind,
+            resumeFromRunId,
+          });
+          if (run) {
+            this.updateRun(run.id, { phase: 'agent_running' });
+            this.updateRunWorkflow(run.id, { workflowPhase: 'execute' });
+          }
 
-        try {
-          // Run the agent
-          await this.runAgentTask(session, workflowPrompt, messagesForContext, taskKind);
+          try {
+            // Run the agent
+            await this.runAgentTask(session, workflowPrompt, messagesForContext, taskKind);
 
-          if (run && taskKind === 'cad') {
-            this.updateRunWorkflow(run.id, { workflowPhase: 'verify' });
-            let cadEvaluation = evaluateCadWorkflow({
-              traceSteps: this.getTraceSteps(session.id),
-              messages: this.getMessages(session.id),
-            });
-
-            if (!cadEvaluation.passed && workflowPolicy.maxRepairAttempts > 0) {
-              this.updateRunWorkflow(run.id, {
-                workflowPhase: 'repair',
-                workflowAttempt: 1,
-                workflowSummary: cadEvaluation,
-              });
-              await this.runAgentTask(
-                session,
-                `${workflowPrefix}\n\n${cadEvaluation.repairPrompt}`,
-                this.getMessages(session.id),
-                taskKind
-              );
-              cadEvaluation = evaluateCadWorkflow({
+            if (run && taskKind === 'cad') {
+              this.updateRunWorkflow(run.id, { workflowPhase: 'verify' });
+              let cadEvaluation = evaluateCadWorkflow({
                 traceSteps: this.getTraceSteps(session.id),
                 messages: this.getMessages(session.id),
               });
-            }
 
-            this.updateRunWorkflow(run.id, {
-              workflowPhase: cadEvaluation.passed ? 'complete' : 'verify',
-              workflowSummary: cadEvaluation,
-            });
-          }
-
-          const artifactTarget = await this.resolveArtifactValidationTarget(workflowPrompt);
-          if (artifactTarget && session.cwd) {
-            if (run) this.updateRunWorkflow(run.id, { workflowPhase: 'verify' });
-            const artifactResult = await runArtifactValidationWithRepair({
-              workspacePath: session.cwd,
-              skillRoot: artifactTarget.skillRoot,
-              contract: artifactTarget.contract,
-              repair: async (repairPrompt, attempt, validationReport) => {
-                if (run) {
-                  this.updateRunWorkflow(run.id, {
-                    workflowPhase: 'repair',
-                    workflowAttempt: attempt,
-                    workflowSummary: { artifactValidation: validationReport },
-                  });
-                }
+              if (!cadEvaluation.passed && workflowPolicy.maxRepairAttempts > 0) {
+                this.updateRunWorkflow(run.id, {
+                  workflowPhase: 'repair',
+                  workflowAttempt: 1,
+                  workflowSummary: cadEvaluation,
+                });
                 await this.runAgentTask(
                   session,
-                  repairPrompt,
+                  `${workflowPrefix}\n\n${cadEvaluation.repairPrompt}`,
                   this.getMessages(session.id),
                   taskKind
                 );
-              },
-            });
-            if (run) {
+                cadEvaluation = evaluateCadWorkflow({
+                  traceSteps: this.getTraceSteps(session.id),
+                  messages: this.getMessages(session.id),
+                });
+              }
+
               this.updateRunWorkflow(run.id, {
-                workflowPhase: artifactResult.report.passed ? 'complete' : 'verify',
-                workflowAttempt: artifactResult.repairAttempts,
-                workflowSummary: { artifactValidation: artifactResult.report },
+                workflowPhase: cadEvaluation.passed ? 'complete' : 'verify',
+                workflowSummary: cadEvaluation,
               });
             }
-            if (!artifactResult.report.passed) {
-              throw new Error(
-                `artifact_validation_failed: ${artifactResult.report.errors.slice(0, 8).join(' | ')}`
-              );
-            }
-          }
 
-          if (run) {
-            const current = this.runStore?.get(run.id);
-            if (current && current.status !== 'cancelled') {
-              this.runStore?.complete(run.id);
-              this.emitRunUpdate(this.runStore?.get(run.id));
+            const artifactTarget = await this.resolveArtifactValidationTarget(workflowPrompt);
+            if (artifactTarget && session.cwd) {
+              if (run) this.updateRunWorkflow(run.id, { workflowPhase: 'verify' });
+              const artifactResult = await runArtifactValidationWithRepair({
+                workspacePath: session.cwd,
+                skillRoot: artifactTarget.skillRoot,
+                contract: artifactTarget.contract,
+                repair: async (repairPrompt, attempt, validationReport) => {
+                  if (run) {
+                    this.updateRunWorkflow(run.id, {
+                      workflowPhase: 'repair',
+                      workflowAttempt: attempt,
+                      workflowSummary: { artifactValidation: validationReport },
+                    });
+                  }
+                  await this.runAgentTask(
+                    session,
+                    repairPrompt,
+                    this.getMessages(session.id),
+                    taskKind
+                  );
+                },
+              });
+              if (run) {
+                this.updateRunWorkflow(run.id, {
+                  workflowPhase: artifactResult.report.passed ? 'complete' : 'verify',
+                  workflowAttempt: artifactResult.repairAttempts,
+                  workflowSummary: { artifactValidation: artifactResult.report },
+                });
+              }
+              if (!artifactResult.report.passed) {
+                throw new Error(
+                  `artifact_validation_failed: ${artifactResult.report.errors.slice(0, 8).join(' | ')}`
+                );
+              }
             }
-            this.saveRunSnapshot(session.id, run.id);
-          }
-        } catch (error) {
-          if (run) {
-            const current = this.runStore?.get(run.id);
-            if (current?.status === 'cancelled') {
-              this.emitRunUpdate(current);
-            } else {
-              const failure = classifyAgentFailure(error);
-              this.runStore?.fail(run.id, failure);
-              this.emitRunUpdate(this.runStore?.get(run.id));
+
+            if (run) {
+              const current = this.runStore?.get(run.id);
+              if (current && current.status !== 'cancelled') {
+                this.runStore?.complete(run.id);
+                this.emitRunUpdate(this.runStore?.get(run.id));
+              }
+              this.saveRunSnapshot(session.id, run.id);
             }
-            this.saveRunSnapshot(session.id, run.id);
+          } catch (error) {
+            if (run) {
+              const current = this.runStore?.get(run.id);
+              if (current?.status === 'cancelled') {
+                this.emitRunUpdate(current);
+              } else {
+                const failure = classifyAgentFailure(error);
+                this.runStore?.fail(run.id, failure);
+                this.emitRunUpdate(this.runStore?.get(run.id));
+              }
+              this.saveRunSnapshot(session.id, run.id);
+            }
+            throw error;
           }
-          throw error;
         }
 
         if (this.extensionManager) {
@@ -1043,6 +1395,26 @@ export class SessionManager {
       } catch (error) {
         logCtxError('[SessionManager] Error processing prompt:', error);
         const errorText = error instanceof Error ? error.message : 'Unknown error';
+        if (resumeGoalId && this.runStore) {
+          const resumedGoal = this.runStore.getGoal(resumeGoalId);
+          if (
+            resumedGoal &&
+            ['active', 'planning', 'executing', 'verifying', 'repairing'].includes(
+              resumedGoal.status
+            )
+          ) {
+            const failure = classifyAgentFailure(error);
+            this.runStore.addGoalEvent(resumeGoalId, 'goal_resume_failed', {
+              category: failure.category,
+              retryable: failure.retryable,
+              message: failure.message,
+            });
+            this.runStore.transitionGoal(resumeGoalId, 'blocked', {
+              phase: 'repair',
+              currentAction: `恢复初始化失败，进度已保存：${failure.message}`,
+            });
+          }
+        }
         const alreadyReportedToUser = Boolean(
           error &&
           typeof error === 'object' &&
@@ -1164,10 +1536,11 @@ export class SessionManager {
     session: Session,
     prompt: string,
     content?: ContentBlock[],
-    resumeFromRunId?: string
+    resumeFromRunId?: string,
+    resumeGoalId?: string
   ): void {
     const queue = this.promptQueues.get(session.id) || [];
-    queue.push({ prompt, content, resumeFromRunId });
+    queue.push({ prompt, content, resumeFromRunId, resumeGoalId });
     this.promptQueues.set(session.id, queue);
 
     if (!this.activeSessions.has(session.id)) {
@@ -1213,7 +1586,13 @@ export class SessionManager {
             return; // finally handles cleanup
           }
 
-          await this.processPrompt(latestSession, item.prompt, item.content, item.resumeFromRunId);
+          await this.processPrompt(
+            latestSession,
+            item.prompt,
+            item.content,
+            item.resumeFromRunId,
+            item.resumeGoalId
+          );
 
           if (controller.signal.aborted) return; // finally handles cleanup
         }
@@ -1259,6 +1638,12 @@ export class SessionManager {
     log('[SessionManager] Stopping session:', sessionId);
     this.titleGenerationTokens.delete(sessionId);
     const cancelledRun = this.runStore?.cancelActiveBySession(sessionId);
+    const activeGoal = this.runStore?.getActiveGoalBySession(sessionId);
+    if (activeGoal && activeGoal.status !== 'cancelled') {
+      this.runStore?.transitionGoal(activeGoal.id, 'cancelled', {
+        currentAction: '用户停止会话，目标已取消',
+      });
+    }
     this.emitRunUpdate(cancelledRun);
     if (cancelledRun) {
       this.saveRunSnapshot(sessionId, cancelledRun.id);
@@ -1288,6 +1673,7 @@ export class SessionManager {
     prompt: string;
     taskKind?: TaskKind;
     resumeFromRunId?: string;
+    goalId?: string;
   }): AgentRunRow | undefined {
     if (!this.runStore) return undefined;
     const startInput = {
@@ -1296,6 +1682,7 @@ export class SessionManager {
       prompt: input.prompt,
       model: input.session.model,
       taskKind: input.taskKind,
+      goalId: input.goalId,
     };
     const run = input.resumeFromRunId
       ? this.runStore.startLinkedAttempt(input.resumeFromRunId, startInput)
@@ -1698,6 +2085,15 @@ export class SessionManager {
         return undefined;
       }
     };
+    const parseToolProvenance = (value: string | null): TraceStep['toolProvenance'] | undefined => {
+      if (!value) return undefined;
+      try {
+        const parsed = JSON.parse(value) as TraceStep['toolProvenance'];
+        return typeof parsed?.trustedBuiltin === 'boolean' ? parsed : undefined;
+      } catch {
+        return undefined;
+      }
+    };
     return rows.map((row) => ({
       id: row.id,
       type: row.type as TraceStep['type'],
@@ -1707,6 +2103,7 @@ export class SessionManager {
       toolName: row.tool_name || undefined,
       toolInput: parseToolInput(row.tool_input),
       toolOutput: row.tool_output || undefined,
+      toolProvenance: parseToolProvenance(row.tool_provenance),
       isError: row.is_error === 1 ? true : undefined,
       timestamp: row.timestamp,
       duration: row.duration ?? undefined,
@@ -1792,6 +2189,7 @@ export class SessionManager {
       tool_name: step.toolName ?? null,
       tool_input: step.toolInput ? JSON.stringify(step.toolInput) : null,
       tool_output: step.toolOutput ?? null,
+      tool_provenance: step.toolProvenance ? JSON.stringify(step.toolProvenance) : null,
       is_error: step.isError ? 1 : null,
       timestamp: step.timestamp,
       duration: step.duration ?? null,
@@ -1809,6 +2207,11 @@ export class SessionManager {
       rowUpdates.tool_input = updates.toolInput ? JSON.stringify(updates.toolInput) : null;
     }
     if (updates.toolOutput !== undefined) rowUpdates.tool_output = updates.toolOutput;
+    if (updates.toolProvenance !== undefined) {
+      rowUpdates.tool_provenance = updates.toolProvenance
+        ? JSON.stringify(updates.toolProvenance)
+        : null;
+    }
     if (updates.isError !== undefined) rowUpdates.is_error = updates.isError ? 1 : 0;
     if (updates.timestamp !== undefined) rowUpdates.timestamp = updates.timestamp;
     if (updates.duration !== undefined) rowUpdates.duration = updates.duration;

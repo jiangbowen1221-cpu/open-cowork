@@ -114,7 +114,6 @@ export const API_PROVIDER_PRESETS: SharedProviderPresets = {
       { id: 'MiniMax-M2.7', name: 'MiniMax-M2.7' },
       { id: 'MiniMax-M2.5', name: 'MiniMax-M2.5' },
       { id: 'qwen-max', name: 'qwen-max' },
-      { id: 'grok-code-fast-1', name: 'grok-code-fast-1' },
       { id: 'mistral-large-latest', name: 'mistral-large-latest' },
     ],
     keyPlaceholder: 'sk-xxx',

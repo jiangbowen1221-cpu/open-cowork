@@ -20,6 +20,7 @@
 
 // Bootstrap logging - log as early as possible
 import { writeMCPLog } from './mcp-logger.js';
+import { buildGuiVisionAttestation } from './gui-vision-attestation.js';
 writeMCPLog('=== Module Loading Started ===', 'Bootstrap');
 
 import { Server } from '@modelcontextprotocol/sdk/server/index.js';
@@ -5825,40 +5826,33 @@ async function verifyGUIState(question: string, displayIndex?: number): Promise<
 
   const normalizedDisplayIndex = displayIndex ?? 0;
   const regionKey = toRegionKey(undefined);
-  const reusable = getReusableScreenshot(normalizedDisplayIndex, regionKey);
+  const screenshotPath = path.join(SCREENSHOTS_DIR, `gui_verify_${Date.now()}.png`);
+  await takeScreenshot(screenshotPath, displayIndex);
+  const imageBuffer = await fs.readFile(screenshotPath);
+  const capturedAt = Date.now();
+  const base64Image = imageBuffer.toString('base64');
 
-  let screenshotPath: string;
-  let base64Image: string;
-
-  if (reusable) {
-    screenshotPath = reusable.path;
-    base64Image = reusable.base64Image;
-    writeMCPLog(
-      `[verifyGUIState] Reusing recent screenshot captured ${Date.now() - reusable.capturedAt}ms ago: ${reusable.path}`,
-      'Screenshot Reuse'
-    );
-  } else {
-    screenshotPath = path.join(SCREENSHOTS_DIR, `gui_verify_${Date.now()}.png`);
-    await takeScreenshot(screenshotPath, displayIndex);
-    const imageBuffer = await fs.readFile(screenshotPath);
-    base64Image = imageBuffer.toString('base64');
-
-    const config = await getDisplayConfiguration();
-    const display =
-      config.displays.find((d) => d.index === normalizedDisplayIndex) || config.displays[0];
-    updateScreenshotCache({
-      displayIndex: normalizedDisplayIndex,
-      regionKey,
-      path: screenshotPath,
-      base64Image,
-      capturedAt: Date.now(),
-      displayInfo: {
-        width: display.width,
-        height: display.height,
-        scaleFactor: display.scaleFactor,
-      },
-    });
-  }
+  const config = await getDisplayConfiguration();
+  const display =
+    config.displays.find((d) => d.index === normalizedDisplayIndex) || config.displays[0];
+  updateScreenshotCache({
+    displayIndex: normalizedDisplayIndex,
+    regionKey,
+    path: screenshotPath,
+    base64Image,
+    capturedAt,
+    displayInfo: {
+      width: display.width,
+      height: display.height,
+      scaleFactor: display.scaleFactor,
+    },
+  });
+  const attestation = buildGuiVisionAttestation({
+    screenshotPath,
+    screenshotBytes: imageBuffer,
+    capturedAt,
+    displayIndex: normalizedDisplayIndex,
+  });
 
   const prompt = `Analyze this GUI screenshot and answer the following question:
 
@@ -5949,8 +5943,8 @@ Example:
     question,
     answer,
     operationSuccess,
-    screenshot_path: screenshotPath,
     displayIndex: normalizedDisplayIndex,
+    ...attestation,
   });
 }
 

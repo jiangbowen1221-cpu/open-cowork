@@ -448,7 +448,11 @@ export function useIPC() {
       title: string,
       promptOrContent: string | ContentBlock[],
       cwd?: string,
-      options?: { specializedSkillId?: string; specializedSkill?: Session['specializedSkill'] }
+      options?: {
+        specializedSkillId?: string;
+        specializedSkill?: Session['specializedSkill'];
+        agentMode?: NonNullable<Session['agentMode']>;
+      }
     ) => {
       setLoading(true);
       console.log('[useIPC] Starting session:', title);
@@ -486,6 +490,7 @@ export function useIPC() {
           ],
           memoryEnabled: true,
           mode: options?.specializedSkillId ? 'specialized' : 'general',
+          agentMode: options?.agentMode || 'chat',
           ...(options?.specializedSkill ? { specializedSkill: options.specializedSkill } : {}),
         };
 
@@ -532,6 +537,7 @@ export function useIPC() {
             cwd,
             content, // Send full content blocks including images
             specializedSkillId: options?.specializedSkillId,
+            agentMode: options?.agentMode,
           },
         });
         if (session) {

@@ -8,6 +8,10 @@ export type AgentFailureCategory =
   | 'mcp'
   | 'sandbox'
   | 'tool_runtime'
+  | 'command_not_found'
+  | 'invalid_arguments'
+  | 'file_conflict'
+  | 'model_format'
   | 'loop_guard'
   | 'cancelled'
   | 'unknown';
@@ -43,6 +47,41 @@ export function classifyAgentFailure(error: unknown): ClassifiedAgentFailure {
     retryable,
     raw,
   });
+
+  if (
+    text.includes('invalid structured json') ||
+    text.includes('invalid verifier verdict') ||
+    text.includes('invalid strategy response') ||
+    text.includes('model returned malformed')
+  ) {
+    return result('model_format', true);
+  }
+
+  if (
+    text.includes('enoent') ||
+    text.includes('command not found') ||
+    text.includes('is not recognized as an internal or external command')
+  ) {
+    return result('command_not_found', false);
+  }
+
+  if (
+    text.includes('invalid argument') ||
+    text.includes('unknown option') ||
+    text.includes('missing required argument') ||
+    text.includes('usage error')
+  ) {
+    return result('invalid_arguments', false);
+  }
+
+  if (
+    text.includes('patch conflict') ||
+    text.includes('file changed on disk') ||
+    text.includes('merge conflict') ||
+    text.includes('already exists and differs')
+  ) {
+    return result('file_conflict', false);
+  }
 
   if (
     /\b400\b/.test(text) ||
@@ -119,8 +158,8 @@ export function classifyAgentFailure(error: unknown): ClassifiedAgentFailure {
     text.includes('command failed') ||
     text.includes('spawn ')
   ) {
-    return result('tool_runtime', true);
+    return result('tool_runtime', false);
   }
 
-  return result('unknown', true);
+  return result('unknown', false);
 }

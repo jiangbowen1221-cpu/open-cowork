@@ -121,6 +121,26 @@ describe('ClaudeAgentRunner 驭马智能体 SDK integration', () => {
     expect(agentRunnerContent).not.toContain(": JSON.stringify(event.result || '');");
   });
 
+  it('keeps complete GUI verification metadata for goal startup evidence', () => {
+    expect(agentRunnerContent).toContain(
+      "event.toolName.includes('gui_verify_vision') ? 12_000 : 800"
+    );
+  });
+
+  it('restores trusted built-in tool provenance when MCP configuration is served from cache', () => {
+    expect(agentRunnerContent).toContain('trustedBuiltinToolNames: string[]');
+    expect(agentRunnerContent).toContain(
+      'for (const toolName of this._mcpServersCache.trustedBuiltinToolNames)'
+    );
+  });
+
+  it('revokes GUI trust when a later server definition overrides the reserved name', () => {
+    expect(agentRunnerContent).toContain('isTrustedBundledGuiServerDefinition');
+    expect(agentRunnerContent).toContain(
+      'trustedBuiltinToolNames.delete(BUNDLED_GUI_VERIFY_TOOL_NAME)'
+    );
+  });
+
   it('uses resolved model image capability instead of assuming all providers support images', () => {
     expect(agentRunnerContent).toContain(
       "const imageCapable = Array.isArray(piModel.input) && piModel.input.includes('image');"

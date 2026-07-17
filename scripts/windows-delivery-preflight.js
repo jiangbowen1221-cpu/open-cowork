@@ -7,6 +7,8 @@ const { execFileSync, spawnSync } = require('node:child_process');
 
 const PROJECT_ROOT = path.join(__dirname, '..');
 const RELEASE_DIR = path.join(PROJECT_ROOT, 'release');
+const PACKAGED_APP_ARCHIVE = path.join(RELEASE_DIR, 'win-unpacked', 'resources', 'app.asar');
+const PACKAGED_IDENTITY_AUDIT = path.join(__dirname, 'audit-packaged-app-identity.js');
 
 const EXPECTED_PACKAGE_PATTERNS = [
   {
@@ -15,7 +17,12 @@ const EXPECTED_PACKAGE_PATTERNS = [
     mustHavePrivateKey: false,
     mustHaveAdminLauncher: false,
     mustHaveNodeExe: false,
-    requiredEntries: [/一键安装-客户受控\.cmd$/, /install-customer\.ps1$/],
+    requiredEntries: [
+      /一键安装-客户受控\.cmd$/,
+      /install-customer\.ps1$/,
+      /THIRD-PARTY-NOTICES\.md$/,
+      /Apache-2\.0\.txt$/,
+    ],
   },
   {
     label: '内部自用安装包',
@@ -23,7 +30,12 @@ const EXPECTED_PACKAGE_PATTERNS = [
     mustHavePrivateKey: false,
     mustHaveAdminLauncher: false,
     mustHaveNodeExe: false,
-    requiredEntries: [/一键安装-内部自用\.cmd$/, /install-internal\.ps1$/],
+    requiredEntries: [
+      /一键安装-内部自用\.cmd$/,
+      /install-internal\.ps1$/,
+      /THIRD-PARTY-NOTICES\.md$/,
+      /Apache-2\.0\.txt$/,
+    ],
   },
   {
     label: '授权管理后台',
@@ -98,7 +110,9 @@ function inspectPackage(spec) {
     HasAdminLauncher:
       entries.some((entry) => /^双击打开授权管理后台\.cmd$/i.test(entry)) &&
       entries.some((entry) => /license-server[\\/]start-admin\.cmd/i.test(entry)),
-    HasNodeExe: entries.some((entry) => /resources[\\/]node[\\/]win32-x64[\\/]node\.exe/i.test(entry)),
+    HasNodeExe: entries.some((entry) =>
+      /resources[\\/]node[\\/]win32-x64[\\/]node\.exe/i.test(entry)
+    ),
     ExeEntries: entries.filter((entry) => /\.exe$/i.test(entry)).slice(0, 5),
   };
 }
@@ -186,6 +200,46 @@ function runInstalledAppSmokeTest(shortcuts) {
   };
 }
 
+function getInstalledSmokeProblems(installedSmoke) {
+  if (installedSmoke.Skipped) {
+    return [
+      `Installed desktop app smoke test was skipped: ${
+        installedSmoke.Reason || 'unknown reason'
+      }`,
+    ];
+  }
+  if (!installedSmoke.Passed) {
+    return [
+      'Installed desktop app smoke test failed. Check better-sqlite3 native module ABI or stale install directory.',
+    ];
+  }
+  return [];
+}
+
+function runPackagedAppIdentityAudit() {
+  if (!fs.existsSync(PACKAGED_APP_ARCHIVE)) {
+    return {
+      Passed: false,
+      Archive: PACKAGED_APP_ARCHIVE,
+      Error: 'release/win-unpacked/resources/app.asar not found',
+      Output: '',
+    };
+  }
+
+  const result = spawnSync(process.execPath, [PACKAGED_IDENTITY_AUDIT, PACKAGED_APP_ARCHIVE], {
+    encoding: 'utf8',
+    timeout: 30000,
+    windowsHide: true,
+  });
+  return {
+    Passed: result.status === 0,
+    Archive: PACKAGED_APP_ARCHIVE,
+    Status: result.status,
+    Error: result.error ? result.error.message : '',
+    Output: `${result.stdout || ''}${result.stderr || ''}`.trim().slice(-4000),
+  };
+}
+
 function validatePackageInspection(row) {
   const problems = [];
   if (!row.Exists) {
@@ -214,6 +268,7 @@ function main() {
   const shortcuts = findDesktopShortcuts();
   const staleShortcuts = shortcuts.filter(isStaleDesktopShortcut);
   const installedSmoke = runInstalledAppSmokeTest(shortcuts);
+  const packagedIdentityAudit = runPackagedAppIdentityAudit();
   const problems = packageRows.flatMap(validatePackageInspection);
 
   console.log('\n=== 阿拉丁智能系统交付自检 ===\n');
@@ -259,10 +314,19 @@ function main() {
       console.log(`Error: ${installedSmoke.Error}`);
     }
   }
-  if (!installedSmoke.Skipped && !installedSmoke.Passed) {
-    problems.push(
-      'Installed desktop app smoke test failed. Check better-sqlite3 native module ABI or stale install directory.'
-    );
+  problems.push(...getInstalledSmokeProblems(installedSmoke));
+
+  console.log('\n=== Packaged Application Identity Audit ===');
+  console.log(`Archive: ${packagedIdentityAudit.Archive}`);
+  console.log(`Passed: ${packagedIdentityAudit.Passed}`);
+  if (packagedIdentityAudit.Output) {
+    console.log(packagedIdentityAudit.Output);
+  }
+  if (packagedIdentityAudit.Error) {
+    console.log(`Error: ${packagedIdentityAudit.Error}`);
+  }
+  if (!packagedIdentityAudit.Passed) {
+    problems.push('Packaged application identity audit failed.');
   }
 
   if (problems.length === 0) {
@@ -287,5 +351,7 @@ module.exports = {
   findLatestPackage,
   inspectPackage,
   isStaleDesktopShortcut,
+  getInstalledSmokeProblems,
+  runPackagedAppIdentityAudit,
   runInstalledAppSmokeTest,
 };

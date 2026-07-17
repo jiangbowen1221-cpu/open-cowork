@@ -2803,6 +2803,26 @@ ipcMain.handle('runs.getLatestSnapshot', (_event, sessionId: string) => {
   return sessionManager.getLatestRunSnapshot(sessionId);
 });
 
+ipcMain.handle('goals.getLatest', (_event, sessionId: string) => {
+  if (!sessionManager) throw new Error('Session manager not initialized');
+  return sessionManager.getLatestGoal(sessionId);
+});
+
+ipcMain.handle('goals.pause', (_event, goalId: string) => {
+  if (!sessionManager) throw new Error('Session manager not initialized');
+  return sessionManager.pauseGoal(goalId);
+});
+
+ipcMain.handle('goals.resume', (_event, goalId: string) => {
+  if (!sessionManager) throw new Error('Session manager not initialized');
+  return sessionManager.resumeGoal(goalId);
+});
+
+ipcMain.handle('goals.cancel', (_event, goalId: string) => {
+  if (!sessionManager) throw new Error('Session manager not initialized');
+  return sessionManager.cancelGoal(goalId);
+});
+
 ipcMain.handle('knowledge.listBases', () => {
   if (!knowledgeService) throw new Error('Knowledge service not initialized');
   return knowledgeService.listKnowledgeBases();
@@ -3047,7 +3067,8 @@ async function handleClientEvent(event: ClientEvent): Promise<unknown> {
         event.payload.allowedTools,
         event.payload.content,
         event.payload.memoryEnabled,
-        event.payload.specializedSkillId
+        event.payload.specializedSkillId,
+        event.payload.agentMode
       );
 
     case 'session.continue':

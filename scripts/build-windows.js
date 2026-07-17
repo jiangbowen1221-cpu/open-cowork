@@ -66,7 +66,8 @@ function cleanInvalidElectronCache(electronCacheDir) {
     return;
   }
 
-  const zipFiles = fs.readdirSync(electronCacheDir)
+  const zipFiles = fs
+    .readdirSync(electronCacheDir)
     .filter((name) => /^electron-v.+-win32-.+\.zip$/i.test(name))
     .map((name) => path.join(electronCacheDir, name));
 
@@ -110,6 +111,27 @@ function ensureElectronNativeModules(env) {
   );
 }
 
+function restoreNodeNativeModules(env) {
+  const nodeEnv = { ...env };
+  delete nodeEnv.npm_config_runtime;
+  delete nodeEnv.npm_config_target;
+  delete nodeEnv.npm_config_disturl;
+  delete nodeEnv.NPM_CONFIG_RUNTIME;
+  delete nodeEnv.NPM_CONFIG_TARGET;
+  delete nodeEnv.NPM_CONFIG_DISTURL;
+
+  runChecked(
+    resolveNpmCommand(),
+    ['rebuild', 'better-sqlite3'],
+    {
+      cwd: PROJECT_ROOT,
+      env: nodeEnv,
+      shell: process.platform === 'win32',
+    },
+    'Restoring native modules for the Node test runtime'
+  );
+}
+
 function ensureLicenseKeypair(env) {
   runChecked(
     resolveNpmCommand(),
@@ -131,9 +153,9 @@ function findPackagedWindowsExe(appOutDir) {
   const entries = fs.readdirSync(appOutDir, { withFileTypes: true });
   const exe = entries.find((entry) => {
     return (
-      entry.isFile()
-      && entry.name.toLowerCase().endsWith('.exe')
-      && !entry.name.toLowerCase().startsWith('uninstall ')
+      entry.isFile() &&
+      entry.name.toLowerCase().endsWith('.exe') &&
+      !entry.name.toLowerCase().startsWith('uninstall ')
     );
   });
 
@@ -230,12 +252,12 @@ function main() {
   });
 
   child.on('exit', (code, signal) => {
-    if (signal) {
-      console.error(`[build:win] Build terminated by signal: ${signal}`);
-      process.exit(1);
-    }
-    if (code === 0) {
-      try {
+    let exitCode = code ?? 1;
+    try {
+      if (signal) {
+        console.error(`[build:win] Build terminated by signal: ${signal}`);
+        exitCode = 1;
+      } else if (code === 0) {
         verifyPackagedSmokeTest(env);
         const copiedPaths = writeLegacyCleanupArtifacts({
           projectRoot: PROJECT_ROOT,
@@ -244,12 +266,19 @@ function main() {
         copiedPaths.forEach((copiedPath) => {
           console.log('[build:win] Added legacy cleanup helper:', copiedPath);
         });
+      }
+    } catch (error) {
+      console.error('[build:win] Failed to finalize Windows build:', error.message);
+      exitCode = 1;
+    } finally {
+      try {
+        restoreNodeNativeModules(env);
       } catch (error) {
-        console.error('[build:win] Failed to write legacy cleanup helpers:', error.message);
-        process.exit(1);
+        console.error('[build:win] Failed to restore Node native modules:', error.message);
+        exitCode = 1;
       }
     }
-    process.exit(code ?? 1);
+    process.exit(exitCode);
   });
 
   child.on('error', (error) => {

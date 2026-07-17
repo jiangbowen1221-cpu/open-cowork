@@ -36,6 +36,18 @@ function copyFileRequired(source, target) {
   fs.copyFileSync(source, target);
 }
 
+function copyThirdPartyNotices(targetDir) {
+  const files = [
+    ['THIRD-PARTY-NOTICES.md', 'THIRD-PARTY-NOTICES.md'],
+    [path.join('third-party-licenses', 'Apache-2.0.txt'), 'Apache-2.0.txt'],
+  ];
+  return files.map(([source, target]) => {
+    const targetPath = path.join(targetDir, target);
+    copyFileRequired(path.join(PROJECT_ROOT, source), targetPath);
+    return targetPath;
+  });
+}
+
 function copyLicenseServerFiles(targetDir) {
   const files = ['.env.example', 'README.md', 'server.js', 'start-admin.cmd', 'start-admin.js'];
   ensureDir(targetDir);
@@ -220,7 +232,12 @@ async function packageApp(variant) {
     path.join(baseDir, '阿拉丁智能系统-旧版本清理.ps1')
   );
   writeFile(path.join(baseDir, readmeName), appReadme(variant));
-  fs.writeFileSync(path.join(baseDir, installCmdName), appInstallCmd(variant, exeName, installPs1Name), 'ascii');
+  copyThirdPartyNotices(baseDir);
+  fs.writeFileSync(
+    path.join(baseDir, installCmdName),
+    appInstallCmd(variant, exeName, installPs1Name),
+    'ascii'
+  );
   writeUtf8BomFile(path.join(baseDir, installPs1Name), appInstallPs1(variant, exeName));
 
   await zipDirectory(baseDir, zipPath);
@@ -369,8 +386,17 @@ async function packageLicenseAdmin() {
   copyLicenseServerFiles(path.join(baseDir, 'license-server'));
   console.log('[package:windows] copying license keypair...');
   copyFileRequired(
-    path.join(RELEASE_DIR, 'license-admin-keys-current', 'yuma-license-private-key-DO-NOT-SHARE.pem'),
-    path.join(baseDir, 'release', 'license-admin-keys-current', 'yuma-license-private-key-DO-NOT-SHARE.pem')
+    path.join(
+      RELEASE_DIR,
+      'license-admin-keys-current',
+      'yuma-license-private-key-DO-NOT-SHARE.pem'
+    ),
+    path.join(
+      baseDir,
+      'release',
+      'license-admin-keys-current',
+      'yuma-license-private-key-DO-NOT-SHARE.pem'
+    )
   );
   copyFileRequired(
     path.join(RELEASE_DIR, 'license-admin-keys-current', 'yuma-license-public-key.pem'),
@@ -383,14 +409,22 @@ async function packageLicenseAdmin() {
   );
   if (
     !fs.existsSync(
-      path.join(baseDir, 'release', 'license-admin-keys-current', 'yuma-license-private-key-DO-NOT-SHARE.pem')
+      path.join(
+        baseDir,
+        'release',
+        'license-admin-keys-current',
+        'yuma-license-private-key-DO-NOT-SHARE.pem'
+      )
     )
   ) {
     throw new Error('Required private key missing: yuma-license-private-key-DO-NOT-SHARE.pem');
   }
   fs.writeFileSync(path.join(baseDir, '双击打开授权管理后台.cmd'), adminRootLauncherCmd(), 'ascii');
   writeUtf8BomFile(path.join(baseDir, '授权后台使用说明-先读我.txt'), adminQuickStartReadme());
-  writeUtf8BomFile(path.join(baseDir, '线上部署说明-公网授权服务.txt'), adminOnlineDeploymentReadme());
+  writeUtf8BomFile(
+    path.join(baseDir, '线上部署说明-公网授权服务.txt'),
+    adminOnlineDeploymentReadme()
+  );
   writeUtf8BomFile(path.join(baseDir, 'README-授权管理员必读.txt'), adminReadme());
 
   console.log(`[package:windows] compressing license admin package: ${zipPath}`);
@@ -409,7 +443,9 @@ async function main() {
     await packageLicenseAdmin();
     return;
   }
-  throw new Error('Usage: node scripts/package-windows-delivery.js <app customer|app internal|admin>');
+  throw new Error(
+    'Usage: node scripts/package-windows-delivery.js <app customer|app internal|admin>'
+  );
 }
 
 if (require.main === module) {
@@ -420,6 +456,7 @@ if (require.main === module) {
 }
 
 module.exports = {
+  copyThirdPartyNotices,
   appInstallCmd,
   appInstallPs1,
   adminRootLauncherCmd,

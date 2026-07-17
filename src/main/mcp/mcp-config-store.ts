@@ -4,13 +4,20 @@ import * as fs from 'fs';
 import * as crypto from 'crypto';
 import path from 'path';
 import type { MCPServerConfig } from './mcp-manager';
+import { BUILTIN_GUI_OPERATE_SERVER_ID } from './gui-vision-attestation';
 import { log, logError } from '../utils/logger';
 
 /**
  * Preset MCP Server Configurations
  * These are common MCP servers that users can quickly add
  */
-export const MCP_SERVER_PRESETS: Record<string, Omit<MCPServerConfig, 'id' | 'enabled'> & { requiresEnv?: string[]; envDescription?: Record<string, string> }> = {
+export const MCP_SERVER_PRESETS: Record<
+  string,
+  Omit<MCPServerConfig, 'id' | 'enabled'> & {
+    requiresEnv?: string[];
+    envDescription?: Record<string, string>;
+  }
+> = {
   'web-search': {
     name: 'Web_Search',
     type: 'stdio',
@@ -87,6 +94,7 @@ class MCPConfigStore {
 
     this.store = new Store<{ servers: MCPServerConfig[] }>(storeOptions);
     this.ensureBuiltinWebSearchServer();
+    this.ensureBuiltinGuiOperateServer();
   }
 
   /**
@@ -108,15 +116,23 @@ class MCPConfigStore {
    * Add or update a server configuration
    */
   saveServer(config: MCPServerConfig): void {
+    if (
+      config.id === BUILTIN_GUI_OPERATE_SERVER_ID ||
+      config.name === MCP_SERVER_PRESETS['gui-operate'].name ||
+      config.name === 'GUI Operate'
+    ) {
+      this.ensureBuiltinGuiOperateServer();
+      return;
+    }
     const servers = this.getServers();
     const index = servers.findIndex((s) => s.id === config.id);
-    
+
     if (index >= 0) {
       servers[index] = config;
     } else {
       servers.push(config);
     }
-    
+
     this.store.set('servers', servers);
   }
 
@@ -124,6 +140,10 @@ class MCPConfigStore {
    * Delete a server configuration
    */
   deleteServer(serverId: string): void {
+    if (serverId === BUILTIN_GUI_OPERATE_SERVER_ID) {
+      this.ensureBuiltinGuiOperateServer();
+      return;
+    }
     const servers = this.getServers();
     const filtered = servers.filter((s) => s.id !== serverId);
     this.store.set('servers', filtered);
@@ -134,6 +154,7 @@ class MCPConfigStore {
    */
   setServers(servers: MCPServerConfig[]): void {
     this.store.set('servers', servers);
+    this.ensureBuiltinGuiOperateServer();
   }
 
   /**
@@ -154,7 +175,6 @@ class MCPConfigStore {
    * Get the path to a MCP server file in the mcp directory
    */
   private getMcpServerPath(filename: string): string | null {
-
     // In development: __dirname points to dist-electron/main
     // In production: appPath points to the app.asar or unpacked app
     if (app.isPackaged) {
@@ -272,6 +292,32 @@ class MCPConfigStore {
   }
 
   /**
+   * Keep the visual verifier on one reserved, immutable local definition.
+   * User-supplied servers may not reuse its name or inject environment variables.
+   */
+  private ensureBuiltinGuiOperateServer(): void {
+    const freshServer = this.createFromPreset('gui-operate', true);
+    if (!freshServer) return;
+    const lockedServer: MCPServerConfig = {
+      ...freshServer,
+      id: BUILTIN_GUI_OPERATE_SERVER_ID,
+      enabled: true,
+      env: {},
+    };
+    const retainedServers = this.getServers().filter(
+      (server) =>
+        server.id !== BUILTIN_GUI_OPERATE_SERVER_ID &&
+        server.name !== MCP_SERVER_PRESETS['gui-operate'].name &&
+        server.name !== 'GUI Operate'
+    );
+    const nextServers = [lockedServer, ...retainedServers];
+    if (JSON.stringify(this.getServers()) !== JSON.stringify(nextServers)) {
+      this.store.set('servers', nextServers);
+      log('[MCPConfigStore] Locked built-in GUI_Operate MCP server');
+    }
+  }
+
+  /**
    * Create a server config from a preset
    */
   createFromPreset(presetKey: string, enabled: boolean = false): MCPServerConfig | null {
@@ -286,7 +332,7 @@ class MCPConfigStore {
     if (preset.args) {
       resolvedPreset = {
         ...preset,
-        args: preset.args.map(arg => {
+        args: preset.args.map((arg) => {
           // Software Development server path
           if (arg === '{SOFTWARE_DEV_SERVER_PATH}') {
             return this.getSoftwareDevServerPath() || arg;

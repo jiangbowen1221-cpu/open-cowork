@@ -1,10 +1,18 @@
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it } from 'vitest';
 import { createRequire } from 'node:module';
 import fs from 'node:fs';
 import path from 'node:path';
 
 const scriptPath = path.resolve(process.cwd(), 'scripts/build-windows.js');
 const require = createRequire(import.meta.url);
+const tempDirs: string[] = [];
+
+afterEach(() => {
+  while (tempDirs.length > 0) {
+    const dir = tempDirs.pop();
+    if (dir) fs.rmSync(dir, { recursive: true, force: true });
+  }
+});
 
 describe('build-windows helper', () => {
   it('exits early on non-Windows hosts to avoid misleading runs', () => {
@@ -50,6 +58,25 @@ describe('build-windows helper', () => {
     expect(deliverySource).not.toContain('阿拉丁智能系统-旧版本清理.cmd" -RemoveAppData');
     expect(deliverySource).toContain('Customer build must not contain yuma-license-disabled.flag');
     expect(deliverySource).toContain('Internal build must contain yuma-license-disabled.flag');
+  });
+
+  it('copies the third-party notice and the complete Apache license into app deliveries', () => {
+    const { copyThirdPartyNotices } = require('../scripts/package-windows-delivery.js');
+    const targetDir = fs.mkdtempSync(path.join(process.cwd(), '.tmp-third-party-notices-'));
+    tempDirs.push(targetDir);
+
+    const copied = copyThirdPartyNotices(targetDir);
+
+    expect(copied.map((entry: string) => path.basename(entry))).toEqual([
+      'THIRD-PARTY-NOTICES.md',
+      'Apache-2.0.txt',
+    ]);
+    expect(fs.readFileSync(path.join(targetDir, 'THIRD-PARTY-NOTICES.md'), 'utf8')).toContain(
+      'Grok Build source reference'
+    );
+    expect(fs.readFileSync(path.join(targetDir, 'Apache-2.0.txt'), 'utf8')).toContain(
+      'Apache License'
+    );
   });
 
   it('packages the graphical license admin console as a self-contained private zip', () => {

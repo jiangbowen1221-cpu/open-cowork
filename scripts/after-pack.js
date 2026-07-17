@@ -12,6 +12,7 @@
 
 const fs = require('fs');
 const path = require('path');
+const { spawnSync } = require('child_process');
 
 /**
  * Map electron-builder arch names to koffi directory names.
@@ -87,10 +88,47 @@ function writeBundledLicenseServerConfig(resourcesDir) {
   console.log(`  ✓ customer build: wrote online license server URL to ${configPath}`);
 }
 
+function copyBundledNpmRuntime(projectRoot, resourcesDir, platform, archName) {
+  const platformRoot =
+    platform === 'win32'
+      ? path.join(projectRoot, 'resources', 'node', `win32-${archName}`)
+      : path.join(
+          projectRoot,
+          'resources',
+          'node',
+          `${platform === 'darwin' ? 'darwin' : 'linux'}-${archName}`
+        );
+  const relativeNpmPath =
+    platform === 'win32'
+      ? path.join('node_modules', 'npm')
+      : path.join('lib', 'node_modules', 'npm');
+  const source = path.join(platformRoot, relativeNpmPath);
+  if (!fs.existsSync(source)) {
+    throw new Error(`Bundled npm runtime is missing: ${source}`);
+  }
+  const destination = path.join(resourcesDir, 'node', relativeNpmPath);
+  fs.rmSync(destination, { recursive: true, force: true });
+  fs.mkdirSync(path.dirname(destination), { recursive: true });
+  if (process.platform === 'win32') {
+    const result = spawnSync(
+      'robocopy.exe',
+      [source, destination, '/E', '/COPY:DAT', '/DCOPY:DAT', '/R:2', '/W:1', '/NFL', '/NDL', '/NJH', '/NJS', '/NP'],
+      { encoding: 'utf8', windowsHide: true }
+    );
+    // Robocopy uses 0-7 for successful/no-op copy outcomes and >=8 for failure.
+    if (result.error || result.status === null || result.status >= 8) {
+      throw result.error || new Error(`Robocopy failed with code ${result.status}: ${result.stderr || result.stdout}`);
+    }
+  } else {
+    fs.cpSync(source, destination, { recursive: true, force: true });
+  }
+  console.log(`  Bundled npm runtime copied with nested dependencies: ${destination}`);
+}
+
 /**
  * @param {import('electron-builder').AfterPackContext} context
  */
-module.exports = async function afterPack(context) {
+async function afterPack(context) {
   const { appOutDir, electronPlatformName, arch } = context;
   // electron-builder arch: 0=ia32, 1=x64, 3=arm64
   const archName = arch === 3 ? 'arm64' : arch === 1 ? 'x64' : 'ia32';
@@ -118,6 +156,7 @@ module.exports = async function afterPack(context) {
     console.log(`  ✓ internal build: wrote license bypass marker ${markerPath}`);
   }
   writeBundledLicenseServerConfig(resourcesDir);
+  copyBundledNpmRuntime(path.join(__dirname, '..'), resourcesDir, platform, archName);
 
   const appAsarUnpacked = path.join(resourcesDir, 'app.asar.unpacked');
   // For files inside asar, electron-builder may also have app/ or node_modules/
@@ -230,4 +269,7 @@ module.exports = async function afterPack(context) {
   }
 
   console.log(`✅ after-pack cleanup complete for ${platform}-${archName}\n`);
-};
+}
+
+module.exports = afterPack;
+module.exports.copyBundledNpmRuntime = copyBundledNpmRuntime;

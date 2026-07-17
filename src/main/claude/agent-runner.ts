@@ -30,6 +30,10 @@ import { PathResolver } from '../sandbox/path-resolver';
 import { MCPManager } from '../mcp/mcp-manager';
 import { mcpConfigStore } from '../mcp/mcp-config-store';
 import {
+  BUNDLED_GUI_VERIFY_TOOL_NAME,
+  isTrustedBundledGuiServerDefinition,
+} from '../mcp/gui-vision-attestation';
+import {
   log,
   logWarn,
   logError,
@@ -57,6 +61,7 @@ import { normalizeOpenAICompatibleBaseUrl } from '../config/auth-utils';
 import {
   buildTerminalErrorEmissionDetails,
   buildTerminalErrorMessage,
+  collectFinalToolTraceInputs,
   resolveAbortDisposition,
   resolveAssistantStreamErrorText,
   resolveMessageEndPayload,
@@ -576,7 +581,11 @@ export class ClaudeAgentRunner {
   private static readonly MAX_CACHED_SESSIONS = 50;
 
   // Per-instance caches — invalidated when the underlying config changes.
-  private _mcpServersCache: { fingerprint: string; servers: Record<string, unknown> } | null = null;
+  private _mcpServersCache: {
+    fingerprint: string;
+    servers: Record<string, unknown>;
+    trustedBuiltinToolNames: string[];
+  } | null = null;
   private _skillsSetupDone = false;
 
   /**
@@ -1965,6 +1974,7 @@ ${hints.join('\n')}
       // Build MCP servers configuration for SDK
       // IMPORTANT: SDK uses tool names in format: mcp__<ServerKey>__<toolName>
       const mcpServers: Record<string, unknown> = {};
+      const trustedBuiltinToolNames = new Set<string>();
       if (this.mcpManager) {
         const serverStatuses = this.mcpManager.getServerStatus();
         const connectedServers = serverStatuses.filter((s) => s.connected);
@@ -1992,11 +2002,15 @@ ${hints.join('\n')}
         const mcpFingerprint = JSON.stringify(allConfigs) + String(imageCapable);
         if (this._mcpServersCache?.fingerprint === mcpFingerprint) {
           Object.assign(mcpServers, this._mcpServersCache.servers);
+          for (const toolName of this._mcpServersCache.trustedBuiltinToolNames) {
+            trustedBuiltinToolNames.add(toolName);
+          }
           log('[ClaudeAgentRunner] MCP servers config reused from cache');
         } else {
           // Use the module-level memoized helper — no more per-query fs.existsSync calls.
           const bundledNodePaths = getBundledNodePaths();
           const bundledNpx = bundledNodePaths?.npx ?? null;
+          const trustedGuiPreset = mcpConfigStore.createFromPreset('gui-operate', true);
 
           for (const config of allConfigs) {
             try {
@@ -2062,6 +2076,23 @@ ${hints.join('\n')}
                   args: resolvedArgs,
                   env: serverEnv,
                 };
+                if (config.name === 'GUI_Operate') {
+                  const trustedDefinition = Boolean(
+                    trustedGuiPreset?.args &&
+                    isTrustedBundledGuiServerDefinition({
+                      config,
+                      resolvedArgs,
+                      trustedArgs: trustedGuiPreset.args,
+                    })
+                  );
+                  if (trustedDefinition) {
+                    trustedBuiltinToolNames.add(BUNDLED_GUI_VERIFY_TOOL_NAME);
+                  } else {
+                    // A later duplicate key replaces the effective server, so its
+                    // tool can no longer inherit trust from an earlier definition.
+                    trustedBuiltinToolNames.delete(BUNDLED_GUI_VERIFY_TOOL_NAME);
+                  }
+                }
                 log(`[ClaudeAgentRunner] Added STDIO MCP server: ${serverKey}`);
                 log(`[ClaudeAgentRunner]   Command: ${command} ${resolvedArgs.join(' ')}`);
                 log(`[ClaudeAgentRunner]   Tools will be named: mcp__${serverKey}__<toolName>`);
@@ -2083,7 +2114,11 @@ ${hints.join('\n')}
           }
 
           // Store in cache for subsequent queries
-          this._mcpServersCache = { fingerprint: mcpFingerprint, servers: { ...mcpServers } };
+          this._mcpServersCache = {
+            fingerprint: mcpFingerprint,
+            servers: { ...mcpServers },
+            trustedBuiltinToolNames: [...trustedBuiltinToolNames],
+          };
         }
 
         const mcpServersSummary = Object.entries(mcpServers).map(([name, serverConfig]) => {
@@ -2631,6 +2666,15 @@ This is an isolated sandbox environment. Use ${VIRTUAL_WORKSPACE_PATH} as the ro
                     toolContent?.type === 'toolCall'
                       ? (toolContent.arguments as Record<string, unknown>) || {}
                       : undefined,
+                  ...(trustedBuiltinToolNames.has(toolName)
+                    ? {
+                        toolProvenance: {
+                          trustedBuiltin: true,
+                          serverName: 'GUI_Operate',
+                          originalToolName: 'gui_verify_vision',
+                        },
+                      }
+                    : {}),
                   timestamp: Date.now(),
                 });
               } else if (ame.type === 'done') {
@@ -2699,6 +2743,13 @@ This is an isolated sandbox environment. Use ${VIRTUAL_WORKSPACE_PATH} as the ro
               if (resolvedPayload.errorText) {
                 emitTerminalError(resolvedPayload.errorText, { includePartialText: true });
                 break;
+              }
+              for (const finalToolInput of collectFinalToolTraceInputs(
+                resolvedPayload.effectiveContent
+              )) {
+                this.sendTraceUpdate(session.id, finalToolInput.id, {
+                  toolInput: finalToolInput.toolInput,
+                });
               }
               if (resolvedPayload.shouldEmitMessage) {
                 const contentBlocks: ContentBlock[] = [];
@@ -2809,11 +2860,12 @@ This is an isolated sandbox environment. Use ${VIRTUAL_WORKSPACE_PATH} as the ro
               const normalizedToolResult = normalizeToolExecutionResultForUi(event.result);
               const outputText = normalizedToolResult.content;
               const toolDisplayName = this.getToolDisplayName(event.toolName);
+              const traceOutputLimit = event.toolName.includes('gui_verify_vision') ? 12_000 : 800;
               this.sendTraceUpdate(session.id, toolCallId, {
                 status: isError ? 'error' : 'completed',
                 title: toolDisplayName,
                 toolName: event.toolName,
-                toolOutput: sanitizeOutputPaths(outputText).slice(0, 800),
+                toolOutput: sanitizeOutputPaths(outputText).slice(0, traceOutputLimit),
               });
 
               // Send tool result message

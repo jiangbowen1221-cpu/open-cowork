@@ -269,8 +269,8 @@ describe('api config state helpers', () => {
     expect(FALLBACK_PROVIDER_PRESETS.custom.models.map((item) => item.id)).toContain(
       'MiniMax-M2.7'
     );
-    expect(FALLBACK_PROVIDER_PRESETS.custom.models.map((item) => item.id)).toContain(
-      'grok-code-fast-1'
+    expect(FALLBACK_PROVIDER_PRESETS.custom.models.map((item) => item.id).join(' ')).not.toMatch(
+      /grok|xai/i
     );
     expect(FALLBACK_PROVIDER_PRESETS.custom.models.map((item) => item.id)).toContain(
       'mistral-large-latest'

@@ -16,7 +16,7 @@ import { useAppStore } from '../store';
 import { useIPC } from '../hooks/useIPC';
 import { MessageCard } from './MessageCard';
 import { RunStatusPanel } from './RunStatusPanel';
-import type { Message, ContentBlock } from '../types';
+import type { Message, ContentBlock, AgentGoal } from '../types';
 import { ArrowLeft, Send, Square, Plus, Loader2, Plug, X, Clock, AlertCircle } from 'lucide-react';
 
 type AttachedFile = {
@@ -45,6 +45,7 @@ export function ChatView() {
   const setMainView = useAppStore((s) => s.setMainView);
   const { continueSession, stopSession, hydrateRunState, isElectron } = useIPC();
   const [prompt, setPrompt] = useState('');
+  const [activeGoal, setActiveGoal] = useState<AgentGoal | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [activeConnectors, setActiveConnectors] = useState<
     { id: string; name: string; connected: boolean; toolCount: number }[]
@@ -78,6 +79,28 @@ export function ChatView() {
   useEffect(() => {
     if (activeSessionId) void hydrateRunState(activeSessionId);
   }, [activeSessionId, hydrateRunState]);
+
+  useEffect(() => {
+    let disposed = false;
+    if (!activeSessionId || activeSession?.agentMode !== 'goal' || !isElectron) {
+      setActiveGoal(null);
+      return () => undefined;
+    }
+    const refreshGoal = async () => {
+      try {
+        const goal = await window.electronAPI.goals.getLatest(activeSessionId);
+        if (!disposed) setActiveGoal(goal);
+      } catch {
+        if (!disposed) setActiveGoal(null);
+      }
+    };
+    void refreshGoal();
+    const timer = setInterval(() => void refreshGoal(), 1_000);
+    return () => {
+      disposed = true;
+      clearInterval(timer);
+    };
+  }, [activeSession?.agentMode, activeSessionId, isElectron]);
 
   const displayedMessages = useMemo(() => {
     if (!activeSessionId) return messages;
@@ -776,10 +799,16 @@ export function ChatView() {
       {/* Input */}
       <div className="border-t border-border-muted bg-background/92 backdrop-blur-md">
         <div className="max-w-[920px] mx-auto px-5 lg:px-8 py-5">
-          {currentRun && (
+          {(currentRun || activeGoal) && (
             <RunStatusPanel
-              run={currentRun}
+              run={currentRun || undefined}
+              goal={activeGoal}
+              onGoalChanged={setActiveGoal}
               onResumed={() => (activeSessionId ? hydrateRunState(activeSessionId) : undefined)}
+              onReturnToChat={() => {
+                setActiveSession(null);
+                setMainView('welcome');
+              }}
             />
           )}
           <form
