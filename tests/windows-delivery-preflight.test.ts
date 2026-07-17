@@ -53,4 +53,12 @@ describe('windows delivery preflight', () => {
     expect(packageJson).toContain('preflight:delivery');
     expect(packageJson).toContain('node scripts/windows-delivery-preflight.js');
   });
+
+  it('treats a skipped installed-app smoke test as a release blocker', async () => {
+    const module = await import('../scripts/windows-delivery-preflight.js');
+
+    expect(
+      module.getInstalledSmokeProblems({ Skipped: true, Reason: 'desktop shortcut not found' })
+    ).toEqual([expect.stringMatching(/skipped|跳过|shortcut/i)]);
+  });
 });

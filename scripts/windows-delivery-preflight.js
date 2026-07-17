@@ -200,6 +200,22 @@ function runInstalledAppSmokeTest(shortcuts) {
   };
 }
 
+function getInstalledSmokeProblems(installedSmoke) {
+  if (installedSmoke.Skipped) {
+    return [
+      `Installed desktop app smoke test was skipped: ${
+        installedSmoke.Reason || 'unknown reason'
+      }`,
+    ];
+  }
+  if (!installedSmoke.Passed) {
+    return [
+      'Installed desktop app smoke test failed. Check better-sqlite3 native module ABI or stale install directory.',
+    ];
+  }
+  return [];
+}
+
 function runPackagedAppIdentityAudit() {
   if (!fs.existsSync(PACKAGED_APP_ARCHIVE)) {
     return {
@@ -298,11 +314,7 @@ function main() {
       console.log(`Error: ${installedSmoke.Error}`);
     }
   }
-  if (!installedSmoke.Skipped && !installedSmoke.Passed) {
-    problems.push(
-      'Installed desktop app smoke test failed. Check better-sqlite3 native module ABI or stale install directory.'
-    );
-  }
+  problems.push(...getInstalledSmokeProblems(installedSmoke));
 
   console.log('\n=== Packaged Application Identity Audit ===');
   console.log(`Archive: ${packagedIdentityAudit.Archive}`);
@@ -339,6 +351,7 @@ module.exports = {
   findLatestPackage,
   inspectPackage,
   isStaleDesktopShortcut,
+  getInstalledSmokeProblems,
   runPackagedAppIdentityAudit,
   runInstalledAppSmokeTest,
 };
