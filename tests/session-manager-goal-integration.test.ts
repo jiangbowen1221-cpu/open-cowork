@@ -770,9 +770,14 @@ describe('SessionManager goal-mode integration', () => {
       timeout: 5_000,
       interval: 20,
     });
-    expect(store.listGoalEvidence(goal.id, { evidenceEpoch: 1 }).some((item) => item.passed)).toBe(
-      false
-    );
+    expect(
+      store
+        .listGoalEvidence(goal.id, { evidenceEpoch: 1 })
+        .some(
+          (item) =>
+            (item.kind === 'test_result' || item.kind === 'startup_result') && item.passed === true
+        )
+    ).toBe(false);
   });
 
   it('does not leave a resumed goal executing when sandbox initialization fails', async () => {

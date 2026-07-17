@@ -792,6 +792,10 @@ export class GoalOrchestrator {
         ).includes(evidence.kind)
     );
     const normalizedSource = this.normalizeEvidenceLocator(evidence.source);
+    const normalizedOutput =
+      evidence.kind === 'runtime_trace' && typeof evidence.metadata?.output === 'string'
+        ? this.normalizeEvidenceLocator(evidence.metadata.output)
+        : '';
     const locatorMatches =
       normalizedSource.length >= 6
         ? candidates.filter((criterion) => {
@@ -799,7 +803,8 @@ export class GoalOrchestrator {
             if (explicitLocator.length >= 6) {
               return (
                 normalizedSource === explicitLocator ||
-                normalizedSource.startsWith(`${explicitLocator}:`)
+                normalizedSource.startsWith(`${explicitLocator}:`) ||
+                (normalizedOutput.length >= 6 && normalizedOutput.includes(explicitLocator))
               );
             }
             return criterion.evidenceRequired.some((requirement) =>

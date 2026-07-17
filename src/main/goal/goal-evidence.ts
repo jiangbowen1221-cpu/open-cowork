@@ -44,6 +44,29 @@ export interface WorkspaceGitState {
 }
 
 const MAX_GIT_DIFF_CHARS = 120_000;
+const MAX_ASSISTANT_RESPONSE_EVIDENCE_CHARS = 12_000;
+
+export function buildAssistantResponseEvidence(output: string): AddGoalEvidenceInput[] {
+  const normalizedOutput = output.trim();
+  if (!normalizedOutput) return [];
+
+  const hash = createHash('sha256').update(normalizedOutput).digest('hex');
+  return [
+    {
+      kind: 'runtime_trace',
+      summary: `Assistant response recorded: ${normalizedOutput.slice(0, 240)}`,
+      source: 'assistant_response',
+      hash,
+      passed: true,
+      metadata: {
+        output: normalizedOutput.slice(0, MAX_ASSISTANT_RESPONSE_EVIDENCE_CHARS),
+        directAssistantResponse: true,
+        sideEffecting: false,
+        idempotent: true,
+      },
+    },
+  ];
+}
 
 function runGit(root: string, args: string[]): Promise<string> {
   return new Promise((resolveOutput, rejectOutput) => {

@@ -7,6 +7,7 @@ import {
   type GoalWorkerResult,
 } from '../src/main/goal/goal-orchestrator';
 import type { GoalPlan, GoalStrategy, GoalVerifierVerdict } from '../src/main/goal/goal-types';
+import { buildAssistantResponseEvidence } from '../src/main/goal/goal-evidence';
 import { AgentRunStore } from '../src/main/run/run-store';
 
 describe('GoalOrchestrator', () => {
@@ -1484,6 +1485,79 @@ describe('GoalOrchestrator', () => {
     expect(completed.workerRounds).toBe(2);
     expect(completed.budget.maxWorkerRounds).toBe(2);
     expect(completed.evidenceEpoch).toBe(1);
+  });
+
+  it('binds hashed assistant-response evidence to the matching output criterion', async () => {
+    const response = 'Long goal chain is healthy';
+    const orchestrator = new GoalOrchestrator({
+      store,
+      planner: async () => ({
+        title: 'Output verification',
+        summary: 'Verify two independent response requirements',
+        steps: [
+          {
+            id: 'reply',
+            description: 'Return the requested result',
+            criterionIds: ['healthy-reply', 'artifact-reply'],
+            status: 'pending',
+          },
+        ],
+        criteria: [
+          {
+            id: 'healthy-reply',
+            description: 'Runtime trace contains the healthy reply',
+            kind: 'required',
+            evidenceLocator: 'Long goal chain is healthy',
+            evidenceRequired: ['runtime trace of the assistant response'],
+          },
+          {
+            id: 'artifact-reply',
+            description: 'Runtime trace contains a separate artifact reply',
+            kind: 'required',
+            evidenceLocator: 'Artifact delivery is healthy',
+            evidenceRequired: ['runtime trace of the assistant response'],
+          },
+        ],
+        deviations: [],
+      }),
+      worker: async () => ({
+        output: response,
+        summary: response,
+        evidence: buildAssistantResponseEvidence(response),
+        tokensUsed: 1,
+      }),
+      verifier: async () => ({
+        passed: false,
+        summary: 'Only the first reply was present',
+        checkedCriterionIds: ['healthy-reply', 'artifact-reply'],
+        gaps: [
+          {
+            criterionId: 'artifact-reply',
+            summary: 'Artifact reply is missing',
+            evidence: [],
+            severity: 'blocking',
+          },
+        ],
+      }),
+      strategist: async () => strategy(),
+    });
+
+    const result = await orchestrator.run({
+      sessionId: 'session-1',
+      objective: 'Return the requested replies',
+      name: 'Assistant response evidence',
+      maxWorkerRounds: 1,
+      maxVerifierRounds: 1,
+    });
+
+    expect(result.status).toBe('budget_limited');
+    expect(store.listGoalEvidence(result.id)).toEqual([
+      expect.objectContaining({
+        kind: 'runtime_trace',
+        criterionIds: ['healthy-reply'],
+        hash: expect.stringMatching(/^[a-f0-9]{64}$/),
+      }),
+    ]);
   });
 });
 

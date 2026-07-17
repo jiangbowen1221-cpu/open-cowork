@@ -6,6 +6,7 @@ import { promisify } from 'node:util';
 import { afterEach, describe, expect, it } from 'vitest';
 
 import {
+  buildAssistantResponseEvidence,
   buildWorkspaceCheckpoint,
   buildWorkspaceGitEvidence,
   captureWorkspaceGitState,
@@ -18,6 +19,24 @@ describe('goal evidence and safe checkpoints', () => {
   const roots: string[] = [];
   afterEach(async () => {
     await Promise.all(roots.splice(0).map((root) => rm(root, { recursive: true, force: true })));
+  });
+
+  it('records a direct assistant response as hashed runtime evidence', () => {
+    const [evidence] = buildAssistantResponseEvidence('Long goal chain is healthy');
+
+    expect(evidence).toMatchObject({
+      kind: 'runtime_trace',
+      source: 'assistant_response',
+      passed: true,
+      metadata: {
+        output: 'Long goal chain is healthy',
+        directAssistantResponse: true,
+        sideEffecting: false,
+        idempotent: true,
+      },
+    });
+    expect(evidence.hash).toHaveLength(64);
+    expect(buildAssistantResponseEvidence('   ')).toEqual([]);
   });
 
   it('records hashes without modifying or committing user files', async () => {

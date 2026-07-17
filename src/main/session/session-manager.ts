@@ -82,6 +82,7 @@ import { GoalOrchestrator } from '../goal/goal-orchestrator';
 import { createGoalRoleRuntime } from '../goal/goal-role-runtime';
 import { buildGoalWorkerContext } from '../goal/goal-role-prompts';
 import {
+  buildAssistantResponseEvidence,
   buildWorkspaceCheckpoint,
   buildWorkspaceGitEvidence,
   captureWorkspaceGitState,
@@ -430,6 +431,7 @@ export class SessionManager {
         const traceEvidence = collectGoalEvidenceFromTrace(
           this.getTraceSteps(input.session.id).slice(tracesBefore)
         );
+        const responseEvidence = buildAssistantResponseEvidence(output);
         const workspaceAfter = await captureWorkspaceGitState(workspaceRoot);
         const workspaceEvidence = buildWorkspaceGitEvidence(workspaceBefore, workspaceAfter).slice(
           1
@@ -456,7 +458,7 @@ export class SessionManager {
         return {
           output,
           summary: output.slice(0, 4_000) || '工作轮次已结束，但没有可用的文字总结。',
-          evidence: [...traceEvidence, ...workspaceEvidence],
+          evidence: [...traceEvidence, ...responseEvidence, ...workspaceEvidence],
           workspaceDiff: formatWorkspaceGitStateForVerifier(workspaceAfter),
           tokensUsed,
         };
