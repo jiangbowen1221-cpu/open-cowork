@@ -478,6 +478,41 @@ describe('GoalOrchestrator', () => {
     );
   });
 
+  it('escalates repeated loop guards through correction, replanning, strategy, then pauses', async () => {
+    const worker = vi.fn().mockRejectedValue(new Error('Stopped: tool-call loop detected'));
+    const strategist = vi.fn(async () => strategy());
+    const orchestrator = new GoalOrchestrator({
+      store,
+      planner: async () => plan(),
+      worker,
+      verifier: async () => verdict(true),
+      strategist,
+      strategyThreshold: 3,
+    });
+
+    const result = await orchestrator.run({
+      sessionId: 'session-1',
+      objective: '重复失败时必须分层自救并可继续',
+      name: '循环分层恢复',
+      maxWorkerRounds: 3,
+      maxVerifierRounds: 3,
+    });
+
+    expect(result.status).toBe('paused');
+    expect(result.stallCount).toBe(3);
+    expect(result.currentAction).toMatch(/暂停/);
+    expect(worker).toHaveBeenCalledTimes(3);
+    expect(strategist).toHaveBeenCalledTimes(1);
+    const recoveryStages = store
+      .listGoalEvents(result.id)
+      .filter((event) => event.type === 'worker_recovery_requested')
+      .map((event) => event.payload.recoveryStage);
+    expect(recoveryStages).toEqual(['correct', 'replan', 'reframe']);
+    expect(store.listGoalEvents(result.id).map((event) => event.type)).toContain(
+      'goal_paused_after_stall'
+    );
+  });
+
   it('stops on non-recoverable worker errors instead of replaying side effects', async () => {
     const worker = vi.fn().mockRejectedValue(new Error('invalid argument: missing --cwd'));
     const verifier = vi.fn(async () => verdict(true));
@@ -498,6 +533,49 @@ describe('GoalOrchestrator', () => {
     expect(result.status).toBe('blocked');
     expect(worker).toHaveBeenCalledTimes(1);
     expect(verifier).not.toHaveBeenCalled();
+  });
+
+  it('uses bounded exponential backoff for transient worker failures', async () => {
+    const worker = vi
+      .fn()
+      .mockRejectedValueOnce(new Error('fetch failed: ECONNRESET'))
+      .mockRejectedValueOnce(new Error('fetch failed: ECONNRESET'))
+      .mockResolvedValueOnce({
+        output: '恢复后完成',
+        summary: '恢复后完成',
+        evidence: [
+          {
+            kind: 'test_result' as const,
+            summary: '测试通过',
+            source: 'npm test',
+            passed: true,
+          },
+        ],
+        tokensUsed: 10,
+      });
+    const wait = vi.fn(async () => undefined);
+    const orchestrator = new GoalOrchestrator({
+      store,
+      planner: async () => plan(),
+      worker,
+      verifier: async () => verdict(true),
+      strategist: async () => strategy(),
+      wait,
+      retryBaseDelayMs: 100,
+      maxTransientRetries: 3,
+    });
+
+    const result = await orchestrator.run({
+      sessionId: 'session-1',
+      objective: '临时网络错误后继续',
+      name: '有限退避',
+      maxWorkerRounds: 4,
+      maxVerifierRounds: 4,
+    });
+
+    expect(result.status).toBe('completed');
+    expect(worker).toHaveBeenCalledTimes(3);
+    expect(wait.mock.calls).toEqual([[100], [200]]);
   });
 
   it('can continue a budget-limited goal with additional persisted rounds', async () => {

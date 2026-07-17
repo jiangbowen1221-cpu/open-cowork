@@ -87,6 +87,53 @@ describe('goal evidence and safe checkpoints', () => {
     ]);
   });
 
+  it('records every real evidence kind produced by one combined validation command', () => {
+    const evidence = collectGoalEvidenceFromTrace([
+      {
+        id: 'combined-validation',
+        type: 'tool_call',
+        status: 'completed',
+        title: 'Typecheck and launch Electron',
+        toolName: 'bash',
+        toolInput: { command: 'npm run typecheck && npm run dev:desktop' },
+        toolOutput: 'typecheck passed\nElectron window ready',
+        timestamp: 3,
+      },
+    ]);
+
+    expect(evidence).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({ kind: 'test_result', passed: true }),
+        expect.objectContaining({ kind: 'startup_result', passed: true }),
+      ])
+    );
+  });
+
+  it('turns a successful filesystem existence check into artifact evidence', () => {
+    const evidence = collectGoalEvidenceFromTrace([
+      {
+        id: 'artifact-check',
+        type: 'tool_call',
+        status: 'completed',
+        title: 'Check packaged installer',
+        toolName: 'bash',
+        toolInput: {
+          command: 'powershell -NoProfile -Command "Test-Path release/app-installer.zip"',
+        },
+        toolOutput: 'True',
+        timestamp: 4,
+      },
+    ]);
+
+    expect(evidence).toMatchObject([
+      {
+        kind: 'artifact',
+        passed: true,
+        source: expect.stringContaining('Test-Path release/app-installer.zip'),
+      },
+    ]);
+  });
+
   it('rejects checkpoint paths outside the workspace', async () => {
     const root = await mkdtemp(join(tmpdir(), 'aladdin-goal-checkpoint-'));
     roots.push(root);

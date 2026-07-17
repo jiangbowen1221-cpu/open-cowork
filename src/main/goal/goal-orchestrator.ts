@@ -1,4 +1,4 @@
-import { updateGoalStall } from './goal-state-machine';
+import { computeRetryDecision, updateGoalStall } from './goal-state-machine';
 import type {
   GoalGap,
   GoalEvidence,
@@ -62,6 +62,9 @@ export interface GoalOrchestratorDependencies {
   verifier: (request: GoalVerifierRequest) => Promise<GoalVerifierVerdict>;
   strategist: (request: GoalStrategistRequest) => Promise<GoalStrategy>;
   strategyThreshold?: number;
+  wait?: (delayMs: number) => Promise<void>;
+  retryBaseDelayMs?: number;
+  maxTransientRetries?: number;
 }
 
 export interface RunGoalInput {
@@ -77,9 +80,16 @@ export interface RunGoalInput {
 
 export class GoalOrchestrator {
   private readonly strategyThreshold: number;
+  private readonly wait: (delayMs: number) => Promise<void>;
+  private readonly retryBaseDelayMs: number;
+  private readonly maxTransientRetries: number;
 
   constructor(private readonly dependencies: GoalOrchestratorDependencies) {
     this.strategyThreshold = Math.max(1, dependencies.strategyThreshold ?? 3);
+    this.wait =
+      dependencies.wait ?? ((delayMs) => new Promise((resolve) => setTimeout(resolve, delayMs)));
+    this.retryBaseDelayMs = Math.max(0, dependencies.retryBaseDelayMs ?? 1_000);
+    this.maxTransientRetries = Math.max(0, dependencies.maxTransientRetries ?? 3);
   }
 
   async run(input: RunGoalInput): Promise<GoalRecord> {
@@ -170,7 +180,7 @@ export class GoalOrchestrator {
           message: failure.message,
         });
         const recoverable = failure.category === 'loop_guard' || failure.retryable;
-        if (recoverable && round < goal.budget.maxWorkerRounds) {
+        if (recoverable) {
           const recoveryGap: GoalGap = {
             criterionId: 'runtime-recovery',
             summary:
@@ -186,13 +196,31 @@ export class GoalOrchestrator {
             [recoveryGap],
             this.strategyThreshold
           );
+          const recoveryStage =
+            failure.category !== 'loop_guard'
+              ? 'retry'
+              : stall.repeatCount === 1
+                ? 'correct'
+                : stall.repeatCount < this.strategyThreshold
+                  ? 'replan'
+                  : 'reframe';
           goal = store.updateGoalProgress(goal.id, {
             gaps: [recoveryGap],
             gapFingerprint: stall.fingerprint,
             stallCount: stall.repeatCount,
-            currentAction: '工作轮次失败，正在检查真实状态并切换方法',
+            currentAction:
+              recoveryStage === 'correct'
+                ? '检测到重复调用，正在纠偏并核验真实状态'
+                : recoveryStage === 'replan'
+                  ? '重复仍在继续，正在暂停当前做法并重新规划'
+                  : recoveryStage === 'reframe'
+                    ? '停滞持续，正在重构实现或验证策略'
+                    : '临时失败，正在核验副作用后有限重试',
           });
-          if (stall.shouldReframeStrategy) {
+          const shouldInvokeStrategy =
+            stall.shouldReframeStrategy &&
+            (stall.repeatCount === this.strategyThreshold || !goal.strategy);
+          if (shouldInvokeStrategy) {
             let strategy: GoalStrategy;
             try {
               strategy = await this.dependencies.strategist({
@@ -206,14 +234,55 @@ export class GoalOrchestrator {
               return this.failRole(goal, 'strategist', error);
             }
             goal = store.updateGoalProgress(goal.id, { strategy });
+            store.addGoalEvent(goal.id, 'strategy_reframed', {
+              repeatCount: stall.repeatCount,
+              reason: strategy.reason,
+            });
           }
           store.addGoalEvent(goal.id, 'worker_recovery_requested', {
             workerRound: round,
             category: failure.category,
             repeatCount: stall.repeatCount,
+            recoveryStage,
           });
+
+          const retryDecision = failure.retryable
+            ? computeRetryDecision({
+                retryable: true,
+                attempt: Math.max(0, stall.repeatCount - 1),
+                maxAttempts: this.maxTransientRetries,
+                idempotent: true,
+                baseDelayMs: this.retryBaseDelayMs,
+              })
+            : undefined;
+
+          if (round >= goal.budget.maxWorkerRounds || retryDecision?.retry === false) {
+            store.addGoalEvent(goal.id, 'goal_paused_after_stall', {
+              workerRound: round,
+              category: failure.category,
+              repeatCount: stall.repeatCount,
+              retryExhausted: retryDecision?.retry === false,
+            });
+            return store.transitionGoal(goal.id, 'paused', {
+              phase: shouldInvokeStrategy || goal.strategy ? 'strategy' : 'repair',
+              currentAction:
+                failure.category === 'loop_guard'
+                  ? '重复调用在纠偏、重规划和策略重构后仍未解除，已暂停并保存进度'
+                  : '临时错误在有限恢复轮次后仍未解除，已暂停并保存进度',
+            });
+          }
+
+          if (retryDecision?.retry && retryDecision.delayMs > 0) {
+            await this.wait(retryDecision.delayMs);
+          }
+
           goal = store.transitionGoal(goal.id, 'repairing', {
-            phase: stall.shouldReframeStrategy ? 'strategy' : 'repair',
+            phase:
+              recoveryStage === 'reframe'
+                ? 'strategy'
+                : recoveryStage === 'replan'
+                  ? 'planning'
+                  : 'repair',
             currentAction: '正在根据失败证据重新规划',
           });
           goal = store.transitionGoal(goal.id, 'executing', {

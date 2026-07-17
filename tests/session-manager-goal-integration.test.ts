@@ -1,0 +1,339 @@
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+
+import type { Message, Session, TraceStep } from '../src/renderer/types';
+
+const runtime = vi.hoisted(() => ({
+  userDataPath: '',
+  workerCalls: [] as Array<{
+    session: Session;
+    prompt: string;
+    existingMessages: Message[];
+  }>,
+}));
+
+vi.mock('electron', () => ({
+  app: {
+    isPackaged: false,
+    getPath: () => runtime.userDataPath,
+    getVersion: () => '0.0.0-test',
+  },
+}));
+
+vi.mock('electron-store', () => {
+  class MockStore<T extends Record<string, unknown>> {
+    public store: Record<string, unknown>;
+    public path = '/tmp/mock-goal-integration-config.json';
+
+    constructor(options: { defaults?: Record<string, unknown> }) {
+      this.store = { ...(options?.defaults || {}) };
+    }
+
+    get<K extends keyof T>(key: K): T[K] {
+      return this.store[key as string] as T[K];
+    }
+
+    set(key: string | Record<string, unknown>, value?: unknown): void {
+      if (typeof key === 'string') this.store[key] = value;
+      else this.store = { ...this.store, ...key };
+    }
+  }
+
+  return { default: MockStore };
+});
+
+vi.mock('../src/main/mcp/mcp-config-store', () => ({
+  mcpConfigStore: { getEnabledServers: () => [] },
+}));
+
+vi.mock('../src/main/session/session-title-flow', () => ({
+  maybeGenerateSessionTitle: vi.fn(async () => undefined),
+}));
+
+vi.mock('../src/main/utils/logger', () => ({
+  log: vi.fn(),
+  logError: vi.fn(),
+  logWarn: vi.fn(),
+  logCtx: vi.fn(),
+  logCtxError: vi.fn(),
+  generateTraceId: () => 'goal-integration-trace',
+  runWithLogContext: async <T>(_context: unknown, task: () => Promise<T>) => task(),
+}));
+
+vi.mock('../src/main/goal/goal-role-runtime', () => ({
+  createGoalRoleRuntime: () => ({
+    planner: async () => ({
+      title: '真实入口集成验收',
+      summary: '从 SessionManager 进入目标编排并收集真实工具轨迹',
+      steps: [
+        {
+          id: 'run-and-verify',
+          description: '运行检查并启动应用',
+          criterionIds: ['test-and-startup'],
+          status: 'pending' as const,
+        },
+      ],
+      criteria: [
+        {
+          id: 'test-and-startup',
+          description: '实际运行检查并启动 Electron',
+          kind: 'required' as const,
+          evidenceRequired: ['真实测试命令结果', '真实启动输出'],
+        },
+      ],
+      deviations: [],
+    }),
+    verifier: async () => ({
+      passed: true,
+      summary: '真实入口、测试和启动证据均已核对',
+      checkedCriterionIds: ['test-and-startup'],
+      gaps: [],
+    }),
+    strategist: async () => ({
+      reason: '无需重构',
+      changedApproach: [],
+      nextActions: [],
+    }),
+  }),
+}));
+
+vi.mock('../src/main/claude/agent-runner', () => ({
+  ClaudeAgentRunner: class {
+    constructor(
+      private readonly options: {
+        sendToRenderer: (event: {
+          type: 'trace.step';
+          payload: { sessionId: string; step: TraceStep };
+        }) => void;
+        saveMessage: (message: Message) => void;
+      }
+    ) {}
+
+    async run(session: Session, prompt: string, existingMessages: Message[]): Promise<void> {
+      runtime.workerCalls.push({ session, prompt, existingMessages });
+      this.options.sendToRenderer({
+        type: 'trace.step',
+        payload: {
+          sessionId: session.id,
+          step: {
+            id: `validation-${runtime.workerCalls.length}`,
+            type: 'tool_call',
+            status: 'completed',
+            title: 'Typecheck and launch Electron',
+            toolName: 'bash',
+            toolInput: { command: 'npm run typecheck && npm run dev:desktop' },
+            toolOutput: 'typecheck passed\nElectron window ready',
+            timestamp: Date.now(),
+          },
+        },
+      });
+      this.options.saveMessage({
+        id: `assistant-${runtime.workerCalls.length}`,
+        sessionId: session.id,
+        role: 'assistant',
+        content: [{ type: 'text', text: '已完成真实检查并启动应用。' }],
+        timestamp: Date.now(),
+      });
+    }
+
+    cancel = vi.fn();
+    handleQuestionResponse = vi.fn();
+  },
+}));
+
+import { closeDatabase, initDatabase } from '../src/main/db/database';
+import { AgentRunStore } from '../src/main/run/run-store';
+import { SessionManager } from '../src/main/session/session-manager';
+
+describe('SessionManager goal-mode integration', () => {
+  let root: string;
+
+  beforeEach(() => {
+    root = fs.mkdtempSync(path.join(os.tmpdir(), 'aladdin-goal-session-'));
+    runtime.userDataPath = path.join(root, 'user-data');
+    runtime.workerCalls.length = 0;
+  });
+
+  afterEach(() => {
+    closeDatabase();
+    fs.rmSync(root, { recursive: true, force: true });
+  });
+
+  it('runs the real goal entry with the same specialized session, attachment, and workspace context', async () => {
+    const workspace = path.join(root, 'workspace');
+    fs.mkdirSync(workspace, { recursive: true });
+    fs.writeFileSync(
+      path.join(workspace, 'SKILL.md'),
+      '---\nname: customer-report\ndescription: Generate a customer report.\n---\n',
+      'utf8'
+    );
+    const db = initDatabase();
+    const skillsManager = {
+      listSkills: vi.fn(async () => [
+        {
+          id: 'global-customer-report',
+          name: 'customer-report',
+          displayName: '客户经营报告',
+          enabled: true,
+          runtimeStatus: 'ready',
+          rootPath: workspace,
+          validation: { errors: [], warnings: [] },
+          resources: [],
+          source: 'global',
+          type: 'custom',
+          createdAt: 1,
+        },
+      ]),
+    };
+    const manager = new SessionManager(db, vi.fn(), undefined, undefined, skillsManager as never);
+
+    const session = await manager.startSession(
+      '客户报告长期任务',
+      '读取附件并完成真实验证',
+      workspace,
+      ['read', 'bash'],
+      [
+        {
+          type: 'file_attachment',
+          filename: 'input.txt',
+          relativePath: '',
+          size: 0,
+          mimeType: 'text/plain',
+          inlineDataBase64: Buffer.from('customer input', 'utf8').toString('base64'),
+        },
+      ],
+      true,
+      'global-customer-report',
+      'goal'
+    );
+
+    await vi.waitFor(
+      () => {
+        const goal = db.raw
+          .prepare('SELECT status FROM agent_goals WHERE session_id = ?')
+          .get(session.id) as { status: string } | undefined;
+        expect(goal?.status).toBe('completed');
+      },
+      { timeout: 5_000, interval: 20 }
+    );
+
+    expect(session).toMatchObject({
+      cwd: workspace,
+      mode: 'specialized',
+      agentMode: 'goal',
+      mountedPaths: [{ virtual: '/mnt/workspace', real: workspace }],
+      specializedSkill: {
+        id: 'global-customer-report',
+        name: 'customer-report',
+        displayName: '客户经营报告',
+      },
+    });
+    expect(runtime.workerCalls).toHaveLength(1);
+    expect(runtime.workerCalls[0].session.specializedSkill?.id).toBe('global-customer-report');
+    expect(runtime.workerCalls[0].prompt).toContain('<goal_state>');
+    expect(runtime.workerCalls[0].prompt).toContain('.tmp\\input.txt');
+    expect(runtime.workerCalls[0].existingMessages.at(-1)?.content).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({
+          type: 'file_attachment',
+          filename: 'input.txt',
+          relativePath: '.tmp\\input.txt',
+          size: 14,
+        }),
+      ])
+    );
+    expect(fs.readFileSync(path.join(workspace, '.tmp', 'input.txt'), 'utf8')).toBe(
+      'customer input'
+    );
+
+    const evidenceKinds = db.raw
+      .prepare(
+        'SELECT kind FROM goal_evidence WHERE goal_id = (SELECT id FROM agent_goals WHERE session_id = ?) ORDER BY created_at ASC'
+      )
+      .all(session.id) as Array<{ kind: string }>;
+    expect(evidenceKinds.map((row) => row.kind)).toEqual(
+      expect.arrayContaining(['checkpoint', 'test_result', 'startup_result'])
+    );
+  });
+
+  it('recovers an in-flight persisted goal after restart and resumes the same immutable baseline', async () => {
+    const workspace = path.join(root, 'restart-workspace');
+    fs.mkdirSync(workspace, { recursive: true });
+    const db = initDatabase();
+    const now = Date.now();
+    db.sessions.create({
+      id: 'restart-session',
+      title: '重启恢复目标',
+      claude_session_id: null,
+      openai_thread_id: null,
+      status: 'idle',
+      cwd: workspace,
+      mounted_paths: JSON.stringify([{ virtual: '/mnt/workspace', real: workspace }]),
+      allowed_tools: JSON.stringify(['read', 'bash']),
+      memory_enabled: 1,
+      model: null,
+      mode: 'general',
+      agent_mode: 'goal',
+      specialized_skill_id: null,
+      specialized_skill_name: null,
+      specialized_skill_display_name: null,
+      created_at: now,
+      updated_at: now,
+    });
+    const store = new AgentRunStore(db.raw);
+    const goal = store.createGoal({
+      sessionId: 'restart-session',
+      objective: '恢复后继续完成真实检查和应用启动',
+      name: '重启恢复目标',
+    });
+    store.transitionGoal(goal.id, 'planning');
+    store.saveGoalPlan(
+      goal.id,
+      {
+        title: '不可变恢复计划',
+        summary: '保留重启前验收标准',
+        steps: [
+          {
+            id: 'resume-and-verify',
+            description: '恢复并验证',
+            criterionIds: ['test-and-startup'],
+            status: 'pending',
+          },
+        ],
+        criteria: [
+          {
+            id: 'test-and-startup',
+            description: '实际运行检查并启动 Electron',
+            kind: 'required',
+            evidenceRequired: ['真实测试命令结果', '真实启动输出'],
+          },
+        ],
+        deviations: [],
+      },
+      { freezeBaseline: true }
+    );
+    store.transitionGoal(goal.id, 'executing');
+
+    const manager = new SessionManager(db, vi.fn());
+    expect(store.getGoal(goal.id)?.status).toBe('interrupted');
+
+    manager.resumeGoal(goal.id);
+
+    await vi.waitFor(
+      () => {
+        expect(store.getGoal(goal.id)?.status).toBe('completed');
+      },
+      { timeout: 5_000, interval: 20 }
+    );
+
+    const restored = store.getGoal(goal.id);
+    expect(restored?.id).toBe(goal.id);
+    expect(restored?.objective).toBe('恢复后继续完成真实检查和应用启动');
+    expect(restored?.planBaseline?.title).toBe('不可变恢复计划');
+    expect(runtime.workerCalls).toHaveLength(1);
+    expect(runtime.workerCalls[0].prompt).toContain('恢复后继续完成真实检查和应用启动');
+  });
+});

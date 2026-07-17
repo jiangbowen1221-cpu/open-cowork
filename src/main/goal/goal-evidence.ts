@@ -287,6 +287,10 @@ export async function compareWorkspaceCheckpoint(
 
 const VALIDATION_COMMAND =
   /(?:^|\s)(?:npm|npx|pnpm|yarn|bun|cargo|pytest|python\s+-m\s+pytest)\b.*(?:test|vitest|lint|typecheck|build|check|audit|preflight)/i;
+const STARTUP_COMMAND =
+  /(?:^|\s)(?:npm|pnpm|yarn|bun)\s+(?:run\s+)?(?:dev(?::[\w-]+)?|start(?::[\w-]+)?)\b|(?:^|\s)(?:electron(?:\.exe)?)\b/i;
+const ARTIFACT_CHECK_COMMAND =
+  /\b(?:Test-Path|Get-Item|Get-FileHash)\b|(?:^|\s)(?:tar\s+-tf|unzip\s+-l|7z\s+l)\b/i;
 
 function commandFromTrace(step: TraceStep): string | undefined {
   const input = step.toolInput;
@@ -303,23 +307,32 @@ export function collectGoalEvidenceFromTrace(
 ): AddGoalEvidenceInput[] {
   return traceSteps
     .filter((step) => step.type === 'tool_call' && ['completed', 'error'].includes(step.status))
-    .map((step) => {
+    .flatMap((step) => {
       const command = commandFromTrace(step);
       const output = (step.toolOutput || '').slice(0, 12_000);
-      const passed = step.status === 'completed' && !step.isError;
-      const kind = command && VALIDATION_COMMAND.test(command) ? 'test_result' : 'runtime_trace';
+      const commandPassed = step.status === 'completed' && !step.isError;
+      const kinds = new Set<AddGoalEvidenceInput['kind']>();
+      if (command && VALIDATION_COMMAND.test(command)) kinds.add('test_result');
+      if (command && STARTUP_COMMAND.test(command)) kinds.add('startup_result');
+      if (command && ARTIFACT_CHECK_COMMAND.test(command)) kinds.add('artifact');
+      if (kinds.size === 0) kinds.add('runtime_trace');
       const source = command || step.toolName || step.title;
-      return {
-        kind,
-        summary: `${step.title}: ${passed ? '成功' : '失败'}`,
-        source,
-        passed,
-        hash: createHash('sha256').update(`${source}\n${output}`).digest('hex'),
-        metadata: {
-          traceStepId: step.id,
-          output,
-          timestamp: step.timestamp,
-        },
-      } satisfies AddGoalEvidenceInput;
+      return [...kinds].map((kind) => {
+        const passed =
+          commandPassed &&
+          !(kind === 'artifact' && /^\s*(?:false|不存在|not found)\s*$/i.test(output));
+        return {
+          kind,
+          summary: `${step.title}: ${passed ? '成功' : '失败'}`,
+          source,
+          passed,
+          hash: createHash('sha256').update(`${kind}\n${source}\n${output}`).digest('hex'),
+          metadata: {
+            traceStepId: step.id,
+            output,
+            timestamp: step.timestamp,
+          },
+        } satisfies AddGoalEvidenceInput;
+      });
     });
 }
