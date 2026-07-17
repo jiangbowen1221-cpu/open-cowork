@@ -233,6 +233,34 @@ describe('AgentRunStore goal persistence', () => {
     expect(store.getGoal(goal.id)?.evidenceEpoch).toBe(1);
   });
 
+  it('rejects evidence written by a worker from an older resume epoch', () => {
+    const goal = store.createGoal({
+      sessionId: 'session-1',
+      objective: '拒绝旧执行器跨代写入证据',
+      name: '证据代次隔离',
+    });
+    store.transitionGoal(goal.id, 'planning');
+    store.transitionGoal(goal.id, 'executing');
+    store.transitionGoal(goal.id, 'paused');
+    const resumed = store.claimGoalForResume(goal.id);
+
+    expect(resumed.evidenceEpoch).toBe(1);
+    expect(() =>
+      store.addGoalEvidence(
+        goal.id,
+        {
+          kind: 'test_result',
+          summary: '旧执行器迟到的测试结果',
+          source: 'npx vitest run tests/old-worker.test.ts',
+          passed: true,
+          metadata: { exitCode: 0 },
+        },
+        { expectedEvidenceEpoch: 0 }
+      )
+    ).toThrow(/stale evidence epoch/i);
+    expect(store.listGoalEvidence(goal.id, { evidenceEpoch: 1 })).toEqual([]);
+  });
+
   it('keeps the latest completed goal visible while active lookup excludes it', () => {
     const goal = store.createGoal({
       sessionId: 'session-1',

@@ -298,22 +298,28 @@ export class SessionManager {
               priorCheckpoint as WorkspaceCheckpoint
             );
             this.assertGoalWorkerActive(goal.id, signal);
-            this.runStore?.addGoalEvidence(goal.id, {
-              kind: 'checkpoint',
-              summary: `恢复前已重新核验目标文件：${
-                comparison.changed.length + comparison.created.length + comparison.deleted.length
-              } 个状态变化`,
-              source: workspaceRoot,
-              metadata: {
-                resumeComparison: comparison,
-                priorCheckpointEvidenceId: priorCheckpointEvidence?.id,
+            this.runStore?.addGoalEvidence(
+              goal.id,
+              {
+                kind: 'checkpoint',
+                summary: `恢复前已重新核验目标文件：${
+                  comparison.changed.length + comparison.created.length + comparison.deleted.length
+                } 个状态变化`,
+                source: workspaceRoot,
+                metadata: {
+                  resumeComparison: comparison,
+                  priorCheckpointEvidenceId: priorCheckpointEvidence?.id,
+                },
               },
-            });
+              { expectedEvidenceEpoch: goal.evidenceEpoch }
+            );
           }
         }
         this.assertGoalWorkerActive(goal.id, signal);
         const checkpointEvidence = buildWorkspaceGitEvidence(workspaceBefore, workspaceBefore)[0];
-        this.runStore?.addGoalEvidence(goal.id, checkpointEvidence);
+        this.runStore?.addGoalEvidence(goal.id, checkpointEvidence, {
+          expectedEvidenceEpoch: goal.evidenceEpoch,
+        });
         const evidence = this.runStore?.listGoalEvidence(goal.id) || [];
         const goalContext = buildGoalWorkerContext({
           objective,
@@ -377,7 +383,9 @@ export class SessionManager {
             this.getTraceSteps(input.session.id).slice(tracesBefore)
           );
           for (const item of [...traceFailureEvidence, ...workspaceFailureEvidence]) {
-            this.runStore?.addGoalEvidence(goal.id, item);
+            this.runStore?.addGoalEvidence(goal.id, item, {
+              expectedEvidenceEpoch: goal.evidenceEpoch,
+            });
           }
           const failureOwnedPaths = workspaceFailureEvidence
             .filter((item) => item.kind === 'changed_file')
@@ -386,12 +394,16 @@ export class SessionManager {
             workspaceRoot,
             failureOwnedPaths
           );
-          this.runStore?.addGoalEvidence(goal.id, {
-            kind: 'checkpoint',
-            summary: `失败轮次已保存 ${failureOwnedPaths.length} 个目标文件检查点`,
-            source: workspaceRoot,
-            metadata: { workspaceCheckpoint: failureCheckpoint, workerRound, failedRound: true },
-          });
+          this.runStore?.addGoalEvidence(
+            goal.id,
+            {
+              kind: 'checkpoint',
+              summary: `失败轮次已保存 ${failureOwnedPaths.length} 个目标文件检查点`,
+              source: workspaceRoot,
+              metadata: { workspaceCheckpoint: failureCheckpoint, workerRound, failedRound: true },
+            },
+            { expectedEvidenceEpoch: goal.evidenceEpoch }
+          );
           const currentRun = this.runStore?.get(run.id);
           if (currentRun?.status !== 'cancelled') {
             this.runStore?.fail(run.id, classifyAgentFailure(error));
@@ -426,12 +438,16 @@ export class SessionManager {
           .filter((item) => item.kind === 'changed_file')
           .map((item) => item.source);
         const goalOwnedCheckpoint = await buildWorkspaceCheckpoint(workspaceRoot, goalOwnedPaths);
-        this.runStore?.addGoalEvidence(goal.id, {
-          kind: 'checkpoint',
-          summary: `工作轮次已保存 ${goalOwnedPaths.length} 个目标文件检查点`,
-          source: workspaceRoot,
-          metadata: { workspaceCheckpoint: goalOwnedCheckpoint, workerRound },
-        });
+        this.runStore?.addGoalEvidence(
+          goal.id,
+          {
+            kind: 'checkpoint',
+            summary: `工作轮次已保存 ${goalOwnedPaths.length} 个目标文件检查点`,
+            source: workspaceRoot,
+            metadata: { workspaceCheckpoint: goalOwnedCheckpoint, workerRound },
+          },
+          { expectedEvidenceEpoch: goal.evidenceEpoch }
+        );
         const tokensUsed = newMessages.reduce(
           (sum, message) =>
             sum + (message.tokenUsage?.input || 0) + (message.tokenUsage?.output || 0),
@@ -2067,6 +2083,15 @@ export class SessionManager {
         return undefined;
       }
     };
+    const parseToolProvenance = (value: string | null): TraceStep['toolProvenance'] | undefined => {
+      if (!value) return undefined;
+      try {
+        const parsed = JSON.parse(value) as TraceStep['toolProvenance'];
+        return typeof parsed?.trustedBuiltin === 'boolean' ? parsed : undefined;
+      } catch {
+        return undefined;
+      }
+    };
     return rows.map((row) => ({
       id: row.id,
       type: row.type as TraceStep['type'],
@@ -2076,6 +2101,7 @@ export class SessionManager {
       toolName: row.tool_name || undefined,
       toolInput: parseToolInput(row.tool_input),
       toolOutput: row.tool_output || undefined,
+      toolProvenance: parseToolProvenance(row.tool_provenance),
       isError: row.is_error === 1 ? true : undefined,
       timestamp: row.timestamp,
       duration: row.duration ?? undefined,
@@ -2161,6 +2187,7 @@ export class SessionManager {
       tool_name: step.toolName ?? null,
       tool_input: step.toolInput ? JSON.stringify(step.toolInput) : null,
       tool_output: step.toolOutput ?? null,
+      tool_provenance: step.toolProvenance ? JSON.stringify(step.toolProvenance) : null,
       is_error: step.isError ? 1 : null,
       timestamp: step.timestamp,
       duration: step.duration ?? null,
@@ -2178,6 +2205,11 @@ export class SessionManager {
       rowUpdates.tool_input = updates.toolInput ? JSON.stringify(updates.toolInput) : null;
     }
     if (updates.toolOutput !== undefined) rowUpdates.tool_output = updates.toolOutput;
+    if (updates.toolProvenance !== undefined) {
+      rowUpdates.tool_provenance = updates.toolProvenance
+        ? JSON.stringify(updates.toolProvenance)
+        : null;
+    }
     if (updates.isError !== undefined) rowUpdates.is_error = updates.isError ? 1 : 0;
     if (updates.timestamp !== undefined) rowUpdates.timestamp = updates.timestamp;
     if (updates.duration !== undefined) rowUpdates.duration = updates.duration;

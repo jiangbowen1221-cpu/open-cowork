@@ -127,6 +127,13 @@ describe('ClaudeAgentRunner 驭马智能体 SDK integration', () => {
     );
   });
 
+  it('restores trusted built-in tool provenance when MCP configuration is served from cache', () => {
+    expect(agentRunnerContent).toContain('trustedBuiltinToolNames: string[]');
+    expect(agentRunnerContent).toContain(
+      'for (const toolName of this._mcpServersCache.trustedBuiltinToolNames)'
+    );
+  });
+
   it('uses resolved model image capability instead of assuming all providers support images', () => {
     expect(agentRunnerContent).toContain(
       "const imageCapable = Array.isArray(piModel.input) && piModel.input.includes('image');"

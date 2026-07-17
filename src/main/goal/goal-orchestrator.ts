@@ -398,7 +398,8 @@ export class GoalOrchestrator {
       for (const evidence of workerResult.evidence) {
         store.addGoalEvidence(
           goal.id,
-          this.bindEvidenceToCriteria(evidence, goal.planBaseline as GoalPlan)
+          this.bindEvidenceToCriteria(evidence, goal.planBaseline as GoalPlan),
+          { expectedEvidenceEpoch: goal.evidenceEpoch }
         );
       }
 
@@ -573,6 +574,37 @@ export class GoalOrchestrator {
         `Required acceptance criterion "${unauditableCriterion.id}" must name an auditable evidence type.`
       );
     }
+    const requiredCriteria = plan.criteria.filter((criterion) => criterion.kind === 'required');
+    for (const evidenceKind of [
+      'test_result',
+      'startup_result',
+      'artifact',
+      'git_diff',
+      'changed_file',
+      'runtime_trace',
+    ] as const) {
+      const sameKind = requiredCriteria.filter((criterion) =>
+        this.expectedEvidenceKinds(
+          `${criterion.description} ${criterion.evidenceRequired.join(' ')}`
+        ).includes(evidenceKind)
+      );
+      if (sameKind.length < 2) continue;
+      const locators = sameKind.map((criterion) => ({
+        criterion,
+        locator: this.normalizeEvidenceLocator(criterion.evidenceLocator || ''),
+      }));
+      const missing = locators.find(({ locator }) => locator.length < 6);
+      if (missing) {
+        throw new Error(
+          `Required acceptance criterion "${missing.criterion.id}" must define a unique evidenceLocator for shared evidence kind ${evidenceKind}.`
+        );
+      }
+      if (new Set(locators.map(({ locator }) => locator)).size !== locators.length) {
+        throw new Error(
+          `Required acceptance criteria sharing evidence kind ${evidenceKind} must use distinct evidenceLocator values.`
+        );
+      }
+    }
     if (plan.steps.length === 0) throw new Error('Goal plan must contain executable steps.');
   }
 
@@ -734,11 +766,17 @@ export class GoalOrchestrator {
     const normalizedSource = this.normalizeEvidenceLocator(evidence.source);
     const locatorMatches =
       normalizedSource.length >= 6
-        ? candidates.filter((criterion) =>
-            criterion.evidenceRequired.some((requirement) =>
+        ? candidates.filter((criterion) => {
+            const explicitLocator = this.normalizeEvidenceLocator(criterion.evidenceLocator || '');
+            if (explicitLocator.length >= 6) {
+              return (
+                normalizedSource === explicitLocator || normalizedSource.includes(explicitLocator)
+              );
+            }
+            return criterion.evidenceRequired.some((requirement) =>
               this.normalizeEvidenceLocator(requirement).includes(normalizedSource)
-            )
-          )
+            );
+          })
         : [];
     return {
       ...evidence,
@@ -776,12 +814,17 @@ export class GoalOrchestrator {
         metadata.rendererVisible === true &&
         metadata.blackScreen === false &&
         metadata.visualVerifier === 'gui_verify_vision' &&
+        metadata.trustedGuiServer === true &&
+        metadata.freshCapture === true &&
+        typeof metadata.capturedAt === 'number' &&
+        typeof metadata.startupTraceStepId === 'string' &&
+        metadata.startupTraceStepId.length > 0 &&
         typeof metadata.screenshotPath === 'string' &&
         metadata.screenshotPath.length > 0 &&
         metadata.screenshotExists === true &&
         typeof metadata.screenshotHash === 'string' &&
         metadata.screenshotHash.length === 64 &&
-        Boolean(evidence.hash)
+        evidence.hash === metadata.screenshotHash
       );
     }
     if (evidence.kind === 'artifact') return metadata.exists === true;
@@ -821,8 +864,11 @@ export class GoalOrchestrator {
   }
 
   private shouldStop(goal: GoalRecord): boolean {
-    return ['paused', 'blocked', 'budget_limited', 'completed', 'cancelled', 'failed'].includes(
-      goal.status
+    return (
+      this.dependencies.signal?.aborted === true ||
+      ['paused', 'blocked', 'budget_limited', 'completed', 'cancelled', 'failed'].includes(
+        goal.status
+      )
     );
   }
 

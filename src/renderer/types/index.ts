@@ -119,6 +119,11 @@ export interface TraceStep {
   toolName?: string;
   toolInput?: Record<string, unknown>;
   toolOutput?: string;
+  toolProvenance?: {
+    trustedBuiltin: boolean;
+    serverName?: string;
+    originalToolName?: string;
+  };
   isError?: boolean;
   timestamp: number;
   duration?: number;

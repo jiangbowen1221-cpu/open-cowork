@@ -13,11 +13,12 @@ import {
 describe('goal role prompts', () => {
   it('parses fenced structured plans without inventing a fixed step count', () => {
     const plan = parseGoalPlanResponse(`\`\`\`json
-      {"title":"交付","summary":"真实验收","steps":[{"id":"s1","description":"启动","criterionIds":["c1"],"status":"pending"}],"criteria":[{"id":"c1","description":"真实启动","kind":"required","evidenceRequired":["退出码"]}],"deviations":[]}
+      {"title":"交付","summary":"真实验收","steps":[{"id":"s1","description":"启动","criterionIds":["c1"],"status":"pending"}],"criteria":[{"id":"c1","description":"真实启动","kind":"required","evidenceLocator":"npm run dev:desktop","evidenceRequired":["退出码"]}],"deviations":[]}
     \`\`\``);
 
     expect(plan.steps).toHaveLength(1);
     expect(plan.criteria[0].kind).toBe('required');
+    expect(plan.criteria[0].evidenceLocator).toBe('npm run dev:desktop');
   });
 
   it('rejects malformed plans and verifier responses that cannot be audited', () => {

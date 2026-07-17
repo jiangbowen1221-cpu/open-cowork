@@ -179,6 +179,10 @@ export interface AddGoalEvidenceInput {
   metadata?: Record<string, unknown>;
 }
 
+export interface AddGoalEvidenceOptions {
+  expectedEvidenceEpoch?: number;
+}
+
 export interface RunFailureInput {
   category: AgentFailureCategory;
   message: string;
@@ -898,9 +902,21 @@ export class AgentRunStore {
       .filter((goal): goal is GoalRecord => Boolean(goal));
   }
 
-  addGoalEvidence(goalId: string, input: AddGoalEvidenceInput): GoalEvidence {
+  addGoalEvidence(
+    goalId: string,
+    input: AddGoalEvidenceInput,
+    options: AddGoalEvidenceOptions = {}
+  ): GoalEvidence {
     const goal = this.getGoal(goalId);
     if (!goal) throw new Error(`Goal not found: ${goalId}`);
+    if (
+      options.expectedEvidenceEpoch !== undefined &&
+      goal.evidenceEpoch !== options.expectedEvidenceEpoch
+    ) {
+      throw new Error(
+        `Stale evidence epoch for goal ${goalId}: expected ${options.expectedEvidenceEpoch}, current ${goal.evidenceEpoch}.`
+      );
+    }
     const row: GoalEvidenceRow = {
       id: randomUUID(),
       goal_id: goalId,

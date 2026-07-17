@@ -1,7 +1,7 @@
 import Database from 'better-sqlite3';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { GoalOrchestrator } from '../src/main/goal/goal-orchestrator';
+import { GoalOrchestrator, type GoalWorkerResult } from '../src/main/goal/goal-orchestrator';
 import type { GoalPlan, GoalStrategy, GoalVerifierVerdict } from '../src/main/goal/goal-types';
 import { AgentRunStore } from '../src/main/run/run-store';
 
@@ -302,12 +302,14 @@ describe('GoalOrchestrator', () => {
             id: 'unit-tests',
             description: '目标状态单元测试通过',
             kind: 'required',
+            evidenceLocator: 'npx vitest run tests/goal-state-machine.test.ts',
             evidenceRequired: ['真实测试命令及退出码'],
           },
           {
             id: 'migration-tests',
             description: '旧数据库迁移测试通过',
             kind: 'required',
+            evidenceLocator: 'npx vitest run tests/goal-migration.test.ts',
             evidenceRequired: ['真实测试命令及退出码'],
           },
         ],
@@ -855,12 +857,14 @@ describe('GoalOrchestrator', () => {
             id: 'state-tests',
             description: '目标状态测试通过',
             kind: 'required',
+            evidenceLocator: 'npx vitest run tests/goal-state-machine.test.ts',
             evidenceRequired: ['运行 npx vitest run tests/goal-state-machine.test.ts 并记录退出码'],
           },
           {
             id: 'migration-tests',
             description: '旧数据库迁移测试通过',
             kind: 'required',
+            evidenceLocator: 'npx vitest run tests/goal-migration.test.ts',
             evidenceRequired: ['运行 npx vitest run tests/goal-migration.test.ts 并记录退出码'],
           },
         ],
@@ -911,6 +915,45 @@ describe('GoalOrchestrator', () => {
     expect(evidence.find((item) => item.source.includes('goal-migration'))?.criterionIds).toEqual([
       'migration-tests',
     ]);
+  });
+
+  it('rejects required same-kind criteria without unique evidence locators', async () => {
+    const worker = vi.fn();
+    const orchestrator = new GoalOrchestrator({
+      store,
+      planner: async () => ({
+        ...plan(),
+        criteria: [
+          {
+            id: 'first-tests',
+            description: '第一组测试必须通过',
+            kind: 'required',
+            evidenceRequired: ['真实测试命令及退出码'],
+          },
+          {
+            id: 'second-tests',
+            description: '第二组测试必须通过',
+            kind: 'required',
+            evidenceRequired: ['真实测试命令及退出码'],
+          },
+        ],
+      }),
+      worker,
+      verifier: async () => verdict(true),
+      strategist: async () => strategy(),
+    });
+
+    const result = await orchestrator.run({
+      sessionId: 'session-1',
+      objective: '分别验证两组测试',
+      name: '拒绝模糊证据归属',
+    });
+
+    expect(result.status).toBe('failed');
+    expect(worker).not.toHaveBeenCalled();
+    expect(store.listGoalEvents(result.id).some((event) => event.type === 'planner_failed')).toBe(
+      true
+    );
   });
 
   it('continues converging when consecutive verifier gaps are different', async () => {
@@ -1286,6 +1329,64 @@ describe('GoalOrchestrator', () => {
 
     await expect(running).resolves.toMatchObject({ status: 'paused' });
     expect(worker).toHaveBeenCalledTimes(1);
+  });
+
+  it('does not let an aborted worker mutate a goal after pause and immediate resume', async () => {
+    const controller = new AbortController();
+    let releaseWorker: (() => void) | undefined;
+    const worker = vi.fn(
+      () =>
+        new Promise<GoalWorkerResult>((resolve) => {
+          releaseWorker = () =>
+            resolve({
+              output: '旧执行器迟到完成',
+              summary: '旧执行器结果',
+              evidence: [
+                {
+                  kind: 'test_result',
+                  summary: '旧执行器测试通过',
+                  source: 'npx vitest run tests/old-worker.test.ts',
+                  passed: true,
+                  metadata: { exitCode: 0, skipped: false, output: '1 passed' },
+                },
+              ],
+              tokensUsed: 10,
+            });
+        })
+    );
+    const orchestrator = new GoalOrchestrator({
+      store,
+      planner: async () => plan(),
+      worker,
+      verifier: async () => verdict(true),
+      strategist: async () => strategy(),
+      signal: controller.signal,
+    });
+    const running = orchestrator.run({
+      sessionId: 'session-1',
+      objective: '暂停后立即继续仍需隔离旧执行器',
+      name: '快速恢复代次隔离',
+      maxWorkerRounds: 2,
+      maxVerifierRounds: 2,
+    });
+
+    await vi.waitFor(() => expect(worker).toHaveBeenCalledTimes(1));
+    const active = store.getLatestGoalBySession('session-1')!;
+    store.transitionGoal(active.id, 'paused', { currentAction: '用户暂停' });
+    controller.abort();
+    const resumed = store.claimGoalForResume(active.id, {
+      currentAction: '新执行器已领取恢复请求',
+    });
+    expect(resumed.evidenceEpoch).toBe(1);
+    releaseWorker?.();
+
+    await expect(running).resolves.toMatchObject({ status: 'executing', evidenceEpoch: 1 });
+    expect(store.listGoalEvidence(active.id, { evidenceEpoch: 1 })).toEqual([]);
+    expect(store.getGoal(active.id)).toMatchObject({
+      status: 'executing',
+      evidenceEpoch: 1,
+      currentAction: '新执行器已领取恢复请求',
+    });
   });
 
   it('can continue a budget-limited goal with additional persisted rounds', async () => {

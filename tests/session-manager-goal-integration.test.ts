@@ -1,4 +1,5 @@
 import fs from 'node:fs';
+import { createHash } from 'node:crypto';
 import os from 'node:os';
 import path from 'node:path';
 
@@ -183,6 +184,7 @@ vi.mock('../src/main/claude/agent-runner', () => ({
         });
       }
       if (runtime.emitValidationEvidence) {
+        const startupTimestamp = Date.now();
         this.options.sendToRenderer({
           type: 'trace.step',
           payload: {
@@ -195,10 +197,17 @@ vi.mock('../src/main/claude/agent-runner', () => ({
               toolName: 'bash',
               toolInput: { command: 'npm run typecheck && npm run dev:desktop' },
               toolOutput: 'typecheck passed\nElectron process started',
-              timestamp: Date.now(),
+              timestamp: startupTimestamp,
             },
           },
         });
+        const visualCapturedAt = Date.now();
+        fs.utimesSync(
+          runtime.visualScreenshotPath,
+          visualCapturedAt / 1_000,
+          visualCapturedAt / 1_000
+        );
+        const visualScreenshotBytes = fs.readFileSync(runtime.visualScreenshotPath);
         this.options.sendToRenderer({
           type: 'trace.step',
           payload: {
@@ -208,7 +217,8 @@ vi.mock('../src/main/claude/agent-runner', () => ({
               type: 'tool_call',
               status: 'completed',
               title: 'Verify Aladdin renderer',
-              toolName: 'gui_verify_vision',
+              toolName: 'mcp__GUI_Operate__gui_verify_vision',
+              toolProvenance: { trustedBuiltin: true, serverName: 'GUI_Operate' },
               toolInput: { question: '阿拉丁智能系统主界面是否可见且没有黑屏？' },
               toolOutput: JSON.stringify({
                 success: true,
@@ -216,8 +226,14 @@ vi.mock('../src/main/claude/agent-runner', () => ({
                 answer: '主界面内容清晰可见，没有黑屏。',
                 operationSuccess: true,
                 screenshot_path: runtime.visualScreenshotPath,
+                verification_source: 'aladdin-bundled-gui-operate',
+                attestation_version: 1,
+                fresh_capture: true,
+                captured_at: visualCapturedAt,
+                screenshot_sha256: createHash('sha256').update(visualScreenshotBytes).digest('hex'),
+                screenshot_size: visualScreenshotBytes.byteLength,
               }),
-              timestamp: Date.now(),
+              timestamp: visualCapturedAt,
             },
           },
         });
@@ -263,8 +279,21 @@ describe('SessionManager goal-mode integration', () => {
     runtime.releaseWorkspaceCapture = undefined;
     runtime.emitValidationEvidence = true;
     runtime.onCompaction = undefined;
-    runtime.visualScreenshotPath = path.join(root, 'aladdin-visible.png');
-    fs.writeFileSync(runtime.visualScreenshotPath, 'real screenshot bytes', 'utf8');
+    runtime.visualScreenshotPath = path.join(
+      root,
+      'yuma-agent',
+      'gui_operate',
+      'screenshots',
+      `gui_verify_${Date.now()}.png`
+    );
+    fs.mkdirSync(path.dirname(runtime.visualScreenshotPath), { recursive: true });
+    fs.writeFileSync(
+      runtime.visualScreenshotPath,
+      Buffer.from(
+        'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=',
+        'base64'
+      )
+    );
   });
 
   afterEach(() => {

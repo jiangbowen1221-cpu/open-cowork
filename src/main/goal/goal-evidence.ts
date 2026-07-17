@@ -1,11 +1,14 @@
 import { createHash } from 'node:crypto';
 import { execFile } from 'node:child_process';
-import { readFileSync, statSync } from 'node:fs';
 import { readFile, stat } from 'node:fs/promises';
 import { isAbsolute, relative, resolve } from 'node:path';
 
 import type { TraceStep } from '../../renderer/types';
 import type { AddGoalEvidenceInput } from '../run/run-store';
+import {
+  BUNDLED_GUI_VERIFY_TOOL_NAME,
+  verifyGuiVisionAttestation,
+} from '../mcp/gui-vision-attestation';
 
 export interface WorkspaceCheckpointFile {
   path: string;
@@ -295,7 +298,6 @@ const STARTUP_COMMAND =
   /(?:^|\s)(?:npm|pnpm|yarn|bun)\s+(?:run\s+)?(?:dev(?::[\w-]+)?|start(?::[\w-]+)?)\b|(?:^|\s)(?:electron(?:\.exe)?)\b/i;
 const ARTIFACT_CHECK_COMMAND =
   /\b(?:Test-Path|Get-Item|Get-FileHash)\b|(?:^|\s)(?:tar\s+-tf|unzip\s+-l|7z\s+l)\b/i;
-const GUI_VISUAL_VERIFY_TOOL = /gui_verify_vision/i;
 const WRITE_TOOL =
   /(?:^|[_-])(?:write|edit|patch|delete|remove|move|rename|upload|publish|deploy)(?:[_-]|$)/i;
 const READ_ONLY_TOOL = /(?:^|[_-])(?:read|list|search|find|stat|inspect)(?:[_-]|$)/i;
@@ -314,14 +316,21 @@ function commandFromTrace(step: TraceStep): string | undefined {
 
 function parseGuiStartupVerification(
   step: TraceStep,
-  output: string
+  output: string,
+  startupStep?: TraceStep
 ): {
   eligible: boolean;
   operationSuccess: boolean;
   screenshotPath?: string;
+  screenshotHash?: string;
+  trustedGuiServer: boolean;
+  freshCapture: boolean;
+  capturedAt?: number;
+  attestationReason?: string;
+  startupTraceStepId?: string;
   question: string;
 } | null {
-  if (!GUI_VISUAL_VERIFY_TOOL.test(step.toolName || '')) return null;
+  if (step.toolName !== BUNDLED_GUI_VERIFY_TOOL_NAME) return null;
   let parsed: Record<string, unknown> = {};
   try {
     parsed = JSON.parse(output) as Record<string, unknown>;
@@ -335,6 +344,13 @@ function parseGuiStartupVerification(
     typeof parsed.screenshot_path === 'string' && parsed.screenshot_path.trim()
       ? parsed.screenshot_path.trim()
       : undefined;
+  const attestation = verifyGuiVisionAttestation({
+    toolName: step.toolName,
+    trustedBuiltinTool: step.toolProvenance?.trustedBuiltin === true,
+    output: parsed,
+    traceTimestamp: step.timestamp,
+    startupTimestamp: startupStep?.timestamp,
+  });
   return {
     eligible:
       /(?:阿拉丁|aladdin)/i.test(question) &&
@@ -344,6 +360,12 @@ function parseGuiStartupVerification(
       ),
     operationSuccess: parsed.operationSuccess === true,
     screenshotPath,
+    screenshotHash: attestation.screenshotHash,
+    trustedGuiServer: attestation.trusted,
+    freshCapture: attestation.freshCapture === true,
+    capturedAt: attestation.capturedAt,
+    attestationReason: attestation.reason,
+    startupTraceStepId: startupStep?.id,
     question,
   };
 }
@@ -351,102 +373,111 @@ function parseGuiStartupVerification(
 export function collectGoalEvidenceFromTrace(
   traceSteps: readonly TraceStep[]
 ): AddGoalEvidenceInput[] {
-  return traceSteps
-    .filter((step) => step.type === 'tool_call' && ['completed', 'error'].includes(step.status))
-    .flatMap((step) => {
-      const command = commandFromTrace(step);
-      const output = (step.toolOutput || '').slice(0, 12_000);
-      const commandPassed = step.status === 'completed' && !step.isError;
-      const guiStartupVerification = parseGuiStartupVerification(step, output);
-      let screenshotHash: string | undefined;
-      if (guiStartupVerification?.screenshotPath) {
-        try {
-          if (statSync(guiStartupVerification.screenshotPath).isFile()) {
-            screenshotHash = createHash('sha256')
-              .update(readFileSync(guiStartupVerification.screenshotPath))
-              .digest('hex');
-          }
-        } catch {
-          // Missing or unreadable screenshots cannot satisfy visual startup acceptance.
-        }
-      }
-      const kinds = new Set<AddGoalEvidenceInput['kind']>();
-      if (command && VALIDATION_COMMAND.test(command)) kinds.add('test_result');
-      if (command && STARTUP_COMMAND.test(command)) kinds.add('startup_result');
-      if (guiStartupVerification) kinds.add('startup_result');
-      if (command && ARTIFACT_CHECK_COMMAND.test(command)) kinds.add('artifact');
-      if (kinds.size === 0) kinds.add('runtime_trace');
-      const source = guiStartupVerification
-        ? `${step.toolName || 'gui_verify_vision'}:${
-            guiStartupVerification.screenshotPath || 'missing-screenshot'
-          }`
-        : command || step.toolName || step.title;
-      const explicitlySideEffecting =
-        WRITE_TOOL.test(step.toolName || '') ||
-        Boolean(command && (SIDE_EFFECT_COMMAND.test(command) || BUILD_COMMAND.test(command)));
-      const explicitlyReadOnly =
-        READ_ONLY_TOOL.test(step.toolName || '') ||
-        Boolean(guiStartupVerification) ||
-        Boolean(
-          command &&
-          !BUILD_COMMAND.test(command) &&
-          (VALIDATION_COMMAND.test(command) || ARTIFACT_CHECK_COMMAND.test(command))
+  const completedTraceSteps = traceSteps.filter(
+    (step) => step.type === 'tool_call' && ['completed', 'error'].includes(step.status)
+  );
+  return completedTraceSteps.flatMap((step, stepIndex) => {
+    const command = commandFromTrace(step);
+    const output = (step.toolOutput || '').slice(0, 12_000);
+    const commandPassed = step.status === 'completed' && !step.isError;
+    const startupStep = completedTraceSteps
+      .slice(0, stepIndex)
+      .reverse()
+      .find((candidate) => {
+        const candidateCommand = commandFromTrace(candidate);
+        return (
+          candidate.status === 'completed' &&
+          !candidate.isError &&
+          Boolean(candidateCommand && STARTUP_COMMAND.test(candidateCommand))
         );
-      const sideEffecting = explicitlySideEffecting || !explicitlyReadOnly;
-      const idempotent = explicitlyReadOnly && !explicitlySideEffecting;
-      return [...kinds].map((kind) => {
-        const skipped = /(?:\bskipped?\b|跳过)/i.test(output);
-        const failureComparableOutput = output.replace(/\b0+\s+fail(?:ed|ures?)\b/gi, '');
-        const failedOutput = /(?:\b[1-9]\d*\s+failed\b|\bfail(?:ed|ure)?\b|失败)/i.test(
-          failureComparableOutput
-        );
-        const artifactMissing =
-          kind === 'artifact' && /(?:^|\s)(?:false|不存在|not found|missing)(?:\s|$)/i.test(output);
-        const basePassed = commandPassed && !failedOutput && !skipped && !artifactMissing;
-        const passed =
-          kind !== 'startup_result'
-            ? basePassed
-            : guiStartupVerification
-              ? basePassed &&
-                guiStartupVerification.eligible &&
-                guiStartupVerification.operationSuccess &&
-                Boolean(screenshotHash)
-              : undefined;
-        return {
-          kind,
-          summary: `${step.title}: ${passed === undefined ? '等待真实视觉验收' : passed ? '成功' : '失败'}`,
-          source,
-          passed,
-          hash:
-            kind === 'startup_result' && guiStartupVerification && screenshotHash
-              ? screenshotHash
-              : createHash('sha256').update(`${kind}\n${source}\n${output}`).digest('hex'),
-          metadata: {
-            traceStepId: step.id,
-            output,
-            timestamp: step.timestamp,
-            exitCode: commandPassed ? 0 : 1,
-            skipped,
-            sideEffecting,
-            idempotent,
-            ...(kind === 'startup_result' && guiStartupVerification
-              ? {
-                  rendererVisible:
-                    guiStartupVerification.eligible && guiStartupVerification.operationSuccess,
-                  blackScreen:
-                    guiStartupVerification.eligible && guiStartupVerification.operationSuccess
-                      ? false
-                      : undefined,
-                  visualVerifier: 'gui_verify_vision',
-                  screenshotPath: guiStartupVerification.screenshotPath,
-                  screenshotExists: Boolean(screenshotHash),
-                  screenshotHash,
-                  visualQuestion: guiStartupVerification.question,
-                }
-              : {}),
-            ...(kind === 'artifact' ? { exists: !artifactMissing } : {}),
-          },
-        } satisfies AddGoalEvidenceInput;
       });
+    const guiStartupVerification = parseGuiStartupVerification(step, output, startupStep);
+    const screenshotHash = guiStartupVerification?.screenshotHash;
+    const kinds = new Set<AddGoalEvidenceInput['kind']>();
+    if (command && VALIDATION_COMMAND.test(command)) kinds.add('test_result');
+    if (command && STARTUP_COMMAND.test(command)) kinds.add('startup_result');
+    if (guiStartupVerification) kinds.add('startup_result');
+    if (command && ARTIFACT_CHECK_COMMAND.test(command)) kinds.add('artifact');
+    if (kinds.size === 0) kinds.add('runtime_trace');
+    const source = guiStartupVerification
+      ? `${step.toolName || 'gui_verify_vision'}:${
+          guiStartupVerification.screenshotPath || 'missing-screenshot'
+        }`
+      : command || step.toolName || step.title;
+    const explicitlySideEffecting =
+      WRITE_TOOL.test(step.toolName || '') ||
+      Boolean(command && (SIDE_EFFECT_COMMAND.test(command) || BUILD_COMMAND.test(command)));
+    const explicitlyReadOnly =
+      READ_ONLY_TOOL.test(step.toolName || '') ||
+      Boolean(guiStartupVerification) ||
+      Boolean(
+        command &&
+        !BUILD_COMMAND.test(command) &&
+        (VALIDATION_COMMAND.test(command) || ARTIFACT_CHECK_COMMAND.test(command))
+      );
+    const sideEffecting = explicitlySideEffecting || !explicitlyReadOnly;
+    const idempotent = explicitlyReadOnly && !explicitlySideEffecting;
+    return [...kinds].map((kind) => {
+      const skipped = /(?:\bskipped?\b|跳过)/i.test(output);
+      const failureComparableOutput = output.replace(/\b0+\s+fail(?:ed|ures?)\b/gi, '');
+      const failedOutput = /(?:\b[1-9]\d*\s+failed\b|\bfail(?:ed|ure)?\b|失败)/i.test(
+        failureComparableOutput
+      );
+      const artifactMissing =
+        kind === 'artifact' && /(?:^|\s)(?:false|不存在|not found|missing)(?:\s|$)/i.test(output);
+      const basePassed = commandPassed && !failedOutput && !skipped && !artifactMissing;
+      const passed =
+        kind !== 'startup_result'
+          ? basePassed
+          : guiStartupVerification
+            ? basePassed &&
+              guiStartupVerification.eligible &&
+              guiStartupVerification.operationSuccess &&
+              guiStartupVerification.trustedGuiServer &&
+              guiStartupVerification.freshCapture &&
+              Boolean(screenshotHash)
+            : undefined;
+      return {
+        kind,
+        summary: `${step.title}: ${passed === undefined ? '等待真实视觉验收' : passed ? '成功' : '失败'}`,
+        source,
+        passed,
+        hash:
+          kind === 'startup_result' && guiStartupVerification && screenshotHash
+            ? screenshotHash
+            : createHash('sha256').update(`${kind}\n${source}\n${output}`).digest('hex'),
+        metadata: {
+          traceStepId: step.id,
+          output,
+          timestamp: step.timestamp,
+          exitCode: commandPassed ? 0 : 1,
+          skipped,
+          sideEffecting,
+          idempotent,
+          ...(kind === 'startup_result' && guiStartupVerification
+            ? {
+                rendererVisible:
+                  guiStartupVerification.eligible && guiStartupVerification.operationSuccess,
+                blackScreen:
+                  guiStartupVerification.eligible && guiStartupVerification.operationSuccess
+                    ? false
+                    : undefined,
+                visualVerifier: 'gui_verify_vision',
+                screenshotPath: guiStartupVerification.screenshotPath,
+                screenshotExists:
+                  guiStartupVerification.trustedGuiServer && Boolean(screenshotHash),
+                screenshotHash,
+                trustedGuiServer: guiStartupVerification.trustedGuiServer,
+                freshCapture: guiStartupVerification.freshCapture,
+                capturedAt: guiStartupVerification.capturedAt,
+                attestationReason: guiStartupVerification.attestationReason,
+                startupTraceStepId: guiStartupVerification.startupTraceStepId,
+                visualQuestion: guiStartupVerification.question,
+              }
+            : {}),
+          ...(kind === 'artifact' ? { exists: !artifactMissing } : {}),
+        },
+      } satisfies AddGoalEvidenceInput;
     });
+  });
 }

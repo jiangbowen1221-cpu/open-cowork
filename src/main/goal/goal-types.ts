@@ -30,6 +30,7 @@ export interface GoalAcceptanceCriterion {
   id: string;
   description: string;
   kind: GoalCriterionKind;
+  evidenceLocator?: string;
   evidenceRequired: string[];
 }
 

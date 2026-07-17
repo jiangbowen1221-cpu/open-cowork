@@ -94,6 +94,7 @@ export interface TraceStepRow {
   tool_name: string | null;
   tool_input: string | null; // JSON string
   tool_output: string | null;
+  tool_provenance: string | null;
   is_error: number | null;
   timestamp: number;
   duration: number | null;
@@ -289,12 +290,14 @@ function initializeSchema(database: Database.Database): void {
       tool_name TEXT,
       tool_input TEXT,
       tool_output TEXT,
+      tool_provenance TEXT,
       is_error INTEGER,
       timestamp INTEGER NOT NULL,
       duration INTEGER,
       FOREIGN KEY (session_id) REFERENCES sessions(id) ON DELETE CASCADE
     )
   `);
+    ensureColumn(database, 'trace_steps', 'tool_provenance', 'tool_provenance TEXT');
 
     // Create index for faster message queries
     database.exec(`
@@ -499,9 +502,9 @@ export function initDatabase(): DatabaseInstance {
 
   const insertTraceStep = rawDb.prepare(`
     INSERT OR REPLACE INTO trace_steps (
-      id, session_id, type, status, title, content, tool_name, tool_input, tool_output, is_error, timestamp, duration
+      id, session_id, type, status, title, content, tool_name, tool_input, tool_output, tool_provenance, is_error, timestamp, duration
     )
-    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
   `);
 
   const getTraceStepsBySessionStmt = rawDb.prepare(`
@@ -643,6 +646,7 @@ export function initDatabase(): DatabaseInstance {
           step.tool_name,
           step.tool_input,
           step.tool_output,
+          step.tool_provenance,
           step.is_error,
           step.timestamp,
           step.duration

@@ -67,6 +67,14 @@ export function parseGoalPlanResponse(text: string): GoalPlan {
       id: requiredString(entry.id, `criteria[${index}].id`),
       description: requiredString(entry.description, `criteria[${index}].description`),
       kind: entry.kind as 'required' | 'supporting',
+      ...(entry.evidenceLocator === undefined
+        ? {}
+        : {
+            evidenceLocator: requiredString(
+              entry.evidenceLocator,
+              `criteria[${index}].evidenceLocator`
+            ),
+          }),
       evidenceRequired: stringArray(entry.evidenceRequired, `criteria[${index}].evidenceRequired`),
     };
   });
@@ -144,9 +152,9 @@ ${JSON.stringify(replan.gaps, null, 2)}`
 原始目标：
 ${objective}${replanContext}
 
-生成少量、具体、可验证的步骤和验收标准。区分 required 与 supporting；可启动程序必须包含真实入口启动检查，界面必须包含结构测试和真实视觉验收。界面启动验收必须同时包含真实启动命令，以及通过 gui_verify_vision 取得截图并确认阿拉丁界面可见且没有黑屏；只有进程退出码不能证明界面可用。每个 required 标准的 description 或 evidenceRequired 必须明确写出至少一种可审计证据：测试结果、启动结果、产物存在性、Git 差异、变更文件或运行轨迹，不能只写“确认正确”“符合要求”等模糊表述。当多个 required 标准需要同一种证据类型时，每个标准还必须写出唯一的具体命令或文件路径，保证真实证据可以准确归属。首次结果将成为不可变验收基线，后续不得静默删除或弱化标准。
+生成少量、具体、可验证的步骤和验收标准。区分 required 与 supporting；可启动程序必须包含真实入口启动检查，界面必须包含结构测试和真实视觉验收。界面启动验收必须同时包含真实启动命令，以及通过 gui_verify_vision 取得截图并确认阿拉丁界面可见且没有黑屏；只有进程退出码不能证明界面可用。每个 required 标准的 description 或 evidenceRequired 必须明确写出至少一种可审计证据：测试结果、启动结果、产物存在性、Git 差异、变更文件或运行轨迹，不能只写“确认正确”“符合要求”等模糊表述。当多个 required 标准需要同一种证据类型时，每个标准必须填写 evidenceLocator，值为该标准唯一的具体命令或文件路径（视觉工具可填写唯一工具来源），保证真实证据可以准确归属；同类标准不得使用相同的 evidenceLocator。首次结果将成为不可变验收基线，后续不得静默删除或弱化标准。
 
-只输出 JSON：{"title":"","summary":"","steps":[{"id":"","description":"","criterionIds":[""],"status":"pending"}],"criteria":[{"id":"","description":"","kind":"required","evidenceRequired":[""]}],"deviations":[]}`;
+只输出 JSON：{"title":"","summary":"","steps":[{"id":"","description":"","criterionIds":[""],"status":"pending"}],"criteria":[{"id":"","description":"","kind":"required","evidenceLocator":"同类证据标准使用的唯一完整命令、文件路径或工具来源；无同类冲突时可省略","evidenceRequired":[""]}],"deviations":[]}`;
 }
 
 interface VerifierPromptInput {
