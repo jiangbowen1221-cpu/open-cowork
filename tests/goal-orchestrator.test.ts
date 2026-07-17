@@ -159,6 +159,43 @@ describe('GoalOrchestrator', () => {
     expect(worker).toHaveBeenCalledTimes(1);
     expect(verifier).not.toHaveBeenCalled();
   });
+
+  it('resumes the same interrupted goal without replacing its immutable baseline', async () => {
+    const existing = store.createGoal({
+      sessionId: 'session-1',
+      objective: '恢复原始目标',
+      name: '恢复目标',
+    });
+    store.transitionGoal(existing.id, 'planning');
+    store.saveGoalPlan(existing.id, plan(), { freezeBaseline: true });
+    store.transitionGoal(existing.id, 'executing');
+    store.recoverInterruptedGoals();
+    const planner = vi.fn(async () => plan());
+    const orchestrator = new GoalOrchestrator({
+      store,
+      planner,
+      worker: async () => ({
+        output: '已恢复并完成真实测试',
+        summary: '恢复完成',
+        evidence: [],
+        tokensUsed: 20,
+      }),
+      verifier: async () => verdict(true),
+      strategist: async () => strategy(),
+    });
+
+    const result = await orchestrator.run({
+      sessionId: 'session-1',
+      objective: '恢复原始目标',
+      name: '恢复目标',
+      goalId: existing.id,
+    });
+
+    expect(result.id).toBe(existing.id);
+    expect(result.status).toBe('completed');
+    expect(result.planBaseline).toEqual(plan());
+    expect(planner).not.toHaveBeenCalled();
+  });
 });
 
 function plan(): GoalPlan {

@@ -60,6 +60,7 @@ export interface GoalOrchestratorDependencies {
 }
 
 export interface RunGoalInput {
+  goalId?: string;
   sessionId: string;
   objective: string;
   name: string;
@@ -78,32 +79,49 @@ export class GoalOrchestrator {
 
   async run(input: RunGoalInput): Promise<GoalRecord> {
     const { store } = this.dependencies;
-    let goal = store.createGoal({
-      sessionId: input.sessionId,
-      objective: input.objective,
-      name: input.name,
-      budget: {
-        tokenLimit: input.tokenLimit,
-        timeLimitMs: input.timeLimitMs,
-        maxWorkerRounds: input.maxWorkerRounds ?? 8,
-        maxVerifierRounds: input.maxVerifierRounds ?? input.maxWorkerRounds ?? 8,
-      },
-    });
+    let goal: GoalRecord;
+    if (input.goalId) {
+      const existing = store.getGoal(input.goalId);
+      if (!existing) throw new Error(`Goal not found: ${input.goalId}`);
+      if (existing.sessionId !== input.sessionId) {
+        throw new Error('A resumed goal must use its original session.');
+      }
+      if (['completed', 'cancelled', 'failed'].includes(existing.status)) {
+        throw new Error(
+          `Goal ${existing.id} cannot resume from terminal status ${existing.status}.`
+        );
+      }
+      goal = existing;
+    } else {
+      goal = store.createGoal({
+        sessionId: input.sessionId,
+        objective: input.objective,
+        name: input.name,
+        budget: {
+          tokenLimit: input.tokenLimit,
+          timeLimitMs: input.timeLimitMs,
+          maxWorkerRounds: input.maxWorkerRounds ?? 8,
+          maxVerifierRounds: input.maxVerifierRounds ?? input.maxWorkerRounds ?? 8,
+        },
+      });
+    }
 
-    goal = store.transitionGoal(goal.id, 'planning', {
-      phase: 'planning',
-      currentAction: '正在生成结构化计划和验收基线',
-    });
-    const plan = await this.dependencies.planner({ goal, objective: input.objective });
-    this.validatePlan(plan);
-    goal = store.saveGoalPlan(goal.id, plan, { freezeBaseline: true });
+    if (!goal.planBaseline) {
+      goal = store.transitionGoal(goal.id, 'planning', {
+        phase: 'planning',
+        currentAction: '正在生成结构化计划和验收基线',
+      });
+      const plan = await this.dependencies.planner({ goal, objective: input.objective });
+      this.validatePlan(plan);
+      goal = store.saveGoalPlan(goal.id, plan, { freezeBaseline: true });
+    }
     goal = store.transitionGoal(goal.id, 'executing', {
       phase: 'execution',
-      currentAction: '正在执行计划',
+      currentAction: input.goalId ? '已恢复目标，正在重新核验证据并继续执行' : '正在执行计划',
     });
 
     const startedAt = Date.now();
-    for (let round = 1; round <= goal.budget.maxWorkerRounds; round += 1) {
+    for (let round = goal.workerRounds + 1; round <= goal.budget.maxWorkerRounds; round += 1) {
       goal = store.getGoal(goal.id) as GoalRecord;
       if (this.shouldStop(goal)) return goal;
 
