@@ -86,8 +86,8 @@ export function RunStatusPanel({
   const [resumeError, setResumeError] = useState('');
   const validation = getValidation(run);
   const canResume =
-    Boolean(run) &&
-    (run?.status === 'interrupted' || (run?.status === 'failed' && Boolean(run?.retryable)));
+    run !== undefined &&
+    (run.status === 'interrupted' || (run.status === 'failed' && Boolean(run.retryable)));
 
   const handleResume = async () => {
     if (isResuming || !run) return;
