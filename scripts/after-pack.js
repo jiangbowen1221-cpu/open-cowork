@@ -14,6 +14,8 @@ const fs = require('fs');
 const path = require('path');
 const { spawnSync } = require('child_process');
 
+const API_PROVISIONING_FILE = 'yuma-api-provisioning.json';
+
 /**
  * Map electron-builder arch names to koffi directory names.
  * koffi uses: darwin_arm64, darwin_x64, linux_arm64, linux_x64,
@@ -88,6 +90,53 @@ function writeBundledLicenseServerConfig(resourcesDir) {
   console.log(`  ✓ customer build: wrote online license server URL to ${configPath}`);
 }
 
+function writeBundledApiProvisioning(resourcesDir, env = process.env) {
+  const apiKey = (env.YUMA_CUSTOMER_API_KEY_FOR_BUILD || '').trim();
+  if (!apiKey) {
+    return false;
+  }
+
+  const baseUrl = (env.YUMA_CUSTOMER_API_BASE_URL_FOR_BUILD || '').trim().replace(/\/+$/, '');
+  const model = (env.YUMA_CUSTOMER_API_MODEL_FOR_BUILD || '').trim();
+  if (!baseUrl || !model) {
+    throw new Error(
+      'YUMA_CUSTOMER_API_BASE_URL_FOR_BUILD and YUMA_CUSTOMER_API_MODEL_FOR_BUILD are required when pre-provisioning a customer API key'
+    );
+  }
+
+  let parsedBaseUrl;
+  try {
+    parsedBaseUrl = new URL(baseUrl);
+  } catch {
+    throw new Error('YUMA_CUSTOMER_API_BASE_URL_FOR_BUILD must be a valid URL');
+  }
+  if (parsedBaseUrl.protocol !== 'https:' && parsedBaseUrl.hostname !== 'localhost') {
+    throw new Error('Customer API provisioning requires an HTTPS base URL');
+  }
+
+  const configPath = path.join(resourcesDir, API_PROVISIONING_FILE);
+  fs.writeFileSync(
+    configPath,
+    JSON.stringify(
+      {
+        schemaVersion: 1,
+        provider: 'custom',
+        customProtocol: 'openai',
+        apiKey,
+        baseUrl,
+        model,
+      },
+      null,
+      2
+    ),
+    'utf8'
+  );
+  console.log(
+    `  customer build: pre-provisioned OpenAI-compatible API (${parsedBaseUrl.origin}, model ${model}; key redacted)`
+  );
+  return true;
+}
+
 function copyBundledNpmRuntime(projectRoot, resourcesDir, platform, archName) {
   const platformRoot =
     platform === 'win32'
@@ -156,6 +205,7 @@ async function afterPack(context) {
     console.log(`  ✓ internal build: wrote license bypass marker ${markerPath}`);
   }
   writeBundledLicenseServerConfig(resourcesDir);
+  writeBundledApiProvisioning(resourcesDir);
   copyBundledNpmRuntime(path.join(__dirname, '..'), resourcesDir, platform, archName);
 
   const appAsarUnpacked = path.join(resourcesDir, 'app.asar.unpacked');
@@ -273,3 +323,4 @@ async function afterPack(context) {
 
 module.exports = afterPack;
 module.exports.copyBundledNpmRuntime = copyBundledNpmRuntime;
+module.exports.writeBundledApiProvisioning = writeBundledApiProvisioning;

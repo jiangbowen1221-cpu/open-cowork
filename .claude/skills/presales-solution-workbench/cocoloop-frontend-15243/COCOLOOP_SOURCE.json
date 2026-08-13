@@ -1,0 +1,19 @@
+{
+  "id": "15243",
+  "directory": "cocoloop-frontend-nextjs-16-complete-documentation-15243",
+  "category": "前端",
+  "categorySlug": "frontend",
+  "sourceTag": "frontend",
+  "sourceUrl": "https://hub.cocoloop.cn/skills/15243",
+  "title": "NextJS 16+ Complete Documentation",
+  "subtitle": "Next.js 16 官方文档全量嵌入",
+  "description": "Next.js 16 官方文档完整嵌入，覆盖 App Router、Server Components、Server Actions、缓存策略与部署指南，前端工程化的权威参考。",
+  "creator": "leonaaardob",
+  "bssLevel": "S",
+  "sourceTrust": "",
+  "version": "",
+  "assetName": "leonaaardob-lb-nextjs16-skill-16.1.6.zip",
+  "downloadUrl": "https://dl.cocoloop.cn/bss/skills/leonaaardob-lb-nextjs16-skill-16.1.6.zip",
+  "redistributionLicenseStatus": "unverified",
+  "status": "installed"
+}

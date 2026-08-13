@@ -90,6 +90,11 @@ function saveData() {
     fs.copyFileSync(tempPath, DB_PATH);
     fs.rmSync(tempPath, { force: true });
   }
+  try {
+    fs.chmodSync(DB_PATH, 0o600);
+  } catch {
+    // Some Windows filesystems do not expose POSIX permissions.
+  }
 }
 
 function json(res, status, body) {
@@ -713,10 +718,11 @@ function adminHtml() {
       history.replaceState(null, '', location.pathname);
     }
     $('token').value = localStorage.getItem('licenseAdminToken') || '';
+    const apiBasePath = location.pathname.replace(/\/admin\/?$/, '');
     function saveToken(){ localStorage.setItem('licenseAdminToken', $('token').value.trim()); load(); }
     async function api(path, options={}){
       const token = localStorage.getItem('licenseAdminToken') || $('token').value.trim();
-      const res = await fetch(path, { ...options, headers: { 'Content-Type':'application/json', Authorization: 'Bearer '+token, ...(options.headers||{}) } });
+      const res = await fetch(apiBasePath+path, { ...options, headers: { 'Content-Type':'application/json', Authorization: 'Bearer '+token, ...(options.headers||{}) } });
       const data = await res.json(); if(!res.ok) throw new Error(data.error || '请求失败'); return data;
     }
     function dt(v){ return v ? new Date(Number(v)).toLocaleString() : '永久'; }

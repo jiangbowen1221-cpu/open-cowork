@@ -1,0 +1,19 @@
+{
+  "id": "9185",
+  "directory": "cocoloop-database-notion-api-tools-9185",
+  "category": "数据库",
+  "categorySlug": "database",
+  "sourceTag": "database",
+  "sourceUrl": "https://hub.cocoloop.cn/skills/9185",
+  "title": "Notion API Tools",
+  "subtitle": "Notion API 轻量命令行工具",
+  "description": "Node CLI 工具封装 Notion API，支持搜索、数据库查询和页面创建，密钥外置配置便于团队协作。",
+  "creator": "timenotspace",
+  "bssLevel": "A",
+  "sourceTrust": "",
+  "version": "",
+  "assetName": "timenotspace-notion-api-1.1.0.zip",
+  "downloadUrl": "https://dl.cocoloop.cn/bss/skills/timenotspace-notion-api-1.1.0.zip",
+  "redistributionLicenseStatus": "unverified",
+  "status": "installed"
+}

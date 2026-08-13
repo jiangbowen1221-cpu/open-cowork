@@ -1,0 +1,19 @@
+{
+  "id": "5282",
+  "directory": "cocoloop-legal-jiang-irac-refusal-5282",
+  "category": "法律",
+  "categorySlug": "legal",
+  "sourceTag": "legal",
+  "sourceUrl": "https://hub.cocoloop.cn/skills/5282",
+  "title": "jiang-irac-refusal",
+  "subtitle": "律所级商标复审智能法律顾问",
+  "description": "基于IRAC框架与SJ-6证据链的商标驳回复审引擎，将CNIPA驳回通知转化为要件化论证与风险决策，确保输出可核验、可提交。",
+  "creator": "jisngzhongling",
+  "bssLevel": "S",
+  "sourceTrust": "",
+  "version": "",
+  "assetName": "jiang-irac-refusal.zip",
+  "downloadUrl": "https://dl.cocoloop.cn/bss/skills/jiang-irac-refusal.zip",
+  "redistributionLicenseStatus": "unverified",
+  "status": "installed"
+}

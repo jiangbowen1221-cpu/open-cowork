@@ -679,7 +679,12 @@
     "noQuestions": "No questions",
     "question": "Question",
     "thinking": "Thinking",
-    "executionTime": "Execution time: {{time}}"
+    "executionTime": "Execution time: {{time}}",
+    "memoryCitations": "Used {{count}} memory references",
+    "coreMemoryCount": "Core {{count}}",
+    "experienceMemoryCount": "Experience {{count}}",
+    "coreMemory": "Core memory",
+    "experienceMemory": "Experience memory"
   },
   "schedule": {
     "createTitle": "Create Schedule",

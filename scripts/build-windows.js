@@ -20,7 +20,9 @@ const DIRS = {
   npmCache: path.join(CACHE_ROOT, 'npm-cache'),
 };
 const LOCAL_ELECTRON_DIST = path.join(PROJECT_ROOT, 'node_modules', 'electron', 'dist');
-const RELEASE_DIR = path.join(PROJECT_ROOT, 'release');
+const RELEASE_DIR = path.resolve(
+  process.env.YUMA_RELEASE_DIR || path.join(PROJECT_ROOT, 'release')
+);
 
 function ensureDir(dir) {
   fs.mkdirSync(dir, { recursive: true });
@@ -170,9 +172,16 @@ function verifyPackagedSmokeTest(env) {
   }
 
   console.log('[build:win] Running packaged smoke test:', exePath);
+  const smokeTestUserDataDir = path.join(
+    DIRS.temp,
+    `packaged-smoke-user-data-${process.pid}-${Date.now()}`
+  );
   const result = spawnSync(exePath, ['--smoke-test'], {
     cwd: appOutDir,
-    env,
+    env: {
+      ...env,
+      YUMA_AGENT_SMOKE_TEST_USER_DATA_DIR: smokeTestUserDataDir,
+    },
     encoding: 'utf8',
     timeout: 60_000,
     stdio: 'pipe',
@@ -222,6 +231,10 @@ function main() {
   const hasElectronDistOverride = builderArgs.some((arg) => arg.includes('electronDist'));
   if (!hasElectronDistOverride && fs.existsSync(LOCAL_ELECTRON_DIST)) {
     builderArgs.push(`--config.electronDist=${LOCAL_ELECTRON_DIST}`);
+  }
+  const hasOutputOverride = builderArgs.some((arg) => arg.includes('directories.output'));
+  if (!hasOutputOverride && process.env.YUMA_RELEASE_DIR) {
+    builderArgs.push(`--config.directories.output=${RELEASE_DIR}`);
   }
 
   console.log('[build:win] Using cache root:', DIRS.root);

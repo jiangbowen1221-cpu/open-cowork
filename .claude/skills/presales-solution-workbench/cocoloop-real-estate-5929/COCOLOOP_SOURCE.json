@@ -1,0 +1,19 @@
+{
+  "id": "5929",
+  "directory": "cocoloop-real-estate-habib-pdf-to-json-5929",
+  "category": "房产",
+  "categorySlug": "real-estate",
+  "sourceTag": "real-estate",
+  "sourceUrl": "https://hub.cocoloop.cn/skills/5929",
+  "title": "habib-pdf-to-json",
+  "subtitle": "工程文档结构化提取与转换",
+  "description": "基于 DDC 方法论的建筑工程 PDF 数据提取方案，支持 OCR 识别与原生表格解析，快速转换规格书、BOM 等文档为 Excel/JSON。",
+  "creator": "dbmoradi60",
+  "bssLevel": "S+",
+  "sourceTrust": "",
+  "version": "",
+  "assetName": "habib-pdf-to-json.zip",
+  "downloadUrl": "https://dl.cocoloop.cn/bss/skills/habib-pdf-to-json.zip",
+  "redistributionLicenseStatus": "unverified",
+  "status": "installed"
+}

@@ -1,0 +1,19 @@
+{
+  "id": "6454",
+  "directory": "cocoloop-hr-resumeclaw-6454",
+  "category": "人力资源",
+  "categorySlug": "hr",
+  "sourceTag": "human-resources",
+  "sourceUrl": "https://hub.cocoloop.cn/skills/6454",
+  "title": "resumeclaw",
+  "subtitle": "24小时在线的AI职业代理管家",
+  "description": "ResumeClaw将简历转为24小时AI职业代理自动对接招聘，但需注意T3来源及命令注入安全风险。",
+  "creator": "hherzai-crypto",
+  "bssLevel": "S",
+  "sourceTrust": "",
+  "version": "",
+  "assetName": "resumeclaw.zip",
+  "downloadUrl": "https://dl.cocoloop.cn/bss/skills/resumeclaw.zip",
+  "redistributionLicenseStatus": "unverified",
+  "status": "installed"
+}

@@ -96,6 +96,7 @@ DEV_LOG.md
 # Build cache
 .build-cache/
 .bundle-resources/
+release-memory-center/
 
 # VitePress
 website/.vitepress/dist/
@@ -109,4 +110,5 @@ website/.vitepress/cache/
 !src/renderer/assets/*.png
 !public/*.png
 !website/public/*.png
+!website/public/media/**/*.png
 !resources/social-preview.png

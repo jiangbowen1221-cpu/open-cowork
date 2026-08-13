@@ -1,0 +1,19 @@
+{
+  "id": "9645",
+  "directory": "cocoloop-design-seedance-video-generation-9645",
+  "category": "设计",
+  "categorySlug": "design",
+  "sourceTag": "design",
+  "sourceUrl": "https://hub.cocoloop.cn/skills/9645",
+  "title": "Seedance Video Generation",
+  "subtitle": "智能AI视频创作助手",
+  "description": "基于字节跳动火山引擎Seedance模型的一键式视频生成工具，支持文生视频和图生视频，将创意快速转为高清动态影像。",
+  "creator": "jackycser",
+  "bssLevel": "A",
+  "sourceTrust": "",
+  "version": "",
+  "assetName": "jackycser-seedance-video-generation-1.0.3.zip",
+  "downloadUrl": "https://dl.cocoloop.cn/bss/skills/jackycser-seedance-video-generation-1.0.3.zip",
+  "redistributionLicenseStatus": "unverified",
+  "status": "installed"
+}

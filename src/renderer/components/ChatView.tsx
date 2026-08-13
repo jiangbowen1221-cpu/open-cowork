@@ -18,6 +18,7 @@ import { MessageCard } from './MessageCard';
 import { RunStatusPanel } from './RunStatusPanel';
 import type { Message, ContentBlock, AgentGoal } from '../types';
 import { ArrowLeft, Send, Square, Plus, Loader2, Plug, X, Clock, AlertCircle } from 'lucide-react';
+import { SkillMentionPicker } from './SkillMentionPicker';
 
 type AttachedFile = {
   name: string;
@@ -877,36 +878,47 @@ export function ChatView() {
                 <Plus className="w-5 h-5" />
               </button>
 
-              <textarea
-                ref={textareaRef}
-                value={prompt}
-                onChange={(e) => {
-                  setPrompt(e.target.value);
-                  adjustComposerHeight();
-                }}
-                onCompositionStart={() => {
-                  isComposingRef.current = true;
-                }}
-                onCompositionEnd={() => {
-                  isComposingRef.current = false;
-                }}
-                onPaste={handlePaste}
-                onKeyDown={(e) => {
-                  // Enter to send, Shift+Enter for new line
-                  if (e.key === 'Enter' && !e.shiftKey) {
-                    if (e.nativeEvent.isComposing || isComposingRef.current || e.keyCode === 229) {
-                      return;
+              <div className="relative min-w-0 flex-1">
+                <textarea
+                  ref={textareaRef}
+                  value={prompt}
+                  onChange={(e) => {
+                    setPrompt(e.target.value);
+                    adjustComposerHeight();
+                  }}
+                  onCompositionStart={() => {
+                    isComposingRef.current = true;
+                  }}
+                  onCompositionEnd={() => {
+                    isComposingRef.current = false;
+                  }}
+                  onPaste={handlePaste}
+                  onKeyDown={(e) => {
+                    // Enter to send, Shift+Enter for new line
+                    if (e.key === 'Enter' && !e.shiftKey) {
+                      if (
+                        e.nativeEvent.isComposing ||
+                        isComposingRef.current ||
+                        e.keyCode === 229
+                      ) {
+                        return;
+                      }
+                      e.preventDefault();
+                      handleSubmit();
                     }
-                    e.preventDefault();
-                    handleSubmit();
-                  }
-                }}
-                placeholder={t('chat.typeMessage')}
-                disabled={isSubmitting}
-                rows={1}
-                style={{ maxHeight: '180px' }}
-                className="min-h-[40px] min-w-0 flex-1 resize-none bg-transparent border-none outline-none text-text-primary placeholder:text-text-muted text-[15px] py-2 overflow-y-auto"
-              />
+                  }}
+                  placeholder={t('chat.typeMessage')}
+                  disabled={isSubmitting}
+                  rows={1}
+                  style={{ maxHeight: '180px' }}
+                  className="min-h-[40px] w-full resize-none bg-transparent border-none outline-none text-text-primary placeholder:text-text-muted text-[15px] py-2 overflow-y-auto"
+                />
+                <SkillMentionPicker
+                  value={prompt}
+                  onChange={setPrompt}
+                  className="bottom-full mb-2"
+                />
+              </div>
 
               <div className="flex shrink-0 items-center gap-2">
                 {/* Model display */}

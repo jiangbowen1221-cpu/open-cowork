@@ -23,7 +23,7 @@ const skillRoots = fs
 describe('bundled skill runtime contract', () => {
   it('keeps every marketplace record and every first-party bundled skill', () => {
     expect(marketplaceManifest.records).toHaveLength(310);
-    expect(skillRoots).toHaveLength(337);
+    expect(skillRoots).toHaveLength(339);
 
     for (const record of marketplaceManifest.records) {
       const expectedRuntimeName = `cocoloop-${record.categorySlug}-${record.id}`;

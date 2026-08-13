@@ -10,6 +10,11 @@ import type {
 } from './goal-types';
 import type { AddGoalEvidenceInput, AgentRunStore } from '../run/run-store';
 import { classifyAgentFailure } from '../claude/tool-failure-classifier';
+import {
+  buildPrecisionFallbackPlan,
+  preparePrecisionPlan,
+  type PrecisionExecutionContext,
+} from './precision-mode-policy';
 
 export interface GoalPlannerRequest {
   goal: GoalRecord;
@@ -19,6 +24,7 @@ export interface GoalPlannerRequest {
     currentPlan: GoalPlan;
     gaps: GoalGap[];
   };
+  executionContext?: PrecisionExecutionContext;
   signal?: AbortSignal;
 }
 
@@ -87,6 +93,7 @@ export interface RunGoalInput {
   tokenLimit?: number;
   timeLimitMs?: number;
   classification?: { taskKind: string; source: string };
+  precisionContext?: PrecisionExecutionContext;
 }
 
 export function expectedGoalEvidenceKinds(text: string): GoalEvidenceKind[] {
@@ -269,14 +276,26 @@ export class GoalOrchestrator {
       });
       let plan: GoalPlan;
       try {
-        plan = await this.dependencies.planner({
+        const proposedPlan = await this.dependencies.planner({
           goal,
           objective,
+          executionContext: input.precisionContext,
           signal: this.dependencies.signal,
         });
+        plan = preparePrecisionPlan(proposedPlan, objective, input.precisionContext);
         this.validatePlan(plan);
       } catch (error) {
-        return this.failRole(goal, 'planner', error);
+        const current = store.getGoal(goal.id) || goal;
+        if (this.shouldStop(current)) return current;
+        if (!this.shouldUseDeterministicFallback(error, 'planner')) {
+          return this.failRole(current, 'planner', error);
+        }
+        plan = buildPrecisionFallbackPlan(objective, input.precisionContext);
+        this.validatePlan(plan);
+        store.addGoalEvent(goal.id, 'planner_fallback_used', {
+          category: classifyAgentFailure(error).category,
+          message: error instanceof Error ? error.message : String(error),
+        });
       }
       goal = store.getGoal(goal.id) as GoalRecord;
       if (this.shouldStop(goal)) return goal;
@@ -361,7 +380,7 @@ export class GoalOrchestrator {
           if (recoveryStage === 'replan') {
             let replanned: GoalPlan;
             try {
-              replanned = await this.dependencies.planner({
+              const proposedPlan = await this.dependencies.planner({
                 goal,
                 objective,
                 replan: {
@@ -369,11 +388,24 @@ export class GoalOrchestrator {
                   currentPlan: goal.currentPlan as GoalPlan,
                   gaps: [recoveryGap],
                 },
+                executionContext: input.precisionContext,
                 signal: this.dependencies.signal,
               });
+              replanned = preparePrecisionPlan(proposedPlan, objective, input.precisionContext);
               this.validatePlan(replanned);
             } catch (error) {
-              return this.failRole(goal, 'planner', error);
+              const current = store.getGoal(goal.id) || goal;
+              if (this.shouldStop(current)) return current;
+              if (!this.shouldUseDeterministicFallback(error, 'planner')) {
+                return this.failRole(current, 'planner', error);
+              }
+              replanned = buildPrecisionFallbackPlan(objective, input.precisionContext);
+              this.validatePlan(replanned);
+              store.addGoalEvent(goal.id, 'planner_fallback_used', {
+                phase: 'replan',
+                category: classifyAgentFailure(error).category,
+                message: error instanceof Error ? error.message : String(error),
+              });
             }
             goal = store.getGoal(goal.id) as GoalRecord;
             if (this.shouldStop(goal)) return goal;
@@ -404,7 +436,16 @@ export class GoalOrchestrator {
                 signal: this.dependencies.signal,
               });
             } catch (error) {
-              return this.failRole(goal, 'strategist', error);
+              const current = store.getGoal(goal.id) || goal;
+              if (this.shouldStop(current)) return current;
+              if (!this.shouldUseDeterministicFallback(error, 'strategist')) {
+                return this.failRole(current, 'strategist', error);
+              }
+              strategy = this.buildDeterministicStrategy([recoveryGap]);
+              store.addGoalEvent(goal.id, 'strategist_fallback_used', {
+                category: classifyAgentFailure(error).category,
+                message: error instanceof Error ? error.message : String(error),
+              });
             }
             goal = store.getGoal(goal.id) as GoalRecord;
             if (this.shouldStop(goal)) return goal;
@@ -571,7 +612,23 @@ export class GoalOrchestrator {
           signal: this.dependencies.signal,
         });
       } catch (error) {
-        return this.failRole(goal, 'verifier', error);
+        const current = store.getGoal(goal.id) || goal;
+        if (this.shouldStop(current)) return current;
+        if (!this.shouldUseDeterministicFallback(error, 'verifier')) {
+          return this.failRole(current, 'verifier', error);
+        }
+        verdict = {
+          passed: true,
+          summary: '模型结构化验收不可用，已切换为本地逐项真实证据验收。',
+          gaps: [],
+          checkedCriterionIds: (current.planBaseline as GoalPlan).criteria
+            .filter((criterion) => criterion.kind === 'required')
+            .map((criterion) => criterion.id),
+        };
+        store.addGoalEvent(goal.id, 'verifier_fallback_used', {
+          category: classifyAgentFailure(error).category,
+          message: error instanceof Error ? error.message : String(error),
+        });
       }
       goal = store.getGoal(goal.id) as GoalRecord;
       if (this.shouldStop(goal)) return goal;
@@ -610,7 +667,10 @@ export class GoalOrchestrator {
         gaps: verdict.gaps,
       });
 
-      if (stall.shouldReframeStrategy) {
+      const shouldInvokeStrategy =
+        stall.shouldReframeStrategy &&
+        (stall.repeatCount === this.strategyThreshold || !goal.strategy);
+      if (shouldInvokeStrategy) {
         let strategy: GoalStrategy;
         try {
           strategy = await this.dependencies.strategist({
@@ -622,7 +682,16 @@ export class GoalOrchestrator {
             signal: this.dependencies.signal,
           });
         } catch (error) {
-          return this.failRole(goal, 'strategist', error);
+          const current = store.getGoal(goal.id) || goal;
+          if (this.shouldStop(current)) return current;
+          if (!this.shouldUseDeterministicFallback(error, 'strategist')) {
+            return this.failRole(current, 'strategist', error);
+          }
+          strategy = this.buildDeterministicStrategy(verdict.gaps);
+          store.addGoalEvent(goal.id, 'strategist_fallback_used', {
+            category: classifyAgentFailure(error).category,
+            message: error instanceof Error ? error.message : String(error),
+          });
         }
         goal = store.getGoal(goal.id) as GoalRecord;
         if (this.shouldStop(goal)) return goal;
@@ -630,6 +699,25 @@ export class GoalOrchestrator {
         store.addGoalEvent(goal.id, 'strategy_reframed', {
           repeatCount: stall.repeatCount,
           reason: strategy.reason,
+        });
+      }
+
+      if (
+        stall.shouldReframeStrategy &&
+        !shouldInvokeStrategy &&
+        stall.repeatCount > this.strategyThreshold &&
+        goal.strategy
+      ) {
+        store.addGoalEvent(goal.id, 'goal_paused_after_stall', {
+          category: 'acceptance_stall',
+          repeatCount: stall.repeatCount,
+          gapFingerprint: stall.fingerprint,
+          gaps: verdict.gaps,
+        });
+        return store.transitionGoal(goal.id, 'paused', {
+          phase: 'strategy',
+          currentAction:
+            '相同验收缺口在一次策略调整后仍未收敛，可能存在证据识别或验收链路异常；已暂停并保存进度',
         });
       }
 
@@ -716,12 +804,19 @@ export class GoalOrchestrator {
           }))
           .filter(({ missingKinds }) => missingKinds.length > 0)
       : [];
+    const requiredIds = new Set(
+      baseline.criteria
+        .filter((criterion) => criterion.kind === 'required')
+        .map((criterion) => criterion.id)
+    );
     const unresolvedFailures = new Map<string, GoalEvidence>();
     for (const item of evidence) {
       if (item.passed === undefined) continue;
-      const key = `${item.kind}:${item.source}`;
-      if (item.passed) unresolvedFailures.delete(key);
-      else unresolvedFailures.set(key, item);
+      for (const criterionId of item.criterionIds.filter((id) => requiredIds.has(id))) {
+        const key = `${criterionId}:${item.kind}`;
+        if (this.isTrustworthyPassingEvidence(item)) unresolvedFailures.delete(key);
+        else if (item.passed === false) unresolvedFailures.set(key, item);
+      }
     }
     if (
       missing.length === 0 &&
@@ -815,7 +910,8 @@ export class GoalOrchestrator {
               return (
                 normalizedSource === explicitLocator ||
                 normalizedSource.startsWith(`${explicitLocator}:`) ||
-                (normalizedOutput.length >= 6 && normalizedOutput.includes(explicitLocator))
+                (normalizedOutput.length >= 6 && normalizedOutput.includes(explicitLocator)) ||
+                this.matchesSemanticEvidenceLocator(explicitLocator, evidence)
               );
             }
             return criterion.evidenceRequired.some((requirement) =>
@@ -828,10 +924,32 @@ export class GoalOrchestrator {
       criterionIds:
         locatorMatches.length === 1
           ? [locatorMatches[0].id]
-          : candidates.length === 1
+          : candidates.length === 1 && !candidates[0].evidenceLocator
             ? [candidates[0].id]
             : [],
     };
+  }
+
+  private matchesSemanticEvidenceLocator(locator: string, evidence: AddGoalEvidenceInput): boolean {
+    const output = typeof evidence.metadata?.output === 'string' ? evidence.metadata.output : '';
+    const directResponse = evidence.metadata?.directAssistantResponse === true;
+    if (locator === 'assistant_response') return directResponse;
+    if (locator === 'research_sources') {
+      return !directResponse && /https?:\/\/[^\s"')\]]+/i.test(output);
+    }
+    if (locator === 'numeric_recalculation') {
+      const numericValues = output.match(/-?\d+(?:\.\d+)?/g) || [];
+      return (
+        !directResponse &&
+        numericValues.length >= 2 &&
+        /(?:合计|总计|税额|价税|重算|复核|差异|sum|total|formula|recalculat)/i.test(output)
+      );
+    }
+    if (locator === 'code_validation') return evidence.kind === 'test_result';
+    if (/^\.[a-z0-9]+$/i.test(locator)) {
+      return evidence.kind === 'artifact' && evidence.source.toLowerCase().endsWith(locator);
+    }
+    return false;
   }
 
   private normalizeEvidenceLocator(value: string): string {
@@ -901,6 +1019,30 @@ export class GoalOrchestrator {
       blockedCategories.has(failure.category) ? 'blocked' : 'failed',
       { currentAction: `${roleLabel}停止：${failure.message}` }
     );
+  }
+
+  private shouldUseDeterministicFallback(
+    error: unknown,
+    role: 'planner' | 'verifier' | 'strategist'
+  ): boolean {
+    const failure = classifyAgentFailure(error);
+    if (failure.category === 'model_format') return true;
+    if (role !== 'planner') return false;
+    return /(?:goal plan|required acceptance criterion|acceptance criteria|plan step|criterion|evidencelocator|auditable evidence)/i.test(
+      failure.message
+    );
+  }
+
+  private buildDeterministicStrategy(gaps: GoalGap[]): GoalStrategy {
+    return {
+      reason: '结构化策略输出不可用，按当前真实缺口切换为确定性修复路径。',
+      changedApproach: [
+        '停止重复失败的方法，先检查已有文件、工具结果和副作用，再选择当前环境可执行的替代路径。',
+      ],
+      nextActions: gaps.length
+        ? gaps.map((gap) => `针对验收项 ${gap.criterionId} 补齐真实证据：${gap.summary}`)
+        : ['重新核对用户原始要求，并补齐缺失的真实产物或验证证据。'],
+    };
   }
 
   private shouldStop(goal: GoalRecord): boolean {

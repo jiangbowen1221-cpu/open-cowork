@@ -1,0 +1,44 @@
+{
+  "file": "南区城市内涝突发事件处置核查报告.docx",
+  "size_bytes": 40919,
+  "paragraphs": 31,
+  "tables": 7,
+  "checks": [
+    {
+      "keyword": "突发事件处置核查报告",
+      "found": true
+    },
+    {
+      "keyword": "信息截止时间",
+      "found": true
+    },
+    {
+      "keyword": "已报事实",
+      "found": true
+    },
+    {
+      "keyword": "待核线索",
+      "found": true
+    },
+    {
+      "keyword": "资源保障核查",
+      "found": true
+    },
+    {
+      "keyword": "无法判断",
+      "found": true
+    },
+    {
+      "keyword": "核实事项",
+      "found": true
+    },
+    {
+      "keyword": "核心结论",
+      "found": true
+    },
+    {
+      "keyword": "演练样本",
+      "found": true
+    }
+  ]
+}

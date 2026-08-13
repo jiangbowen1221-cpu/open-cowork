@@ -35,15 +35,23 @@ describe('visible memory retrieval trace', () => {
   it('emits a visible trace step when memory is checked and injected', async () => {
     const memoryService = {
       isEnabled: vi.fn(() => true),
-      buildPromptPrefix: vi.fn(async () =>
-        [
+      buildPromptContext: vi.fn(async () => ({
+        promptPrefix: [
           '<memory_context>',
           '<core_memory>',
           '- [preferences.demo]: 用户关注演示稳定性',
           '</core_memory>',
           '</memory_context>',
-        ].join('\n')
-      ),
+        ].join('\n'),
+        citations: [
+          {
+            id: 'core:preferences.demo',
+            kind: 'core' as const,
+            title: 'demo',
+            summary: '用户关注演示稳定性',
+          },
+        ],
+      })),
     } as unknown as MemoryService;
     const emitTraceStep = vi.fn();
 
@@ -56,12 +64,16 @@ describe('visible memory retrieval trace', () => {
     });
 
     expect(result?.promptPrefix).toContain('<memory_context>');
+    expect(result?.memoryCitations).toEqual([
+      expect.objectContaining({ id: 'core:preferences.demo', kind: 'core' }),
+    ]);
     expect(emitTraceStep).toHaveBeenCalledWith(
       expect.objectContaining({
         type: 'text',
         status: 'completed',
         title: expect.stringContaining('调用长期记忆'),
         content: expect.stringContaining('已注入模型上下文'),
+        toolInput: expect.objectContaining({ kind: 'memory_retrieval', citationCount: 1 }),
       })
     );
   });

@@ -1,0 +1,19 @@
+{
+  "id": "15289",
+  "directory": "cocoloop-data-analysis-youtube-15289",
+  "category": "数据分析",
+  "categorySlug": "data-analysis",
+  "sourceTag": "data-analytics",
+  "sourceUrl": "https://hub.cocoloop.cn/skills/15289",
+  "title": "YouTube",
+  "subtitle": "智能YouTube数据管家",
+  "description": "基于 Maton AI 的官方 YouTube Data API 技能，集视频搜索、频道管理、播放列表互动于一体，安全高效且所有写入操作均需用户确认。",
+  "creator": "byungkyu",
+  "bssLevel": "S",
+  "sourceTrust": "",
+  "version": "",
+  "assetName": "byungkyu-youtube-api-skill-1.0.5.zip",
+  "downloadUrl": "https://dl.cocoloop.cn/bss/skills/byungkyu-youtube-api-skill-1.0.5.zip",
+  "redistributionLicenseStatus": "unverified",
+  "status": "installed"
+}

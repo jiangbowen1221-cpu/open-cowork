@@ -1,0 +1,19 @@
+{
+  "id": "1686",
+  "directory": "cocoloop-database-senior-data-scientist-1686",
+  "category": "数据库",
+  "categorySlug": "database",
+  "sourceTag": "database",
+  "sourceUrl": "https://hub.cocoloop.cn/skills/1686",
+  "title": "senior-data-scientist",
+  "subtitle": "企业级数据科学生产引擎",
+  "description": "来自 alirezarezvani 的专业数据科学工具集，提供实验设计、特征工程、模型评估等生产级能力，助力企业构建可扩展的 AI/ML 数据系统。",
+  "creator": "alirezarezvani",
+  "bssLevel": "S",
+  "sourceTrust": "",
+  "version": "",
+  "assetName": "senior-data-scientist.zip",
+  "downloadUrl": "https://dl.cocoloop.cn/bss/skills/senior-data-scientist.zip",
+  "redistributionLicenseStatus": "unverified",
+  "status": "installed"
+}

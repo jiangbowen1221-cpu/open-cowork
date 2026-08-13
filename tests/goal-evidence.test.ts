@@ -1,18 +1,57 @@
 import { execFile } from 'node:child_process';
-import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
+import { mkdir, mkdtemp, readFile, rm, utimes, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { promisify } from 'node:util';
 import { afterEach, describe, expect, it } from 'vitest';
+import JSZip from 'jszip';
 
 import {
   buildAssistantResponseEvidence,
   buildWorkspaceCheckpoint,
   buildWorkspaceGitEvidence,
   captureWorkspaceGitState,
+  collectWorkspaceArtifactEvidence,
   collectGoalEvidenceFromTrace,
   compareWorkspaceCheckpoint,
 } from '../src/main/goal/goal-evidence';
+
+async function writeDocx(filePath: string, text: string): Promise<void> {
+  const zip = new JSZip();
+  zip.file(
+    '[Content_Types].xml',
+    '<?xml version="1.0" encoding="UTF-8"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="xml" ContentType="application/xml"/><Override PartName="/word/document.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"/></Types>'
+  );
+  zip
+    .folder('word')
+    ?.file(
+      'document.xml',
+      `<?xml version="1.0" encoding="UTF-8"?><w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:body><w:p><w:r><w:t>${text}</w:t></w:r></w:p></w:body></w:document>`
+    );
+  await writeFile(filePath, await zip.generateAsync({ type: 'nodebuffer' }));
+}
+
+async function writeXlsx(filePath: string): Promise<void> {
+  const zip = new JSZip();
+  zip.file(
+    '[Content_Types].xml',
+    '<?xml version="1.0" encoding="UTF-8"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/><Override PartName="/xl/worksheets/sheet1.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/></Types>'
+  );
+  zip
+    .folder('xl')
+    ?.file(
+      'workbook.xml',
+      '<?xml version="1.0" encoding="UTF-8"?><workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><sheets><sheet name="发票" sheetId="1"/></sheets></workbook>'
+    );
+  zip
+    .folder('xl')
+    ?.folder('worksheets')
+    ?.file(
+      'sheet1.xml',
+      '<?xml version="1.0" encoding="UTF-8"?><worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><sheetData><row r="1"><c r="A1" t="inlineStr"><is><t>金额</t></is></c><c r="B1"><v>100</v></c></row><row r="2"><c r="A2" t="inlineStr"><is><t>合计</t></is></c><c r="B2"><f>SUM(B1:B1)</f><v>100</v></c></row></sheetData></worksheet>'
+    );
+  await writeFile(filePath, await zip.generateAsync({ type: 'nodebuffer' }));
+}
 
 describe('goal evidence and safe checkpoints', () => {
   const execFileAsync = promisify(execFile);
@@ -114,6 +153,101 @@ describe('goal evidence and safe checkpoints', () => {
         metadata: { exitCode: 1, sideEffecting: true, idempotent: false },
       },
     ]);
+  });
+
+  it('accepts real unittest and self-running unittest commands without weakening evidence', () => {
+    const evidence = collectGoalEvidenceFromTrace([
+      {
+        id: 'python-unittest',
+        type: 'tool_call',
+        status: 'completed',
+        title: 'Run unittest suite',
+        toolName: 'bash',
+        toolInput: { command: 'python -m unittest' },
+        toolOutput: 'Ran 14 tests in 0.087s\n\nOK',
+        timestamp: 1,
+      },
+      {
+        id: 'python-self-test',
+        type: 'tool_call',
+        status: 'completed',
+        title: 'Run self-contained tests',
+        toolName: 'bash',
+        toolInput: { command: 'python flight_mission_sim.py' },
+        toolOutput: 'simulation complete\nRan 14 tests in 0.086s\n\nOK',
+        timestamp: 2,
+      },
+    ]);
+
+    expect(evidence).toMatchObject([
+      { kind: 'test_result', passed: true, source: 'python -m unittest' },
+      { kind: 'test_result', passed: true, source: 'python flight_mission_sim.py' },
+    ]);
+  });
+
+  it('requires a clean successful unittest signature for direct Python scripts', () => {
+    const evidence = collectGoalEvidenceFromTrace([
+      {
+        id: 'python-no-tests',
+        type: 'tool_call',
+        status: 'completed',
+        title: 'Run application script',
+        toolName: 'bash',
+        toolInput: { command: 'python flight_mission_sim.py' },
+        toolOutput: 'simulation complete',
+        timestamp: 1,
+      },
+      {
+        id: 'python-failed',
+        type: 'tool_call',
+        status: 'error',
+        isError: true,
+        title: 'Run failing self-tests',
+        toolName: 'bash',
+        toolInput: { command: 'python flight_mission_sim.py' },
+        toolOutput: 'Ran 14 tests in 0.086s\n\nOK',
+        timestamp: 2,
+      },
+      {
+        id: 'python-skipped',
+        type: 'tool_call',
+        status: 'completed',
+        title: 'Run skipped self-tests',
+        toolName: 'bash',
+        toolInput: { command: 'python flight_mission_sim.py' },
+        toolOutput: 'Ran 14 tests in 0.086s\n\nOK (skipped=1)',
+        timestamp: 3,
+      },
+      {
+        id: 'python-piped',
+        type: 'tool_call',
+        status: 'completed',
+        title: 'Hide self-test output',
+        toolName: 'bash',
+        toolInput: { command: 'python flight_mission_sim.py | tail -2' },
+        toolOutput: 'Ran 14 tests in 0.086s\nOK',
+        timestamp: 4,
+      },
+      {
+        id: 'python-echoed',
+        type: 'tool_call',
+        status: 'completed',
+        title: 'Echo self-test command',
+        toolName: 'bash',
+        toolInput: { command: 'echo python flight_mission_sim.py' },
+        toolOutput: 'Ran 14 tests in 0.086s\nOK',
+        timestamp: 5,
+      },
+    ]);
+
+    expect(evidence.map((item) => item.kind)).toEqual([
+      'runtime_trace',
+      'runtime_trace',
+      'test_result',
+      'runtime_trace',
+      'runtime_trace',
+    ]);
+    expect(evidence[2]).toMatchObject({ passed: false, metadata: { skipped: true } });
   });
 
   it('does not treat echoed validation or startup text as executed evidence', () => {
@@ -403,6 +537,99 @@ describe('goal evidence and safe checkpoints', () => {
         passed: true,
         source: expect.stringContaining('Test-Path release/app-installer.zip'),
       },
+    ]);
+  });
+
+  it('scans real docx artifacts and records character-count evidence for document goals', async () => {
+    const root = await mkdtemp(join(tmpdir(), 'aladdin-docx-artifact-'));
+    roots.push(root);
+    const text = '这是一段用于长期目标验收的作文内容。'.repeat(8);
+    await writeDocx(join(root, '作文.docx'), text);
+
+    const evidence = await collectWorkspaceArtifactEvidence(
+      root,
+      '搞一个word文档，里面就写一篇100字的作文。'
+    );
+
+    expect(evidence).toEqual([
+      expect.objectContaining({
+        kind: 'artifact',
+        source: '作文.docx',
+        passed: true,
+        metadata: expect.objectContaining({
+          exists: true,
+          characterCount: text.length,
+          minimumCharacters: 100,
+          scannedBy: 'workspace_docx_artifact_scan',
+        }),
+      }),
+    ]);
+  });
+
+  it('parses real xlsx artifacts and records content and formula evidence', async () => {
+    const root = await mkdtemp(join(tmpdir(), 'aladdin-xlsx-artifact-'));
+    roots.push(root);
+    await writeXlsx(join(root, '发票汇总.xlsx'));
+
+    const evidence = await collectWorkspaceArtifactEvidence(
+      root,
+      '整理真实发票数据并生成 Excel 表格'
+    );
+
+    expect(evidence).toEqual([
+      expect.objectContaining({
+        kind: 'artifact',
+        source: '发票汇总.xlsx',
+        passed: true,
+        metadata: expect.objectContaining({
+          exists: true,
+          extractionHealth: 'ready',
+          formulaCount: 1,
+          scannedBy: 'workspace_xlsx_artifact_scan',
+          textPreview: expect.stringContaining('SUM(B1:B1)'),
+        }),
+      }),
+    ]);
+  });
+
+  it('does not accept an unrelated stale spreadsheet as a fresh precision deliverable', async () => {
+    const root = await mkdtemp(join(tmpdir(), 'aladdin-stale-xlsx-artifact-'));
+    roots.push(root);
+    const filePath = join(root, '旧发票.xlsx');
+    await writeXlsx(filePath);
+    await utimes(filePath, new Date(1_700_000_000_000), new Date(1_700_000_000_000));
+
+    const [evidence] = await collectWorkspaceArtifactEvidence(root, '整理发票 Excel 表格', {
+      modifiedAfterMs: Date.now(),
+    });
+
+    expect(evidence).toMatchObject({
+      kind: 'artifact',
+      source: '旧发票.xlsx',
+      passed: false,
+      metadata: { exists: true, freshForRun: false },
+    });
+  });
+
+  it('uses a selected Skill artifact pattern as a deterministic evidence contract', async () => {
+    const root = await mkdtemp(join(tmpdir(), 'aladdin-skill-artifact-'));
+    roots.push(root);
+    await mkdir(join(root, 'reports'), { recursive: true });
+    await writeFile(join(root, 'reports', 'result.json'), '{"status":"verified"}', 'utf8');
+
+    const evidence = await collectWorkspaceArtifactEvidence(root, '执行专项能力', {
+      expectedPatterns: ['reports/*.json'],
+    });
+
+    expect(evidence).toEqual([
+      expect.objectContaining({
+        source: 'reports/result.json',
+        passed: true,
+        metadata: expect.objectContaining({
+          extractionHealth: 'ready',
+          scannedBy: 'workspace_skill_contract_artifact_scan',
+        }),
+      }),
     ]);
   });
 

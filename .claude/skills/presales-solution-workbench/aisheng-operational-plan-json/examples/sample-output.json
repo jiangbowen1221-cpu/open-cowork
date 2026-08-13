@@ -1,0 +1,181 @@
+{
+  "schema_version": "aisheng-operational-json/v1",
+  "source_summary": {
+    "documents": ["示例作战文书"],
+    "equipment_sources": ["inline equipment_pool"],
+    "assumptions": ["未提供真实坐标，区域几何形状标记为未知。"]
+  },
+  "operation_plan": {
+    "basic_info": {
+      "operation_name": "示例区持续监视任务",
+      "operation_type": "城市",
+      "operation_time": "待补充",
+      "operation_goal": "对目标A周边活动进行持续监视。",
+      "guidance_documents": ["示例作战文书"],
+      "description": "根据输入文书生成的结构化草案，未包含真实坐标。"
+    },
+    "phases": [
+      {
+        "phase_name": "持续监视阶段",
+        "baseline_time_range": "待补充",
+        "actual_time_range": "待补充",
+        "phase_goal": "维持对目标A周边活动的监视。"
+      }
+    ],
+    "areas": [
+      {
+        "area_type": "作战区域",
+        "area_code": "待补充",
+        "area_name": "示例区",
+        "geometry": {
+          "shape": "未知",
+          "points": []
+        },
+        "height_range": {
+          "min": 200,
+          "max": 1000,
+          "unit": "m"
+        },
+        "baseline_time_range": "待补充",
+        "actual_time_range": "待补充",
+        "description": "原文仅提供区域名称和高度范围。"
+      }
+    ],
+    "targets": [
+      {
+        "target_type": "设施目标",
+        "target_id": "target-a",
+        "target_category": "不明",
+        "friend_or_foe": "不明",
+        "target_name": "目标A",
+        "source": "情报态势",
+        "damage_level": "不明",
+        "threat_level": "中",
+        "target_value": "不明",
+        "discovery_method": "不明",
+        "extensions": {
+          "location_status": "未提供坐标"
+        }
+      }
+    ],
+    "forces": [],
+    "environment": {
+      "weather": [],
+      "electromagnetic": []
+    },
+    "extensions": {}
+  },
+  "operation_tasks": [
+    {
+      "task_basic_info": {
+        "phase_ref": "持续监视阶段",
+        "task_type": "持续监视",
+        "task_name": "目标A持续监视",
+        "baseline_time_range": "待补充",
+        "actual_time_range": "待补充",
+        "task_requirements": "对目标A周边活动进行持续监视。"
+      },
+      "airspaces": [],
+      "target_areas": [
+        {
+          "area_type": "监视任务区",
+          "area_code": "待补充",
+          "area_name": "示例区",
+          "geometry": {
+            "shape": "未知",
+            "points": []
+          },
+          "height_range_m": {
+            "min": 200,
+            "max": 1000
+          },
+          "baseline_time_range": "待补充",
+          "actual_time_range": "待补充",
+          "description": "由作战区域转入监视任务区，需人工补充坐标。"
+        }
+      ],
+      "target_refs": ["target-a"],
+      "force_refs": [],
+      "equipment_requirements": [
+        {
+          "requirement": "需要具备轻型侦察载荷并能覆盖示例区。",
+          "reason": "任务类型为持续监视。",
+          "required": true
+        }
+      ],
+      "equipment_assignments": [
+        {
+          "equipment_id": "demo-uav-001",
+          "equipment_name": "M350-002",
+          "equipment_code": "M350-002",
+          "equipment_type": "空中装备",
+          "payloads": ["POD-LIGHT"],
+          "matched_requirements": ["具备轻型侦察载荷", "最大速度83km/h", "续航55min"],
+          "unmet_requirements": ["未提供任务区域坐标，无法校验航程和作战半径"],
+          "reason": "装备池中该装备具备轻型侦察载荷，适合作为持续监视候选。",
+          "needs_human_review": true
+        }
+      ]
+    }
+  ],
+  "task_templates": [
+    {
+      "template_name": "目标A区域监视模板",
+      "template_type": "区域侦察模板",
+      "source_task_type": "持续监视",
+      "parameters": {
+        "load_mode": "光电跟踪",
+        "reset_rate_hz": null,
+        "resolution_m": null,
+        "relative_height_m": null,
+        "entry_direction_deg": null,
+        "flight_speed_kmh": null,
+        "offset_distance_m": null,
+        "bound_area_ref": "示例区",
+        "target_ref": "target-a",
+        "baseline_time_range": "待补充",
+        "actual_time_range": "待补充"
+      },
+      "missing_parameters": ["reset_rate_hz", "resolution_m", "flight_speed_kmh", "区域坐标"]
+    }
+  ],
+  "missing_fields": [
+    {
+      "path": "operation_plan.basic_info.operation_time",
+      "type": "missing",
+      "severity": "required",
+      "message": "输入文书未提供作战时间。",
+      "suggested_question": "本次作战计划的开始和结束时间是什么？"
+    },
+    {
+      "path": "operation_plan.areas[0].geometry.points",
+      "type": "missing",
+      "severity": "required",
+      "message": "输入文书未提供作战区域坐标，无法形成可执行区域。",
+      "suggested_question": "示例区的边界坐标或中心点/半径是什么？"
+    }
+  ],
+  "validation_report": {
+    "is_valid_json": true,
+    "schema_checked": true,
+    "blocking_issue_count": 2,
+    "warning_count": 1,
+    "checks": [
+      {
+        "name": "JSON合法性",
+        "status": "pass",
+        "message": "输出为合法 JSON。"
+      },
+      {
+        "name": "必填字段完整性",
+        "status": "fail",
+        "message": "作战时间和区域坐标缺失，需要人工补充。"
+      },
+      {
+        "name": "装备引用",
+        "status": "warning",
+        "message": "装备来自装备池，但缺少区域坐标，无法校验航程。"
+      }
+    ]
+  }
+}

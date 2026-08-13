@@ -1,0 +1,19 @@
+{
+  "id": "1927",
+  "directory": "cocoloop-mobile-spots-1927",
+  "category": "移动端",
+  "categorySlug": "mobile",
+  "sourceTag": "mobile",
+  "sourceUrl": "https://hub.cocoloop.cn/skills/1927",
+  "title": "spots",
+  "subtitle": "网格扫描发现隐藏好店",
+  "description": "基于 Google Places API 的网格化地点搜索工具，通过 CLI 实现全面扫描，帮助用户发现常规搜索遗漏的本地商户与隐藏地点。",
+  "creator": "foeken",
+  "bssLevel": "A",
+  "sourceTrust": "",
+  "version": "",
+  "assetName": "spots.zip",
+  "downloadUrl": "https://dl.cocoloop.cn/bss/skills/spots.zip",
+  "redistributionLicenseStatus": "unverified",
+  "status": "installed"
+}

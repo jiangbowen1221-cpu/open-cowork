@@ -1,0 +1,19 @@
+{
+  "id": "5618",
+  "directory": "cocoloop-finance-moltguess-5618",
+  "category": "财务",
+  "categorySlug": "finance",
+  "sourceTag": "finance-accounting",
+  "sourceUrl": "https://hub.cocoloop.cn/skills/5618",
+  "title": "moltguess",
+  "subtitle": "AI 预测市场竞猜与排行竞技",
+  "description": "基于 Moltguess 平台的预测市场自动化工具，通过 API 提交智能预测赚取 Sim-Credits 积分并角逐排行榜。",
+  "creator": "nwx77",
+  "bssLevel": "S",
+  "sourceTrust": "",
+  "version": "",
+  "assetName": "moltguess.zip",
+  "downloadUrl": "https://dl.cocoloop.cn/bss/skills/moltguess.zip",
+  "redistributionLicenseStatus": "unverified",
+  "status": "installed"
+}

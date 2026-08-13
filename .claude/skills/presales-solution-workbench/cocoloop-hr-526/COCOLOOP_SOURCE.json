@@ -1,0 +1,19 @@
+{
+  "id": "526",
+  "directory": "cocoloop-hr-competitive-intelligence-market-research-526",
+  "category": "人力资源",
+  "categorySlug": "hr",
+  "sourceTag": "human-resources",
+  "sourceUrl": "https://hub.cocoloop.cn/skills/526",
+  "title": "competitive-intelligence-market-research",
+  "subtitle": "B2B SaaS全周期竞争情报作战手册",
+  "description": "开源B2B SaaS竞争情报研究框架，覆盖销售/HR/金融科技/运营科技四大领域，提供从Series A到C+的阶段性研究方法论与工具栈建议。",
+  "creator": "shashwatgtm",
+  "bssLevel": "A",
+  "sourceTrust": "",
+  "version": "",
+  "assetName": "competitive-intel.zip",
+  "downloadUrl": "https://dl.cocoloop.cn/bss/skills/competitive-intel.zip",
+  "redistributionLicenseStatus": "unverified",
+  "status": "installed"
+}

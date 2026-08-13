@@ -1,0 +1,19 @@
+{
+  "id": "8431",
+  "directory": "cocoloop-business-operations-ai-meeting-notes-w-action-items-to-do-list-tracker-8431",
+  "category": "运营",
+  "categorySlug": "business-operations",
+  "sourceTag": "operations",
+  "sourceUrl": "https://hub.cocoloop.cn/skills/8431",
+  "title": "AI Meeting Notes w/ Action Items + To-Do List Tracker",
+  "subtitle": "混乱笔记秒变清晰行动清单",
+  "description": "基于本地AI处理的免费会议笔记提取工具，能将任意文本自动转化为行动项、待办清单和结构化总结，无需订阅和复杂设置。",
+  "creator": "jeffjhunter",
+  "bssLevel": "A",
+  "sourceTrust": "",
+  "version": "",
+  "assetName": "jeffjhunter-ai-meeting-notes-1.0.3.zip",
+  "downloadUrl": "https://dl.cocoloop.cn/bss/skills/jeffjhunter-ai-meeting-notes-1.0.3.zip",
+  "redistributionLicenseStatus": "unverified",
+  "status": "installed"
+}

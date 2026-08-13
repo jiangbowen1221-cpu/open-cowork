@@ -1,0 +1,19 @@
+{
+  "id": "7066",
+  "directory": "cocoloop-image-generation-volcengine-image-generate-7066",
+  "category": "图片生成",
+  "categorySlug": "image-generation",
+  "sourceTag": "image-gen",
+  "sourceUrl": "https://hub.cocoloop.cn/skills/7066",
+  "title": "volcengine-image-generate",
+  "subtitle": "火山引擎AI文生图工具",
+  "description": "基于火山引擎官方SDK的AI文生图工具，通过环境变量安全配置API密钥，支持命令行快速生成高质量图片。",
+  "creator": "warm-wm",
+  "bssLevel": "S",
+  "sourceTrust": "",
+  "version": "",
+  "assetName": "volcengine-image-generate.zip",
+  "downloadUrl": "https://dl.cocoloop.cn/bss/skills/volcengine-image-generate.zip",
+  "redistributionLicenseStatus": "unverified",
+  "status": "installed"
+}

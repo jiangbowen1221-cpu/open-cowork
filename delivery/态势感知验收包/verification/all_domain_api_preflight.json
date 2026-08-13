@@ -1,0 +1,52 @@
+{
+  "checked_at": "2026-07-22T04:17:21.842133+00:00",
+  "results": [
+    {
+      "name": "open_meteo_forecast",
+      "url": "https://api.open-meteo.com/v1/forecast?latitude=30.5928&longitude=114.3055&current=temperature_2m,precipitation,wind_speed_10m&timezone=Asia%2FShanghai",
+      "status": null,
+      "ok": false,
+      "error": "URLError: <urlopen error _ssl.c:993: The handshake operation timed out>"
+    },
+    {
+      "name": "usgs_all_hour",
+      "url": "https://earthquake.usgs.gov/earthquakes/feed/v1.0/summary/all_hour.geojson",
+      "status": 200,
+      "content_type": "application/json",
+      "bytes_sample": 11769,
+      "ok": true,
+      "top_level": [
+        "bbox",
+        "features",
+        "metadata",
+        "type"
+      ]
+    },
+    {
+      "name": "nasa_eonet",
+      "url": "https://eonet.gsfc.nasa.gov/api/v3/events?status=open&limit=5",
+      "status": 200,
+      "content_type": "application/rss+xml",
+      "bytes_sample": 4999,
+      "ok": true,
+      "top_level": [
+        "description",
+        "events",
+        "link",
+        "title"
+      ]
+    },
+    {
+      "name": "opensky_aggregate",
+      "url": "https://opensky-network.org/api/states/all?lamin=20&lomin=117&lamax=30&lomax=125",
+      "status": 200,
+      "content_type": "application/json",
+      "bytes_sample": 9775,
+      "ok": true,
+      "top_level": [
+        "states",
+        "time"
+      ]
+    }
+  ]
+}

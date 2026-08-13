@@ -1,0 +1,19 @@
+{
+  "id": "7796",
+  "directory": "cocoloop-productivity-apple-notes-7796",
+  "category": "效率",
+  "categorySlug": "productivity",
+  "sourceTag": "productivity",
+  "sourceUrl": "https://hub.cocoloop.cn/skills/7796",
+  "title": "Apple Notes",
+  "subtitle": "终端掌控 Apple 备忘录",
+  "description": "通过 memo CLI 管理 Apple Notes 的纯文档型 Skill，支持笔记增删改查与导出，macOS 专属。",
+  "creator": "steipete",
+  "bssLevel": "A",
+  "sourceTrust": "",
+  "version": "",
+  "assetName": "steipete-apple-notes-1.0.0.zip",
+  "downloadUrl": "https://dl.cocoloop.cn/bss/skills/steipete-apple-notes-1.0.0.zip",
+  "redistributionLicenseStatus": "unverified",
+  "status": "installed"
+}

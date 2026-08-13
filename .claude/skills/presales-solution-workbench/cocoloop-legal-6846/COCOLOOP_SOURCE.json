@@ -1,0 +1,19 @@
+{
+  "id": "6846",
+  "directory": "cocoloop-legal-incident-pcn-evidence-appeal-corrective-actions-uk-6846",
+  "category": "法律",
+  "categorySlug": "legal",
+  "sourceTag": "legal",
+  "sourceUrl": "https://hub.cocoloop.cn/skills/6846",
+  "title": "incident-pcn-evidence-appeal-corrective-actions-uk",
+  "subtitle": "专业PCN申诉与事故文档管家",
+  "description": "社区开发的英国PCN及事故文档工具，通过结构化模板快速构建合规证据包与上诉材料，确保证据链完整规范。",
+  "creator": "KOwl64",
+  "bssLevel": "S+",
+  "sourceTrust": "",
+  "version": "",
+  "assetName": "incident-pcn-evidence-appeal-corrective-actions-uk.zip",
+  "downloadUrl": "https://dl.cocoloop.cn/bss/skills/incident-pcn-evidence-appeal-corrective-actions-uk.zip",
+  "redistributionLicenseStatus": "unverified",
+  "status": "installed"
+}

@@ -1,0 +1,54 @@
+{
+  "mode": "bid-prep",
+  "source_files": [
+    "input/01-项目招标公告.md",
+    "input/02-评分办法.xlsx",
+    "input/03-技术需求规格书.docx",
+    "input/04-客户交流纪要.md",
+    "input/05-产品能力手册.docx",
+    "input/06-历史案例库.xlsx",
+    "input/07-资质与合规清单.csv",
+    "input/09-澄清通知（修订）.md"
+  ],
+  "deliverables": [
+    {
+      "path": "output/00-项目材料台账.xlsx",
+      "purpose": "材料盘点"
+    },
+    {
+      "path": "output/01-一页投标判断.docx",
+      "purpose": "投标判断"
+    },
+    {
+      "path": "output/02-招标要求与评分响应矩阵.xlsx",
+      "purpose": "逐条响应"
+    },
+    {
+      "path": "output/03-技术方案目录及章节草稿.docx",
+      "purpose": "方案草稿"
+    },
+    {
+      "path": "output/04-案例与资质匹配表.xlsx",
+      "purpose": "案例与资质匹配"
+    },
+    {
+      "path": "output/05-材料缺口与澄清问题清单.docx",
+      "purpose": "缺口与澄清"
+    },
+    {
+      "path": "output/06-证据来源索引.md",
+      "purpose": "证据索引"
+    }
+  ],
+  "evidence_count": 10,
+  "open_questions": [
+    "项目经理证明",
+    "统一身份认证接口标准",
+    "驾驶舱指标口径"
+  ],
+  "human_review_required": [
+    "技术承诺复核",
+    "案例对外使用授权复核",
+    "项目经理材料签发"
+  ]
+}

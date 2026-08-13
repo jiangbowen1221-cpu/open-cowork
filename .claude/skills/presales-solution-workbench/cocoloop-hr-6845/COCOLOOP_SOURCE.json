@@ -1,0 +1,19 @@
+{
+  "id": "6845",
+  "directory": "cocoloop-hr-data-reconciliation-exceptions-6845",
+  "category": "人力资源",
+  "categorySlug": "hr",
+  "sourceTag": "human-resources",
+  "sourceUrl": "https://hub.cocoloop.cn/skills/6845",
+  "title": "data-reconciliation-exceptions",
+  "subtitle": "精准高效的数据核对与异常监控",
+  "description": "基于稳定标识符的企业级数据核对方案，通过异常报告与防静默失败机制，确保数据一致性与质量可控。",
+  "creator": "KOwl64",
+  "bssLevel": "S",
+  "sourceTrust": "",
+  "version": "",
+  "assetName": "data-reconciliation-exceptions.zip",
+  "downloadUrl": "https://dl.cocoloop.cn/bss/skills/data-reconciliation-exceptions.zip",
+  "redistributionLicenseStatus": "unverified",
+  "status": "installed"
+}

@@ -1,0 +1,19 @@
+{
+  "id": "7724",
+  "directory": "cocoloop-operations-clawdbot-documentation-expert-7724",
+  "category": "运维",
+  "categorySlug": "operations",
+  "sourceTag": "devops",
+  "sourceUrl": "https://hub.cocoloop.cn/skills/7724",
+  "title": "Clawdbot Documentation Expert",
+  "subtitle": "Clawdbot 文档导航与配置专家",
+  "description": "Clawdbot 官方文档专家，提供智能导航、脚本搜索、配置模板与版本追踪，帮助开发者快速上手与排障。",
+  "creator": "nicholasspisak",
+  "bssLevel": "A",
+  "sourceTrust": "",
+  "version": "",
+  "assetName": "nicholasspisak-clawddocs-1.2.2.zip",
+  "downloadUrl": "https://dl.cocoloop.cn/bss/skills/nicholasspisak-clawddocs-1.2.2.zip",
+  "redistributionLicenseStatus": "unverified",
+  "status": "installed"
+}

@@ -1,0 +1,19 @@
+{
+  "id": "7793",
+  "directory": "cocoloop-productivity-apple-reminders-7793",
+  "category": "效率",
+  "categorySlug": "productivity",
+  "sourceTag": "productivity",
+  "sourceUrl": "https://hub.cocoloop.cn/skills/7793",
+  "title": "Apple Reminders",
+  "subtitle": "终端掌控 Apple 提醒事项",
+  "description": "通过 remindctl CLI 在终端管理 Apple Reminders，支持列表筛选、日期过滤与 JSON 输出，macOS 专属效率工具。",
+  "creator": "steipete",
+  "bssLevel": "S",
+  "sourceTrust": "",
+  "version": "",
+  "assetName": "steipete-apple-reminders-1.0.0.zip",
+  "downloadUrl": "https://dl.cocoloop.cn/bss/skills/steipete-apple-reminders-1.0.0.zip",
+  "redistributionLicenseStatus": "unverified",
+  "status": "installed"
+}

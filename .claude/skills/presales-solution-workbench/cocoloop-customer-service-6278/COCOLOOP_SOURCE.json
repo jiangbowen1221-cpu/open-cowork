@@ -1,0 +1,19 @@
+{
+  "id": "6278",
+  "directory": "cocoloop-customer-service-feishu-sticker-6278",
+  "category": "客服",
+  "categorySlug": "customer-service",
+  "sourceTag": "customer-support",
+  "sourceUrl": "https://hub.cocoloop.cn/skills/6278",
+  "title": "feishu-sticker",
+  "subtitle": "飞书贴纸自动上传发送工具",
+  "description": "OpenClaw社区推出的飞书贴纸自动化工具，支持智能上传缓存与GIF转WebP，让团队表情包分享更高效便捷。",
+  "creator": "Unknown",
+  "bssLevel": "A",
+  "sourceTrust": "",
+  "version": "",
+  "assetName": "feishu-sticker.zip",
+  "downloadUrl": "https://dl.cocoloop.cn/bss/skills/feishu-sticker.zip",
+  "redistributionLicenseStatus": "unverified",
+  "status": "installed"
+}

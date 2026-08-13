@@ -1,0 +1,10 @@
+{
+  "data_cutoff": "2026-07-23T18:00:00+08:00",
+  "notice": "演练样本，非实时业务事实。",
+  "resources": [
+    {"category":"抽排设备","book_quantity":6,"available_quantity":4,"status":"2台检修","owner":"后勤保障席位","updated_at":"2026-07-23 17:30"},
+    {"category":"沙袋","book_quantity":800,"available_quantity":null,"status":"当前消耗未报","owner":"后勤保障席位","updated_at":"2026-07-23 16:00"},
+    {"category":"医疗人员","book_quantity":12,"available_quantity":12,"status":"待命","owner":"医疗保障席位","updated_at":"2026-07-23 17:20"},
+    {"category":"应急照明","book_quantity":20,"available_quantity":16,"status":"4套在途","owner":"后勤保障席位","updated_at":"2026-07-23 17:10"}
+  ]
+}

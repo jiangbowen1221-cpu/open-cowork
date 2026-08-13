@@ -1,0 +1,27 @@
+{
+  "mode": "quality-gate",
+  "source_files": [
+    "input/技术方案-待终检.docx",
+    "input/商务响应说明.md",
+    "input/响应矩阵-待终检.xlsx",
+    "input/附件目录.csv"
+  ],
+  "deliverables": [
+    {
+      "path": "output/01-终检问题清单.xlsx",
+      "purpose": "问题定位"
+    },
+    {
+      "path": "output/02-签发前检查表.docx",
+      "purpose": "签发门禁"
+    }
+  ],
+  "evidence_count": 5,
+  "open_questions": [
+    "项目经理证明"
+  ],
+  "human_review_required": [
+    "修复后复核",
+    "签发人确认"
+  ]
+}

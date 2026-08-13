@@ -17,6 +17,7 @@ import {
   forgetSessionPermissions,
   getPermissionRules,
   rememberAlwaysAllow,
+  setPermissionMode,
   setPermissionRules,
 } from '../../main/config/permission-rules-store';
 
@@ -26,6 +27,7 @@ const SESSION_B = 'session-b';
 // Reset to DEFAULT_RULES before each test by passing garbage input — the
 // module documents that this falls back to defaults rather than empty rules.
 function resetToDefaults(): void {
+  setPermissionMode('guided');
   setPermissionRules(null);
   forgetSessionPermissions(SESSION_A);
   forgetSessionPermissions(SESSION_B);

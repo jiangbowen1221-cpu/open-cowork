@@ -1,0 +1,19 @@
+{
+  "id": "4687",
+  "directory": "cocoloop-testing-nl2ms-ui-4687",
+  "category": "测试",
+  "categorySlug": "testing",
+  "sourceTag": "testing",
+  "sourceUrl": "https://hub.cocoloop.cn/skills/4687",
+  "title": "nl2ms-ui",
+  "subtitle": "AI 驱动的跨平台 UI 自动化测试",
+  "description": "OpenClaw 出品的 Midscene 脚本生成工具，将自然语言描述转化为 Web、Android、iOS、PC 端可执行自动化测试代码，提升测试开发效率。",
+  "creator": "wu-xiyou",
+  "bssLevel": "A",
+  "sourceTrust": "",
+  "version": "",
+  "assetName": "nl2ms-ui.zip",
+  "downloadUrl": "https://dl.cocoloop.cn/bss/skills/nl2ms-ui.zip",
+  "redistributionLicenseStatus": "unverified",
+  "status": "installed"
+}

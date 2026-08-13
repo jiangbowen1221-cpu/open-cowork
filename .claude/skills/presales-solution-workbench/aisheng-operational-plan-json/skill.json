@@ -1,0 +1,27 @@
+{
+  "displayName": "西安爱生作战计划 JSON 生成",
+  "aliases": ["西安爱生", "智能决策", "作战计划 JSON", "作战任务生成", "天驭任务规划"],
+  "category": "智能决策",
+  "resourceDescriptions": {
+    "SKILL.md": "技能调用条件、证据规则和完整生成流程",
+    "references/json-generation-rules.md": "字段抽取、归一化、缺失信息和校验规则",
+    "schemas/aisheng-operational-output.schema.json": "最终交付 JSON 的顶层 Schema",
+    "schemas/operation-plan.schema.json": "作战计划结构 Schema",
+    "schemas/operation-task.schema.json": "作战任务结构 Schema",
+    "schemas/task-template.schema.json": "任务模板结构 Schema",
+    "examples/minimal-input.json": "最小演示输入",
+    "examples/sample-output.json": "通过完整 Schema 校验的示例输出"
+  },
+  "artifacts": {
+    "version": 1,
+    "maxRepairAttempts": 2,
+    "outputs": [
+      {
+        "label": "西安爱生作战计划结构化结果",
+        "pattern": "aisheng-operational-output.json",
+        "schema": "schemas/aisheng-operational-output.schema.json",
+        "required": true
+      }
+    ]
+  }
+}

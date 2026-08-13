@@ -25,6 +25,7 @@ import type {
   FileAttachmentContent,
   AgentRun,
   AgentRunSnapshot,
+  Skill,
 } from '../../renderer/types';
 import type { DatabaseInstance, TraceStepRow } from '../db/database';
 import { PathResolver } from '../sandbox/path-resolver';
@@ -86,12 +87,19 @@ import {
   buildWorkspaceCheckpoint,
   buildWorkspaceGitEvidence,
   captureWorkspaceGitState,
+  collectWorkspaceArtifactEvidence,
   collectGoalEvidenceFromTrace,
   compareWorkspaceCheckpoint,
   formatWorkspaceGitStateForVerifier,
   type WorkspaceCheckpoint,
 } from '../goal/goal-evidence';
 import type { GoalRecord } from '../goal/goal-types';
+import type { PrecisionExecutionContext } from '../goal/precision-mode-policy';
+import {
+  buildGoalFinalReportFacts,
+  renderGoalFinalReport,
+  type GoalFinalReportFacts,
+} from '../goal/goal-final-report';
 
 interface AgentRunner {
   run(session: Session, prompt: string, existingMessages: Message[]): Promise<void>;
@@ -264,6 +272,11 @@ export class SessionManager {
     this.goalRoleControllers.get(input.session.id)?.abort();
     this.goalRoleControllers.set(input.session.id, roleController);
     const workspaceRoot = input.session.cwd || process.cwd();
+    const precisionContext = await this.buildPrecisionExecutionContext(
+      input.session,
+      input.objective,
+      input.taskKind
+    );
     let previousRunId = input.resumeFromRunId;
     let resumeReconciled = false;
     const orchestrator = new GoalOrchestrator({
@@ -283,6 +296,7 @@ export class SessionManager {
         signal,
       }) => {
         this.assertGoalWorkerActive(goal.id, signal);
+        const workerStartedAt = Date.now();
         const messagesBefore = this.getMessages(input.session.id).length;
         const tracesBefore = this.getTraceSteps(input.session.id).length;
         const workspaceBefore = await captureWorkspaceGitState(workspaceRoot);
@@ -436,6 +450,14 @@ export class SessionManager {
         const workspaceEvidence = buildWorkspaceGitEvidence(workspaceBefore, workspaceAfter).slice(
           1
         );
+        const artifactEvidence = await collectWorkspaceArtifactEvidence(
+          workspaceRoot,
+          goal.objective,
+          {
+            modifiedAfterMs: workerStartedAt,
+            expectedPatterns: precisionContext.skill?.artifactPatterns,
+          }
+        );
         const goalOwnedPaths = workspaceEvidence
           .filter((item) => item.kind === 'changed_file')
           .map((item) => item.source);
@@ -458,7 +480,12 @@ export class SessionManager {
         return {
           output,
           summary: output.slice(0, 4_000) || '工作轮次已结束，但没有可用的文字总结。',
-          evidence: [...traceEvidence, ...responseEvidence, ...workspaceEvidence],
+          evidence: [
+            ...traceEvidence,
+            ...responseEvidence,
+            ...workspaceEvidence,
+            ...artifactEvidence,
+          ],
           workspaceDiff: formatWorkspaceGitStateForVerifier(workspaceAfter),
           tokensUsed,
         };
@@ -466,7 +493,7 @@ export class SessionManager {
     });
 
     try {
-      await orchestrator.run({
+      const finalGoal = await orchestrator.run({
         goalId: input.resumeGoalId,
         sessionId: input.session.id,
         objective: input.objective,
@@ -475,12 +502,56 @@ export class SessionManager {
           taskKind: input.taskKind,
           source: 'session-task-classifier',
         },
+        precisionContext,
       });
+      try {
+        await this.emitGoalFinalReport(input.session, finalGoal, roles.summarizer);
+      } catch (error) {
+        logWarn('[SessionManager] Failed to publish precision-mode final report:', error);
+      }
     } finally {
       if (this.goalRoleControllers.get(input.session.id) === roleController) {
         this.goalRoleControllers.delete(input.session.id);
       }
     }
+  }
+
+  private async emitGoalFinalReport(
+    session: Session,
+    goal: GoalRecord,
+    summarize: (facts: GoalFinalReportFacts) => Promise<string>
+  ): Promise<void> {
+    if (!this.runStore) return;
+    const evidence = this.runStore.listGoalEvidence(goal.id, {
+      evidenceEpoch: goal.evidenceEpoch,
+    });
+    const facts = buildGoalFinalReportFacts(goal, evidence);
+    let polishedOverview: string | undefined;
+    if (!['paused', 'interrupted', 'cancelled'].includes(goal.status)) {
+      try {
+        polishedOverview = await summarize(facts);
+      } catch (error) {
+        logWarn('[SessionManager] Goal final summary polish failed; using template:', error);
+      }
+    }
+    const message: Message = {
+      id: uuidv4(),
+      sessionId: session.id,
+      role: 'assistant',
+      content: [{ type: 'text', text: renderGoalFinalReport(facts, polishedOverview) }],
+      timestamp: Date.now(),
+    };
+    this.saveMessage(message);
+    this.sendToRenderer({
+      type: 'stream.message',
+      payload: { sessionId: session.id, message },
+    });
+    this.runStore.addGoalEvent(goal.id, 'goal_user_summary_emitted', {
+      status: goal.status,
+      evidenceEpoch: goal.evidenceEpoch,
+      polished: Boolean(polishedOverview),
+      messageId: message.id,
+    });
   }
 
   private createClaudeAgentRunner(): ClaudeAgentRunner {
@@ -1131,7 +1202,86 @@ export class SessionManager {
     return processedContent;
   }
 
-  private async resolveArtifactValidationTarget(prompt: string): Promise<
+  private async resolvePrecisionSkill(
+    session: Session,
+    prompt: string
+  ): Promise<Skill | undefined> {
+    if (!this.skillsManager) return undefined;
+    const readySkills = (await this.skillsManager.listSkills()).filter(isSkillRunnable);
+    if (session.mode === 'specialized' && session.specializedSkill) {
+      return readySkills.find((skill) => skill.id === session.specializedSkill?.id);
+    }
+    const normalizedPrompt = prompt.toLowerCase();
+    return readySkills
+      .flatMap((skill) =>
+        [skill.name, skill.displayName, ...(skill.aliases || [])]
+          .filter((name): name is string => Boolean(name?.trim()))
+          .map((name) => ({ skill, matchedName: name.trim() }))
+      )
+      .filter(({ matchedName }) => normalizedPrompt.includes(matchedName.toLowerCase()))
+      .sort((left, right) => right.matchedName.length - left.matchedName.length)[0]?.skill;
+  }
+
+  private async buildPrecisionExecutionContext(
+    session: Session,
+    prompt: string,
+    taskKind: TaskKind
+  ): Promise<PrecisionExecutionContext> {
+    let selectedSkill: Skill | undefined;
+    try {
+      selectedSkill = await this.resolvePrecisionSkill(session, prompt);
+    } catch (error) {
+      logWarn('[SessionManager] Failed to resolve precision-mode skill context:', error);
+    }
+    let instructions: string | undefined;
+    let artifactPatterns: string[] = [];
+    if (selectedSkill?.rootPath) {
+      try {
+        const skillPath = path.join(selectedSkill.rootPath, 'SKILL.md');
+        instructions = fs.readFileSync(skillPath, 'utf8').slice(0, 12_000);
+        artifactPatterns =
+          loadSkillArtifactContract(selectedSkill.rootPath)?.outputs.map(
+            (output) => output.pattern
+          ) || [];
+      } catch (error) {
+        logWarn(
+          `[SessionManager] Failed to load precision-mode context for skill ${selectedSkill.name}:`,
+          error
+        );
+      }
+    }
+    return {
+      platform: process.platform,
+      taskKind,
+      workspaceRoot: session.cwd || process.cwd(),
+      availableTools: [
+        'read',
+        'write',
+        'edit',
+        'bash',
+        'skill_list',
+        'skill_inspect',
+        ...this.mcpManager.getTools().map((tool) => tool.name),
+      ],
+      ...(selectedSkill
+        ? {
+            skill: {
+              id: selectedSkill.id,
+              name: selectedSkill.name,
+              displayName: selectedSkill.displayName,
+              rootPath: selectedSkill.rootPath,
+              instructions,
+              artifactPatterns,
+            },
+          }
+        : {}),
+    };
+  }
+
+  private async resolveArtifactValidationTarget(
+    session: Session,
+    prompt: string
+  ): Promise<
     | {
         skillRoot: string;
         contract: NonNullable<ReturnType<typeof loadSkillArtifactContract>>;
@@ -1140,10 +1290,14 @@ export class SessionManager {
   > {
     if (!this.skillsManager) return undefined;
     const normalizedPrompt = prompt.toLowerCase();
-    const candidates = (await this.skillsManager.listSkills())
-      .filter(
-        (skill) => skill.enabled && skill.runtimeStatus === 'ready' && Boolean(skill.rootPath)
-      )
+    const runnableSkills = (await this.skillsManager.listSkills()).filter(
+      (skill) => skill.enabled && skill.runtimeStatus === 'ready' && Boolean(skill.rootPath)
+    );
+    const boundSkill =
+      session.mode === 'specialized' && session.specializedSkill
+        ? runnableSkills.find((skill) => skill.id === session.specializedSkill?.id)
+        : undefined;
+    const candidates = runnableSkills
       .flatMap((skill) =>
         [skill.name, skill.displayName, ...(skill.aliases || [])]
           .filter((name): name is string => Boolean(name?.trim()))
@@ -1152,7 +1306,9 @@ export class SessionManager {
       .filter(({ matchedName }) => normalizedPrompt.includes(matchedName.toLowerCase()))
       .sort((left, right) => right.matchedName.length - left.matchedName.length);
 
-    for (const { skill } of candidates) {
+    for (const skill of [boundSkill, ...candidates.map((candidate) => candidate.skill)].filter(
+      (candidate): candidate is Skill => Boolean(candidate)
+    )) {
       try {
         const contract = loadSkillArtifactContract(skill.rootPath!);
         if (contract) return { skillRoot: skill.rootPath!, contract };
@@ -1314,7 +1470,10 @@ export class SessionManager {
               });
             }
 
-            const artifactTarget = await this.resolveArtifactValidationTarget(workflowPrompt);
+            const artifactTarget = await this.resolveArtifactValidationTarget(
+              session,
+              workflowPrompt
+            );
             if (artifactTarget && session.cwd) {
               if (run) this.updateRunWorkflow(run.id, { workflowPhase: 'verify' });
               const artifactResult = await runArtifactValidationWithRepair({
@@ -1382,6 +1541,7 @@ export class SessionManager {
               session,
               prompt: enhancedPrompt,
               messages: stableMessages,
+              outcome: 'success',
             })
             .catch((error) =>
               logCtxError('[SessionManager] Runtime extension post-run hook failed:', error)
@@ -1438,6 +1598,15 @@ export class SessionManager {
           type: 'error',
           payload: { message: errorText },
         });
+        if (this.extensionManager) {
+          await this.extensionManager.afterSessionRun({
+            session,
+            prompt,
+            messages: this.getMessages(session.id),
+            outcome: 'failure',
+            error: errorText,
+          });
+        }
       }
     }); // end runWithLogContext
   }

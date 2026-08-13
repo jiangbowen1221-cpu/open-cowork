@@ -1,0 +1,19 @@
+{
+  "id": "1977",
+  "directory": "cocoloop-design-prezentit-1977",
+  "category": "设计",
+  "categorySlug": "design",
+  "sourceTag": "design",
+  "sourceUrl": "https://hub.cocoloop.cn/skills/1977",
+  "title": "prezentit",
+  "subtitle": "AI 一键生成专业演示文稿",
+  "description": "基于 Prezentit 平台的 AI 演示文稿生成技能，通过自然语言指令快速创建专业 PPT，支持自定义主题与视觉设计，适合商务汇报与创意展示场景。",
+  "creator": "VeGoVeVO",
+  "bssLevel": "A",
+  "sourceTrust": "",
+  "version": "",
+  "assetName": "prezentit.zip",
+  "downloadUrl": "https://dl.cocoloop.cn/bss/skills/prezentit.zip",
+  "redistributionLicenseStatus": "unverified",
+  "status": "installed"
+}

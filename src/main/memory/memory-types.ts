@@ -1,6 +1,7 @@
 import type { ToolDefinition } from '@mariozechner/pi-coding-agent';
 import type { TSchema } from '@sinclair/typebox';
 import type { Message, Session } from '../../renderer/types';
+import type { MemoryAssetOverview } from '../../shared/memory-contracts';
 
 export type CoreMemoryCategory = 'identity' | 'preferences' | 'skills' | 'interests';
 export type MemorySearchScope = 'workspace' | 'global' | 'all';
@@ -27,6 +28,7 @@ export interface AppliedCoreMemoryAction {
   category?: CoreMemoryCategory;
   key: string;
   value?: string | null;
+  reason?: string;
   combinedKey: string;
 }
 
@@ -239,6 +241,7 @@ export interface MemoryOverview {
     sessionCount: number;
     chunkCount: number;
   }>;
+  assetOverview?: MemoryAssetOverview;
 }
 
 export interface ExperienceSessionExtract {

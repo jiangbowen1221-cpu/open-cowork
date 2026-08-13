@@ -14,8 +14,13 @@ import {
   resolveLocalFilePathFromHref,
 } from '../../utils/markdown-local-link';
 import { normalizeLatexDelimiters } from '../../utils/latex-delimiters';
-import type { ToolUseContent, ToolResultContent, FileAttachmentContent } from '../../types';
-import { FileText } from 'lucide-react';
+import type {
+  ToolUseContent,
+  ToolResultContent,
+  FileAttachmentContent,
+  MemoryCitationContent,
+} from '../../types';
+import { Brain, FileText } from 'lucide-react';
 import { CodeBlock } from './CodeBlock';
 import { ThinkingBlock } from './ThinkingBlock';
 import { ToolUseBlock } from './ToolUseBlock';
@@ -355,6 +360,64 @@ export const ContentBlockView = memo(function ContentBlockView({
 
     case 'thinking':
       return <ThinkingBlock block={block as { type: 'thinking'; thinking: string }} />;
+
+    case 'memory_citation': {
+      const citationBlock = block as MemoryCitationContent;
+      if (isUser || !citationBlock.citations.length) {
+        return null;
+      }
+      const coreCount = citationBlock.citations.filter((item) => item.kind === 'core').length;
+      const experienceCount = citationBlock.citations.length - coreCount;
+
+      return (
+        <details className="group mt-3 rounded-xl border border-border-subtle bg-surface-muted/35 text-xs text-text-secondary">
+          <summary className="flex cursor-pointer list-none items-center gap-2 px-3 py-2.5 transition-colors hover:text-text-primary">
+            <Brain className="h-3.5 w-3.5 shrink-0 text-accent" />
+            <span className="font-medium">
+              {t('messageCard.memoryCitations', { count: citationBlock.citations.length })}
+            </span>
+            <span className="ml-auto text-[11px] text-text-muted">
+              {[
+                coreCount ? t('messageCard.coreMemoryCount', { count: coreCount }) : '',
+                experienceCount
+                  ? t('messageCard.experienceMemoryCount', { count: experienceCount })
+                  : '',
+              ]
+                .filter(Boolean)
+                .join(' · ')}
+            </span>
+          </summary>
+          <div className="max-h-72 space-y-2 overflow-y-auto border-t border-border-subtle px-3 py-3">
+            {citationBlock.citations.map((citation) => (
+              <div key={citation.id} className="rounded-lg bg-background/65 px-3 py-2">
+                <div className="flex items-center gap-2">
+                  <span className="rounded-full bg-accent/10 px-1.5 py-0.5 text-[10px] font-medium text-accent">
+                    {citation.kind === 'core'
+                      ? t('messageCard.coreMemory')
+                      : t('messageCard.experienceMemory')}
+                  </span>
+                  <span className="min-w-0 truncate font-medium text-text-primary">
+                    {citation.title}
+                  </span>
+                </div>
+                <p className="mt-1 whitespace-pre-wrap break-words leading-5 text-text-secondary">
+                  {citation.summary}
+                </p>
+                {(citation.sourceSessionTitle ||
+                  citation.sourceWorkspace ||
+                  citation.sourceDate) && (
+                  <p className="mt-1 truncate text-[10px] text-text-muted">
+                    {[citation.sourceSessionTitle, citation.sourceWorkspace, citation.sourceDate]
+                      .filter(Boolean)
+                      .join(' · ')}
+                  </p>
+                )}
+              </div>
+            ))}
+          </div>
+        </details>
+      );
+    }
 
     default:
       return null;

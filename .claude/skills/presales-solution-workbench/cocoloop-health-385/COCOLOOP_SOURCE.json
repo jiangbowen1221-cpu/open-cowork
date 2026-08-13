@@ -1,0 +1,19 @@
+{
+  "id": "385",
+  "directory": "cocoloop-health-therapy-mode-385",
+  "category": "健康",
+  "categorySlug": "health",
+  "sourceTag": "healthcare-life-sciences",
+  "sourceUrl": "https://hub.cocoloop.cn/skills/385",
+  "title": "therapy-mode",
+  "subtitle": "循证心理疗法智能辅助框架",
+  "description": "基于循证心理疗法（CBT/ACT/DBT/MI）的AI辅助心理健康支持框架，提供结构化会话管理、危机干预协议及本地CLI笔记工具，帮助用户获得即时情绪支持与技能训练。",
+  "creator": "TheSethRose",
+  "bssLevel": "S",
+  "sourceTrust": "",
+  "version": "",
+  "assetName": "therapy-mode.zip",
+  "downloadUrl": "https://dl.cocoloop.cn/bss/skills/therapy-mode.zip",
+  "redistributionLicenseStatus": "unverified",
+  "status": "installed"
+}

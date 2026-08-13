@@ -1,0 +1,19 @@
+{
+  "id": "10201",
+  "directory": "cocoloop-api-typeform-10201",
+  "category": "API",
+  "categorySlug": "api",
+  "sourceTag": "api",
+  "sourceUrl": "https://hub.cocoloop.cn/skills/10201",
+  "title": "Typeform",
+  "subtitle": "零配置 OAuth，轻松接管 Typeform",
+  "description": "通过 Maton 代理安全调用 Typeform API，实现问卷创建、数据收集与洞察分析，适合自动化调研场景。",
+  "creator": "byungkyu",
+  "bssLevel": "A",
+  "sourceTrust": "",
+  "version": "",
+  "assetName": "byungkyu-typeform-1.0.5.zip",
+  "downloadUrl": "https://dl.cocoloop.cn/bss/skills/byungkyu-typeform-1.0.5.zip",
+  "redistributionLicenseStatus": "unverified",
+  "status": "installed"
+}

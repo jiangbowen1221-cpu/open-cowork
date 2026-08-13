@@ -1,5 +1,9 @@
+import path from 'node:path';
+
 const noop = (): void => {};
 const noopAsync = async (): Promise<void> => {};
+
+const testUserDataPath = path.join(process.cwd(), '.tmp', 'vitest-user-data');
 
 class MockBrowserWindow {
   static getAllWindows(): MockBrowserWindow[] {
@@ -66,7 +70,7 @@ export const app = {
   },
   disableHardwareAcceleration: noop,
   requestSingleInstanceLock: () => true,
-  getPath: (_name: string) => '/tmp/yuma-agent-test',
+  getPath: (_name: string) => testUserDataPath,
   setPath: noop,
   getVersion: () => '0.0.0-test',
   getName: () => 'yuma-agent-test',

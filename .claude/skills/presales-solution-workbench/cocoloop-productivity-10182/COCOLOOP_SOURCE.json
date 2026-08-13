@@ -1,0 +1,19 @@
+{
+  "id": "10182",
+  "directory": "cocoloop-productivity-desktop-control-10182",
+  "category": "效率",
+  "categorySlug": "productivity",
+  "sourceTag": "productivity",
+  "sourceUrl": "https://hub.cocoloop.cn/skills/10182",
+  "title": "Desktop Control",
+  "subtitle": "桌面自动化全能助手，键鼠精准掌控",
+  "description": "基于 PyAutoGUI 的桌面自动化利器，支持鼠标键盘精准控制、屏幕截图与窗口管理，内置 Failsafe 安全机制，适合自动化测试与重复性办公任务。",
+  "creator": "matagul",
+  "bssLevel": "A",
+  "sourceTrust": "",
+  "version": "",
+  "assetName": "matagul-desktop-control-1.0.0.zip",
+  "downloadUrl": "https://dl.cocoloop.cn/bss/skills/matagul-desktop-control-1.0.0.zip",
+  "redistributionLicenseStatus": "unverified",
+  "status": "installed"
+}

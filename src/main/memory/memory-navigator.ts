@@ -53,7 +53,11 @@ export class MemoryNavigator {
               sessionId?: unknown;
             };
             const type = typeof input.type === 'string' ? input.type : '';
-            if (type !== 'expand_chunk' && type !== 'expand_session' && type !== 'get_raw_session') {
+            if (
+              type !== 'expand_chunk' &&
+              type !== 'expand_session' &&
+              type !== 'get_raw_session'
+            ) {
               return null;
             }
             const normalized: NavigationAction = { type };

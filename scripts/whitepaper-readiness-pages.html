@@ -1,0 +1,58 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>战备值班典型场景页</title>
+  <style>
+    *{box-sizing:border-box}html,body{margin:0;width:1400px;height:990px;overflow:hidden}
+    body{font-family:"Microsoft YaHei","PingFang SC",sans-serif;color:#182238;background:#fff}
+    .page{width:1400px;height:990px;padding:42px 64px 28px;position:relative;background:linear-gradient(180deg,#fff 0%,#fdfcf9 100%)}
+    .kicker{font-size:15px;color:#e16f45;font-weight:800;letter-spacing:1.2px;margin-bottom:7px}
+    h1{font-size:31px;line-height:1.15;margin:0 0 7px;color:#14213d}
+    .subtitle{font-size:15px;color:#697482;line-height:1.5;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+    .hero{width:910px;height:533px;object-fit:contain;display:block;margin:15px auto 4px;border:1px solid #e1e4e8;background:#f7f6f2}
+    .caption{text-align:center;font-size:10px;color:#7f8792;margin-bottom:10px}
+    .flow{display:grid;grid-template-columns:repeat(3,1fr);gap:2px;margin-top:2px}
+    .flow>div{min-height:88px;padding:12px 15px;background:#f7f3ed}
+    .flow>div:nth-child(2){background:#eef4fb}.flow>div:nth-child(3){background:#f7f3ed}
+    .flow b{display:block;font-size:13px;color:#d96f48;margin-bottom:5px}.flow>div:nth-child(2) b{color:#5378c8}
+    .flow p{margin:0;font-size:12px;line-height:1.55;color:#303c50}
+    .value{display:grid;grid-template-columns:165px 1fr;margin-top:10px;min-height:76px}
+    .value b{display:grid;place-items:center;background:#5378c8;color:#fff;font-size:14px}
+    .value p{margin:0;padding:12px 16px;background:#edf3fb;font-size:12px;line-height:1.6;color:#28374e}
+    .footer{position:absolute;left:64px;right:64px;bottom:18px;border-top:1px solid #e4e6ea;padding-top:8px;display:flex;justify-content:space-between;color:#8b929c;font-size:9px}
+  </style>
+</head>
+<body>
+  <main class="page">
+    <div class="kicker">03 战备值班典型场景</div>
+    <h1 id="title"></h1>
+    <div class="subtitle" id="subtitle"></div>
+    <img class="hero" id="hero" alt="场景任务执行状态图" />
+    <div class="caption" id="caption"></div>
+    <section class="flow"><div><b>输入</b><p id="input"></p></div><div><b>智能体执行</b><p id="process"></p></div><div><b>可交付结果</b><p id="output"></p></div></section>
+    <section class="value"><b>提效与单位价值</b><p id="explanation"></p></section>
+    <footer class="footer"><span>阿拉丁智能系统产品白皮书 · 战备值班场景</span><span id="pageNo"></span></footer>
+  </main>
+  <script>
+    const scenes={
+      morning:{page:19,title:'早交班要情简报',subtitle:'把夜间情况、当前未结、今日风险和接班注意事项压缩为正式文书。',input:'夜间报送、监测记录、值班群消息、席位状态和当日任务安排。',process:'区分事实、判断、建议和请求，只提炼变化、异常、风险与待决事项。',output:'早交班正文、各席位状态表、未报与冲突清单及 Word 文书。',explanation:'该场景把夜间材料遍历、问题识别和固定格式成文自动化，值班员由逐份阅读摘抄转为核实关键事实；单位可明显缩短交班准备时间，减少漏报、错报和口径不一致，并沉淀统一的早交班文书规范。'},
+      evening:{page:20,title:'指挥席位晚汇报',subtitle:'汇总当日变化、处置结果、未闭环事项、次日计划和跨班跟踪任务。',input:'当日任务、席位报送、处置回执、资源台账、会商纪要和报告模板。',process:'对照计划与实际，排除旧版资料，暴露资料冲突和无法判断项。',output:'晚汇报正文、跨班事项清单、待领导决定项和资料来源附件。',explanation:'该场景自动对照当日任务与实际进展，汇总处置结果、跨班事项和待决问题，减少各席位反复催报与人工拼稿；单位能够更快形成可供会商的晚汇报，保持跨班任务连续并为次日工作提供清晰底稿。'},
+      alert:{page:21,title:'多源预警线索核验',subtitle:'交叉比对监测提示、席位报送、公开信息和日志证据，防止误报。',input:'预警提示、监测日志、席位报告、公开来源和历史状态记录。',process:'按事件对象、区域和时间窗归并，标记多源佐证、单源待核与状态冲突。',output:'预警核验表、证据矩阵、可信度说明和催报核实清单。',explanation:'该场景把多来源线索放进统一证据链中，自动区分已核事实、单源待核、冲突和过期信息，帮助值班员把精力集中在真正需要电话核实的少数事项上；单位可降低误报风险，并形成可追溯的预警核验机制。'},
+      seats:{page:23,title:'值班席位在位与替补安排',subtitle:'核对排班、签到、任务负荷和替补关系，及时发现空岗与未确认状态。',input:'值班排班、签到回执、席位任务、替补名单和权限状态。',process:'对照排班与实际回执，识别空岗、重复安排、任务过载和权限缺口。',output:'席位状态表、空岗提醒、替补建议和任务迁移清单。',explanation:'该场景自动核对排班、签到、任务负荷和替补关系，及时发现空岗、重叠安排与权限未就绪问题；值班部门可减少临时找人和重复确认，让关键席位始终有人负责、有人替补、任务有人承接。'},
+      resources:{page:24,title:'装备与保障资源状态核查',subtitle:'区分账面数量与当前可用量，审查位置、人员、运力和维护状态。',input:'装备台账、保障物资、车辆人员、维护记录、位置和盘点时间。',process:'检查资源状态字段完整性，识别过期台账和缺少可用量的数据。',output:'资源状态表、数据缺口单、影响说明和谨慎的保障摘要。',explanation:'该场景不只统计账面数量，而是核查当前可用量、位置、人员、运力和维护状态，避免把“有台账”误判为“能立即使用”；单位可更快掌握真实保障能力，提前暴露资料缺口和维护风险。'},
+      followup:{page:25,title:'跨班任务闭环跟踪',subtitle:'让值班任务具有责任席位、完成时限、验收标准和闭环证据。',input:'任务指令、责任席位、完成时限、阶段回执、结果文件和复核记录。',process:'持续更新任务状态，识别超时、待验收和缺少结果证据的事项。',output:'任务台账、超时催办、验收清单和可跨班延续的上下文。',explanation:'该场景把口头交办变成有责任席位、完成时限、验收标准和结果证据的闭环任务，自动提示超时和待验收事项；单位可减少跨班遗忘和重复催办，让每项任务连续跟踪、结果可查、责任清晰。'},
+      incident:{page:26,title:'突发情况快速核查',subtitle:'将事件、资源与报送规则放进同一核查链路，形成决策前信息底稿。',input:'事件报送、监测线索、资源信息、联络规则、措施回执和现场补报。',process:'拆分已核事实、待核线索和资源缺口，按时间线记录措施与回执。',output:'事件核查报告、处置时间线、待核问题和下一步核实对象。',explanation:'该场景在突发情况出现后快速汇总事件、资源、规则和回执，拆分已核事实与待核线索并形成时间线；值班员可减少多表查找和信息拼接，单位能更快获得可靠的决策前底稿，同时避免把不确定信息写成结论。'},
+      opensource:{page:27,title:'公开信息态势参考',subtitle:'从授权公开源获取环境、风险与公开异常信息，并保留来源和局限。',input:'查询区域、时间范围、公开数据连接器和需要关注的信息类型。',process:'实际调用公开源，记录取得时间；未返回的数据明确写明不足。',output:'公开态势简报、变化摘要、来源清单和局限性说明。',explanation:'该场景自动调用已授权公开数据源，记录取得时间、来源和未返回项，把临时上网查找转为可复核的公开态势简报；单位可缩短公开信息收集时间，同时保留数据边界和专业研判责任。'},
+      scheduled:{page:28,title:'定时巡检与异常提醒',subtitle:'按计划收集报送、检查连接状态、形成阶段摘要并把异常转人工核验。',input:'巡检计划、报送时限、连接器状态、日志来源和阶段汇报模板。',process:'周期执行检查，保留运行与重试记录，只推送需要人工关注的异常。',output:'巡检记录、异常提醒、阶段摘要和后续人工复核任务。',explanation:'该场景把固定时点的报送检查、连接状态检查和阶段摘要转为自动巡检，只把异常和超时事项推给值班员；单位可减少机械重复检查，提升夜间和连续值守覆盖率，并保留完整运行记录。'},
+      remote:{page:29,title:'远程调度与任务回执',subtitle:'通过授权协作渠道下达值班任务，由桌面端执行并回传状态与交付物。',input:'授权用户、协作渠道、任务要求、工作目录和需要调用的能力。',process:'校验用户与任务上下文，在桌面端执行；敏感动作仍进入人工确认。',output:'任务回执、执行状态、交付链接和完整审计记录。',explanation:'该场景允许授权人员从常用协作渠道调度桌面端任务，并持续接收执行状态、交付物和异常回执；单位可缩短指令传递链路，同时把文件、权限和敏感操作继续保留在受控桌面环境中。'}
+    };
+    const id=new URLSearchParams(location.search).get('scene')||'morning';const s=scenes[id]||scenes.morning;
+    for(const key of ['title','subtitle','input','process','output','explanation'])document.getElementById(key).textContent=s[key];
+    document.getElementById('hero').src=`../docs/whitepaper-readiness-assets/${id}.png`;
+    document.getElementById('caption').textContent=`图：${s.title}任务执行状态与交付结果（演练样本）`;
+    document.getElementById('pageNo').textContent=String(s.page).padStart(2,'0');
+  </script>
+</body>
+</html>

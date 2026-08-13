@@ -1028,7 +1028,15 @@ export class SkillsManager {
       throw new Error('This skill does not have an editable SKILL.md file');
     }
 
-    fs.writeFileSync(skillMdPath, content, 'utf-8');
+    const temporaryPath = `${skillMdPath}.${process.pid}.${Date.now()}.tmp`;
+    try {
+      fs.writeFileSync(temporaryPath, content, 'utf-8');
+      fs.renameSync(temporaryPath, skillMdPath);
+    } finally {
+      if (fs.existsSync(temporaryPath)) {
+        fs.unlinkSync(temporaryPath);
+      }
+    }
     const metadata = this.getSkillMetadata(skillDir);
     if (metadata) {
       const current = this.loadedSkills.get(skillId);
@@ -1708,7 +1716,14 @@ export class SkillsManager {
     const byName = new Map<string, Skill>();
 
     for (const skill of skills) {
-      const key = skill.name.toLowerCase();
+      // Legacy/database records can be incomplete. Do not let one malformed
+      // skill prevent the desktop application from creating its main window.
+      const runtimeName = typeof skill.name === 'string' ? skill.name.trim() : '';
+      if (!runtimeName) {
+        logWarn(`[Skills] Skipping skill with missing runtime name: ${skill.id}`);
+        continue;
+      }
+      const key = runtimeName.toLowerCase();
       const existing = byName.get(key);
 
       if (!existing) {

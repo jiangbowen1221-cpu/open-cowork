@@ -1,0 +1,19 @@
+{
+  "id": "6956",
+  "directory": "cocoloop-hr-transcript-to-content-6956",
+  "category": "人力资源",
+  "categorySlug": "hr",
+  "sourceTag": "human-resources",
+  "sourceUrl": "https://hub.cocoloop.cn/skills/6956",
+  "title": "transcript-to-content",
+  "subtitle": "会议转录一键生成专业培训资料",
+  "description": "源自社区开发者，将会议录音转录为结构化学习材料、SOP文档和培训课件，显著提升企业知识管理效率。",
+  "creator": "TomsTools11",
+  "bssLevel": "A",
+  "sourceTrust": "",
+  "version": "",
+  "assetName": "transcript-to-content.zip",
+  "downloadUrl": "https://dl.cocoloop.cn/bss/skills/transcript-to-content.zip",
+  "redistributionLicenseStatus": "unverified",
+  "status": "installed"
+}

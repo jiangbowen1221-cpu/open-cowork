@@ -1,0 +1,19 @@
+{
+  "id": "6679",
+  "directory": "cocoloop-legal-relational-permission-6679",
+  "category": "法律",
+  "categorySlug": "legal",
+  "sourceTag": "legal",
+  "sourceUrl": "https://hub.cocoloop.cn/skills/6679",
+  "title": "relational-permission",
+  "subtitle": "AI伦理安全边界防护框架",
+  "description": "由个人开发者开源的AI伦理安全框架文档，定义12项关系性权限不变式，为AI系统提供防胁迫、防滥用的安全对齐参考，纯文档零执行风险。",
+  "creator": "OtherPowers",
+  "bssLevel": "S",
+  "sourceTrust": "",
+  "version": "",
+  "assetName": "relational-permission.zip",
+  "downloadUrl": "https://dl.cocoloop.cn/bss/skills/relational-permission.zip",
+  "redistributionLicenseStatus": "unverified",
+  "status": "installed"
+}

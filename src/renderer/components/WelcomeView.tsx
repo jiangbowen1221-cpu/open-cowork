@@ -120,12 +120,12 @@ export function WelcomeView() {
             }`}
           >
             <Target className="h-4 w-4" />
-            长期目标
+            精准模式
           </button>
           <span className="min-w-[220px] flex-1 px-2 text-xs text-text-muted">
             {agentMode === 'goal'
-              ? '持续执行、独立验收，不通过会自动返工；可暂停并在重启后继续。'
-              : '保持原有快速对话和自动调用技能的方式。'}
+              ? '真实资料、逐项核验、结果可追溯；复杂任务持续执行，简单任务直接交付。'
+              : '快速回答和执行；需要时同样会自动使用现有 Skills。'}
           </span>
         </div>
 
@@ -133,7 +133,7 @@ export function WelcomeView() {
           value={prompt}
           onChange={setPrompt}
           placeholder="发消息，输入 @ 选择技能或 / 选择文件"
-          submitLabel={agentMode === 'goal' ? '开始长期目标' : '开始对话'}
+          submitLabel={agentMode === 'goal' ? '开始精准任务' : '开始对话'}
           workingDir={workingDir}
           onSelectWorkingDir={() => {
             void selectWorkingDir();

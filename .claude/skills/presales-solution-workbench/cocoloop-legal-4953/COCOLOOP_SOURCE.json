@@ -1,0 +1,19 @@
+{
+  "id": "4953",
+  "directory": "cocoloop-legal-legaldoc-ai-4953",
+  "category": "法律",
+  "categorySlug": "legal",
+  "sourceTag": "legal",
+  "sourceUrl": "https://hub.cocoloop.cn/skills/4953",
+  "title": "legaldoc-ai",
+  "subtitle": "律所级智能文档审查与合规管理",
+  "description": "Manas AI出品的法律文档自动化工具，支持合同审查与案例研究，符合SOC 2标准，显著提升律所工作效率与风险管控能力。",
+  "creator": "manas-io-ai",
+  "bssLevel": "A",
+  "sourceTrust": "",
+  "version": "",
+  "assetName": "legaldoc-ai.zip",
+  "downloadUrl": "https://dl.cocoloop.cn/bss/skills/legaldoc-ai.zip",
+  "redistributionLicenseStatus": "unverified",
+  "status": "installed"
+}

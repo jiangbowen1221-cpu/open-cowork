@@ -8,6 +8,7 @@ const skills: Skill[] = [
   {
     id: 'global-executive-weekly-report',
     name: 'executive-weekly-report',
+    applicationDisplayName: 'Chinese weekly report',
     displayName: '管理层周报',
     description: 'Generate an evidence-based management report.',
     aliases: ['运维周报'],
@@ -102,6 +103,141 @@ describe('SkillsRuntimeExtension', () => {
     expect(result.promptPrefix).toContain(
       path.join(path.resolve('.claude/skills/academic-paper'), 'SKILL.md')
     );
+  });
+
+  it('injects a canary candidate only for an assigned session', async () => {
+    const manager = createManager();
+    const evolution = {
+      resolveCanaryCandidate: vi.fn().mockReturnValue({
+        id: 'candidate-1',
+        proposedSkillMd: '---\nname: executive-weekly-report\n---\nCanary workflow',
+      }),
+    };
+    const extension = new SkillsRuntimeExtension(manager as unknown as SkillsManager, evolution);
+    const result = await extension.beforeSessionRun({
+      session: { id: 'session-canary' } as never,
+      prompt: '@Chinese weekly report create the report.',
+      existingMessages: [],
+      isColdStart: true,
+    });
+
+    expect(evolution.resolveCanaryCandidate).toHaveBeenCalledWith(
+      'global-executive-weekly-report',
+      'session-canary'
+    );
+    expect(result.systemPromptSections?.join('\n')).toContain('Canary workflow');
+    expect(result.systemPromptSections?.join('\n')).toContain('candidate-1');
+    expect(result.promptPrefix).toContain('approved canary candidate');
+  });
+
+  it('records the assigned canary cohort outcome after the run', async () => {
+    const manager = createManager();
+    const evolution = {
+      resolveCanaryCandidate: vi.fn(),
+      resolveCanaryAssignment: vi.fn().mockReturnValue({
+        candidate: { id: 'candidate-1', proposedSkillMd: 'Canary workflow' },
+        cohort: 'control' as const,
+      }),
+      recordCanaryOutcome: vi.fn(),
+    };
+    const extension = new SkillsRuntimeExtension(manager as unknown as SkillsManager, evolution);
+    const context = {
+      session: { id: 'session-control' } as never,
+      prompt: '@Chinese weekly report create the report.',
+      existingMessages: [],
+      isColdStart: true,
+    };
+    await extension.beforeSessionRun(context);
+    await extension.afterSessionRun?.({
+      session: context.session,
+      prompt: context.prompt,
+      messages: [{ role: 'assistant', content: [{ type: 'text', text: 'Completed.' }] }] as never,
+    });
+
+    expect(evolution.recordCanaryOutcome).toHaveBeenCalledWith('candidate-1', {
+      sessionId: 'session-control',
+      cohort: 'control',
+      success: true,
+      safetyViolation: false,
+      metadata: { source: 'skills-runtime-extension', error: null },
+    });
+  });
+
+  it('records an outcome observation for every selected Skill run', async () => {
+    const manager = createManager();
+    const evolution = {
+      resolveCanaryCandidate: vi.fn(),
+      recordObservation: vi.fn(),
+    };
+    const extension = new SkillsRuntimeExtension(manager as unknown as SkillsManager, evolution);
+    const session = { id: 'session-observation' } as never;
+    await extension.beforeSessionRun({
+      session,
+      prompt: '@Chinese weekly report create the report.',
+      existingMessages: [],
+      isColdStart: true,
+    });
+    await extension.afterSessionRun?.({
+      session,
+      prompt: '@Chinese weekly report create the report.',
+      messages: [{ role: 'assistant', content: [{ type: 'text', text: 'Completed.' }] }] as never,
+    });
+
+    expect(evolution.recordObservation).toHaveBeenCalledWith({
+      skillId: 'global-executive-weekly-report',
+      sessionId: 'session-observation',
+      outcome: 'success',
+      summary: 'Skill run completed with an assistant response.',
+      evidence: ['session:session-observation'],
+      metadata: { source: 'skills-runtime-extension', error: null },
+    });
+  });
+
+  it('records failed Skill runs so evolution can learn from real failures', async () => {
+    const manager = createManager();
+    const evolution = {
+      resolveCanaryCandidate: vi.fn(),
+      recordObservation: vi.fn(),
+    };
+    const extension = new SkillsRuntimeExtension(manager as unknown as SkillsManager, evolution);
+    const session = { id: 'session-failure' } as never;
+    await extension.beforeSessionRun({
+      session,
+      prompt: '@Chinese weekly report create the report.',
+      existingMessages: [],
+      isColdStart: true,
+    });
+    await extension.afterSessionRun?.({
+      session,
+      prompt: '@Chinese weekly report create the report.',
+      messages: [],
+      outcome: 'failure',
+      error: 'artifact validation failed',
+    });
+
+    expect(evolution.recordObservation).toHaveBeenCalledWith({
+      skillId: 'global-executive-weekly-report',
+      sessionId: 'session-failure',
+      outcome: 'failure',
+      summary: 'Skill run ended with failure. artifact validation failed',
+      evidence: ['session:session-failure'],
+      metadata: {
+        source: 'skills-runtime-extension',
+        error: 'artifact validation failed',
+      },
+    });
+  });
+
+  it('selects a skill by the business-facing name inserted by the @ picker', async () => {
+    const extension = new SkillsRuntimeExtension(createManager() as unknown as SkillsManager);
+    const result = await extension.beforeSessionRun({
+      session: {} as never,
+      prompt: '@Chinese weekly report create the report.',
+      existingMessages: [],
+      isColdStart: true,
+    });
+
+    expect(result.promptPrefix).toContain('executive-weekly-report');
   });
 
   it('exposes deterministic list, inspect, create, and refresh tools', async () => {

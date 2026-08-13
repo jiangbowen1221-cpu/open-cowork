@@ -1,0 +1,19 @@
+{
+  "id": "5917",
+  "directory": "cocoloop-real-estate-unit-price-database-manager-5917",
+  "category": "房产",
+  "categorySlug": "real-estate",
+  "sourceTag": "real-estate",
+  "sourceUrl": "https://hub.cocoloop.cn/skills/5917",
+  "title": "unit-price-database-manager\"",
+  "subtitle": "建筑工程智能造价数据库管家",
+  "description": "专业建筑造价管理工具，支持地区调价、供应商比价与历史分析，助力精准估算与成本控制，提升投标竞争力。",
+  "creator": "Unknown",
+  "bssLevel": "S",
+  "sourceTrust": "",
+  "version": "",
+  "assetName": "unit-price-database-manager.zip",
+  "downloadUrl": "https://dl.cocoloop.cn/bss/skills/unit-price-database-manager.zip",
+  "redistributionLicenseStatus": "unverified",
+  "status": "installed"
+}

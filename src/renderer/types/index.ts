@@ -1,3 +1,59 @@
+import type { MemoryAssetOverview } from '../../shared/memory-contracts';
+
+export type {
+  AgentAdaptiveDraft,
+  AgentAdaptiveDraftCreateInput,
+  AgentBinding,
+  AgentBindingInput,
+  AgentBindingKind,
+  AgentBindingMode,
+  AgentProfile,
+  AgentProfileCreateInput,
+  AgentProfileVersion,
+  AgentProtectedLayerUpdateInput,
+  AgentRuntimeResolutionInput,
+  SkillCandidate,
+  SkillCandidateCreateInput,
+  SkillCandidateStatus,
+  SkillCanaryCohort,
+  SkillCanaryMetrics,
+  SkillCanaryOutcome,
+  SkillCanaryOutcomeInput,
+  SkillEvaluation,
+  SkillFilesystemSnapshot,
+  SkillFixtureDefinition,
+  SkillFixtureResult,
+  SkillObservation,
+  SkillObservationCreateInput,
+  SkillObservationOutcome,
+  SkillSnapshotFile,
+  SkillVersion,
+  MemoryAsset,
+  MemoryAssetCreateInput,
+  MemoryAssetLevel,
+  MemoryAssetOverview,
+  MemoryAssetQuery,
+  MemoryAssetScope,
+  MemoryAssetStatus,
+  MemoryAssetType,
+  MemoryAssetUpdateInput,
+  MemoryAssetVersion,
+  MemoryAuditEvent,
+  MemoryDreamCandidate,
+  MemoryDreamCandidateKind,
+  MemoryDreamCandidateQuery,
+  MemoryDreamCandidateStatus,
+  MemoryDreamReviewInput,
+  MemoryDreamRisk,
+  MemoryDreamRun,
+  MemoryDreamRunInput,
+  MemoryDreamStats,
+  MemoryDreamTrigger,
+  MemoryMigrationReport,
+  MemorySensitivity,
+  MemorySourceRef,
+} from '../../shared/memory-contracts';
+
 // Session types
 export interface Session {
   id: string;
@@ -55,7 +111,8 @@ export type ContentBlock =
   | FileAttachmentContent
   | ToolUseContent
   | ToolResultContent
-  | ThinkingContent;
+  | ThinkingContent
+  | MemoryCitationContent;
 
 export interface TextContent {
   type: 'text';
@@ -102,6 +159,25 @@ export interface ToolResultContent {
 export interface ThinkingContent {
   type: 'thinking';
   thinking: string;
+}
+
+export type MemoryCitationKind = 'core' | 'experience';
+
+export interface MemoryCitation {
+  id: string;
+  kind: MemoryCitationKind;
+  title: string;
+  summary: string;
+  sourceWorkspace?: string | null;
+  sourceSessionId?: string;
+  sourceSessionTitle?: string;
+  sourceDate?: string;
+}
+
+/** UI-only provenance persisted with an assistant message; never replayed as model history. */
+export interface MemoryCitationContent {
+  type: 'memory_citation';
+  citations: MemoryCitation[];
 }
 
 export interface TokenUsage {
@@ -651,6 +727,7 @@ export interface MemoryOverview {
     sessionCount: number;
     chunkCount: number;
   }>;
+  assetOverview?: MemoryAssetOverview;
 }
 
 export interface MemorySearchResult {
@@ -950,6 +1027,20 @@ export interface MemoryRuntimeConfig {
   evalMaxRounds?: number;
   evalArtifactsRoot?: string;
   promptIterationRounds?: number;
+  autoDreamEnabled?: boolean;
+  autoDreamIdleMinutes?: number;
+  autoDreamIntervalMinutes?: number;
+  syncEnabled?: boolean;
+  syncBaseUrl?: string;
+  syncToken?: string;
+  syncTimeoutMs?: number;
+  graphProvider?: 'sqlite' | 'cognee';
+  cogneeEnabled?: boolean;
+  cogneeBaseUrl?: string;
+  cogneeApiKey?: string;
+  cogneeBearerToken?: string;
+  cogneeDatasetName?: string;
+  cogneeTimeoutMs?: number;
 }
 
 export interface AppConfig {

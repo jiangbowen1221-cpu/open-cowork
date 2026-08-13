@@ -1,0 +1,19 @@
+{
+  "id": "1976",
+  "directory": "cocoloop-payments-buy-anything-1976",
+  "category": "支付",
+  "categorySlug": "payments",
+  "sourceTag": "pay",
+  "sourceUrl": "https://hub.cocoloop.cn/skills/1976",
+  "title": "buy-anything",
+  "subtitle": "对话式 Amazon 智能代购助手",
+  "description": "个人开发者发布的 Amazon 代购工具，通过 Rye API 实现对话式结账，支持 Stripe 安全支付，但存在硬编码密钥风险。",
+  "creator": "tsyvic",
+  "bssLevel": "C",
+  "sourceTrust": "",
+  "version": "",
+  "assetName": "buy-anything.zip",
+  "downloadUrl": "https://dl.cocoloop.cn/bss/skills/buy-anything.zip",
+  "redistributionLicenseStatus": "unverified",
+  "status": "installed"
+}

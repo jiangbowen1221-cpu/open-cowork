@@ -1,7 +1,7 @@
 import { defineConfig } from 'vitepress';
 
-const SITE_ORIGIN = 'https://aladdin.local';
-const SITE_BASE = '/';
+const SITE_ORIGIN = process.env.SITE_ORIGIN || 'https://aladdin.local';
+const SITE_BASE = process.env.SITE_BASE || '/';
 const SITE_URL = `${SITE_ORIGIN}${SITE_BASE}`;
 const OG_IMAGE = `${SITE_URL}og-image.png`;
 const GITHUB_URL = 'https://aladdin.local';
@@ -107,10 +107,10 @@ export default defineConfig({
   base: SITE_BASE,
 
   head: [
-    ['link', { rel: 'icon', href: '/yuma-agent/logo.png' }],
+    ['link', { rel: 'icon', href: `${SITE_BASE}logo.png` }],
     [
       'link',
-      { rel: 'alternate', type: 'text/plain', title: 'llms.txt', href: '/yuma-agent/llms.txt' },
+      { rel: 'alternate', type: 'text/plain', title: 'llms.txt', href: `${SITE_BASE}llms.txt` },
     ],
     [
       'link',
@@ -118,7 +118,7 @@ export default defineConfig({
         rel: 'alternate',
         type: 'text/markdown',
         title: 'Full AI context',
-        href: '/yuma-agent/llms-full.txt',
+        href: `${SITE_BASE}llms-full.txt`,
       },
     ],
     [
@@ -127,7 +127,7 @@ export default defineConfig({
         rel: 'alternate',
         type: 'application/json',
         title: '阿拉丁智能系统 project metadata',
-        href: '/yuma-agent/project.json',
+        href: `${SITE_BASE}project.json`,
       },
     ],
     ['meta', { name: 'application-name', content: '阿拉丁智能系统' }],

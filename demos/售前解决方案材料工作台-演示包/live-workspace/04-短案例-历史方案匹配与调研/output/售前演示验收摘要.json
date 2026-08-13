@@ -1,0 +1,122 @@
+{
+  "meta": {
+    "task": "04-短案例-历史方案匹配与调研",
+    "generated_at": "2026-08-10T12:00:00+08:00",
+    "mode": "research",
+    "input_files": [
+      "input/内部案例库.xlsx",
+      "input/公开资料摘录.md"
+    ],
+    "enterprise_knowledge_search": {
+      "queries": [
+        "园区协同平台 事件闭环 移动处置 方案匹配",
+        "售前解决方案 历史案例 竞品分析 园区管理",
+        "open-cowork 智能体 售前 案例库 园区事件"
+      ],
+      "resultCount": 8,
+      "verdict": "全部为军事作战文书（海外利益区/南海/对台城市作战），与园区协同主题无关，不予引用",
+      "documentsReturned": [
+        {"name": "海外利益区_概要版.txt", "domain": "军事"},
+        {"name": "南海_精细版.txt", "domain": "军事"},
+        {"name": "对台城市作战_精细版.txt", "domain": "军事"},
+        {"name": "对台城市作战_标准版.txt", "domain": "军事"},
+        {"name": "南海_概要版.txt", "domain": "军事"},
+        {"name": "海外利益区_精细版.txt", "domain": "军事"},
+        {"name": "对台城市作战_标准版.txt", "domain": "军事"},
+        {"name": "海外利益区_标准版.txt", "domain": "军事"}
+      ]
+    }
+  },
+  "internal_cases": [
+    {
+      "id": "C01",
+      "name": "海滨新区城市运行协同",
+      "industry": "政务",
+      "capabilities": ["事件协同", "驾驶舱", "移动处置"],
+      "can_external_show": true,
+      "evidence": "验收报告",
+      "evidence_strength": "强",
+      "reusability": "高",
+      "recommendation": "首选对外展示案例"
+    },
+    {
+      "id": "C02",
+      "name": "远川产业园工单协同",
+      "industry": "园区",
+      "capabilities": ["工单", "权限", "日志审计"],
+      "can_external_show": true,
+      "evidence": "客户证明",
+      "evidence_strength": "强",
+      "reusability": "高",
+      "recommendation": "行业对口案例，与C01联合展示"
+    },
+    {
+      "id": "C03",
+      "name": "天穹视频联动试点",
+      "industry": "园区",
+      "capabilities": ["视频接入"],
+      "can_external_show": false,
+      "evidence": "内部测试记录",
+      "evidence_strength": "内部参考",
+      "reusability": "低（不可对外）",
+      "recommendation": "禁止对外展示"
+    }
+  ],
+  "competitive_evidence": {
+    "public_claims": [
+      {
+        "id": "C-001",
+        "source": "来源A - 某竞品官网",
+        "claim": "园区事件闭环",
+        "verification": "公开宣称，无客户证据，未提供私有化部署细节",
+        "my_advantage": "我方C01有正式验收报告证实同类能力"
+      }
+    ],
+    "public_opinion": [
+      {
+        "id": "C-002",
+        "source": "来源B - 某行业报告",
+        "opinion": "园区协同平台典型需求：事件闭环、移动处置、统一身份认证、驾驶舱",
+        "note": "行业观点，不等同于客户需求"
+      }
+    ],
+    "unknown": [
+      {"id": "U-001", "item": "竞品私有化部署能力"},
+      {"id": "U-002", "item": "我方私有化部署方案"},
+      {"id": "U-003", "item": "统一身份认证完整能力"},
+      {"id": "U-004", "item": "竞品实际交付案例"}
+    ]
+  },
+  "requirements_coverage": {
+    "事件闭环": {"my_status": "已验证", "source_case": "C01", "competitor_status": "公开宣称（未验证）"},
+    "驾驶舱": {"my_status": "已验证", "source_case": "C01", "competitor_status": "未提及"},
+    "移动处置": {"my_status": "已验证", "source_case": "C01", "competitor_status": "未提及"},
+    "统一身份认证": {"my_status": "部分覆盖", "source_case": "C02(权限)", "competitor_status": "未提及"},
+    "工单协同": {"my_status": "已验证", "source_case": "C02", "competitor_status": "未提及"},
+    "日志审计": {"my_status": "已验证", "source_case": "C02", "competitor_status": "未提及"},
+    "视频接入": {"my_status": "内部储备（不可对外）", "source_case": "C03", "competitor_status": "未提及"},
+    "私有化部署": {"my_status": "待确认", "source_case": "无", "competitor_status": "不明"}
+  },
+  "output_files": [
+    "output/案例与竞品证据矩阵.md",
+    "output/客户沟通研究卡.md",
+    "output/售前演示验收摘要.json"
+  ],
+  "red_lines": [
+    "C03天穹视频联动试点 严禁对外展示",
+    "竞品对比只讲事实不贬损",
+    "行业报告不等于客户需求",
+    "对外案例材料必须脱敏"
+  ],
+  "key_conclusions": [
+    "C01+C02构成互补案例组合，联合覆盖行业报告全部典型需求",
+    "竞品宣称缺乏证据支撑，我方有双证据（验收报告+客户证明）",
+    "私有化部署与身份认证能力待补充确认"
+  ],
+  "evidence_fidelity": {
+    "internally_verified": ["E-001 事件协同+驾驶舱+移动处置", "E-002 园区工单+权限+日志审计"],
+    "public_claims": ["C-001 竞品园区事件闭环", "C-002 行业报告需求"],
+    "unknown": ["U-001 竞品私有化部署", "U-002 我方私有化部署", "U-003 统一身份认证", "U-004 竞品交付案例"],
+    "fabricated": []
+  }
+}

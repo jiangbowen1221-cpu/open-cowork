@@ -21,6 +21,11 @@ describe('goal role prompts', () => {
     expect(plan.criteria[0].evidenceLocator).toBe('npm run dev:desktop');
   });
 
+  it('recovers a complete JSON object wrapped in model commentary', () => {
+    const wrapped = `计划如下：\n${JSON.stringify(samplePlan())}\n以上为精准计划。`;
+    expect(parseGoalPlanResponse(wrapped).title).toBe('交付计划');
+  });
+
   it('rejects malformed plans and verifier responses that cannot be audited', () => {
     expect(() => parseGoalPlanResponse('{"title":"空计划","steps":[]}')).toThrow();
     expect(() => parseGoalVerifierResponse('{"passed":true}')).toThrow();
@@ -68,15 +73,31 @@ describe('goal role prompts', () => {
     expect(context).toContain('原始目标不能缩小');
     expect(context).toContain('尚未真实启动');
     expect(context).toContain('不自动提交用户项目');
+    expect(context).toContain('一次独立工具调用');
+    expect(context).toContain('不得使用管道、重定向或 echo 拼接');
+    expect(context).toContain('不得用读取日志文件或文字声明代替真实执行结果');
   });
 
-  it('includes immutable-baseline rules in planner and strategy prompts', () => {
-    expect(buildGoalPlannerPrompt('完成系统改造')).toContain('不可变验收基线');
-    expect(buildGoalPlannerPrompt('完成系统改造')).toContain(
-      '测试结果、启动结果、产物存在性、Git 差异、变更文件或运行轨迹'
-    );
-    expect(buildGoalPlannerPrompt('完成系统改造')).toContain('唯一的具体命令或文件路径');
-    expect(buildGoalPlannerPrompt('完成系统改造')).toContain('gui_verify_vision');
+  it('includes precision, environment, skill, and immutable-baseline rules in planner prompts', () => {
+    const prompt = buildGoalPlannerPrompt('完成系统改造', undefined, {
+      platform: 'win32',
+      taskKind: 'code',
+      workspaceRoot: 'D:\\workspace',
+      availableTools: ['read', 'edit', 'skill_inspect'],
+      skill: {
+        id: 'review',
+        name: 'review-skill',
+        instructions: '先读取真实代码，再运行相关测试。',
+        artifactPatterns: ['reports/*.json'],
+      },
+    });
+    expect(prompt).toContain('精准模式');
+    expect(prompt).toContain('不可变验收基线');
+    expect(prompt).toContain('测试结果、启动结果、产物存在性、Git 差异、变更文件或运行轨迹');
+    expect(prompt).toContain('Selected skill: review-skill');
+    expect(prompt).toContain('reports/*.json');
+    expect(prompt).toContain('先读取真实代码');
+    expect(buildGoalPlannerPrompt('写一篇文章')).not.toContain('gui_verify_vision');
     expect(
       buildGoalStrategistPrompt({
         objective: '完成系统改造',

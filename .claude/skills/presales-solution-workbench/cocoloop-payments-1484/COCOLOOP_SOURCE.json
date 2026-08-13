@@ -1,0 +1,19 @@
+{
+  "id": "1484",
+  "directory": "cocoloop-payments-pump-fun-1484",
+  "category": "支付",
+  "categorySlug": "payments",
+  "sourceTag": "pay",
+  "sourceUrl": "https://hub.cocoloop.cn/skills/1484",
+  "title": "pump-fun",
+  "subtitle": "Solana Meme币一键交易发行",
+  "description": "基于 PumpPortal API 的 Solana 链上代币交易工具，支持 Pump.fun 平台的代币买卖与发行，需用户自行管理私钥与资金风险。",
+  "creator": "PlaydaDev",
+  "bssLevel": "S",
+  "sourceTrust": "",
+  "version": "",
+  "assetName": "pump-fun.zip",
+  "downloadUrl": "https://dl.cocoloop.cn/bss/skills/pump-fun.zip",
+  "redistributionLicenseStatus": "unverified",
+  "status": "installed"
+}

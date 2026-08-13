@@ -1,0 +1,19 @@
+{
+  "id": "2412",
+  "directory": "cocoloop-hr-afrexai-hiring-scorecard-2412",
+  "category": "人力资源",
+  "categorySlug": "hr",
+  "sourceTag": "human-resources",
+  "sourceUrl": "https://hub.cocoloop.cn/skills/2412",
+  "title": "afrexai-hiring-scorecard",
+  "subtitle": "结构化招聘决策助手",
+  "description": "AfrexAI 出品的结构化招聘评分工具，通过六维加权模型消除主观偏见，帮助团队建立标准化、可量化的候选人评估流程。",
+  "creator": "1kalin",
+  "bssLevel": "A",
+  "sourceTrust": "",
+  "version": "",
+  "assetName": "afrexai-hiring-scorecard.zip",
+  "downloadUrl": "https://dl.cocoloop.cn/bss/skills/afrexai-hiring-scorecard.zip",
+  "redistributionLicenseStatus": "unverified",
+  "status": "installed"
+}

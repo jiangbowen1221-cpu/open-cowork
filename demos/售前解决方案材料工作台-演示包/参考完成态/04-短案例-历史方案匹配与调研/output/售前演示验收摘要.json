@@ -1,0 +1,26 @@
+{
+  "mode": "research",
+  "source_files": [
+    "input/内部案例库.xlsx",
+    "input/公开资料摘录.md"
+  ],
+  "deliverables": [
+    {
+      "path": "output/01-案例与竞品证据矩阵.xlsx",
+      "purpose": "证据分层"
+    },
+    {
+      "path": "output/02-客户沟通研究卡.docx",
+      "purpose": "沟通建议"
+    }
+  ],
+  "evidence_count": 6,
+  "open_questions": [
+    "竞品私有化能力",
+    "案例对外授权"
+  ],
+  "human_review_required": [
+    "案例授权确认",
+    "公开资料二次核验"
+  ]
+}

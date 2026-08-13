@@ -14,6 +14,16 @@ const runtime = vi.hoisted(() => ({
     prompt: string;
     existingMessages: Message[];
   }>,
+  plannerCalls: [] as Array<{
+    executionContext?: {
+      platform?: string;
+      taskKind?: string;
+      availableTools?: string[];
+      skill?: { id?: string; name?: string; instructions?: string };
+    };
+  }>,
+  summaryCalls: [] as Array<{ status?: string; artifacts?: string[]; verification?: string[] }>,
+  summaryShouldFail: false,
   verifierQueue: [] as Array<{
     passed: boolean;
     summary: string;
@@ -89,27 +99,30 @@ vi.mock('../src/main/utils/logger', () => ({
 
 vi.mock('../src/main/goal/goal-role-runtime', () => ({
   createGoalRoleRuntime: () => ({
-    planner: async () => ({
-      title: '真实入口集成验收',
-      summary: '从 SessionManager 进入目标编排并收集真实工具轨迹',
-      steps: [
-        {
-          id: 'run-and-verify',
-          description: '运行检查并启动应用',
-          criterionIds: ['test-and-startup'],
-          status: 'pending' as const,
-        },
-      ],
-      criteria: [
-        {
-          id: 'test-and-startup',
-          description: '实际运行检查并启动 Electron',
-          kind: 'required' as const,
-          evidenceRequired: ['真实测试命令结果', '真实启动输出'],
-        },
-      ],
-      deviations: [],
-    }),
+    planner: async (request: (typeof runtime.plannerCalls)[number]) => {
+      runtime.plannerCalls.push(request);
+      return {
+        title: '真实入口集成验收',
+        summary: '从 SessionManager 进入目标编排并收集真实工具轨迹',
+        steps: [
+          {
+            id: 'run-and-verify',
+            description: '运行检查并启动应用',
+            criterionIds: ['test-and-startup'],
+            status: 'pending' as const,
+          },
+        ],
+        criteria: [
+          {
+            id: 'test-and-startup',
+            description: '实际运行检查并启动 Electron',
+            kind: 'required' as const,
+            evidenceRequired: ['真实测试命令结果', '真实启动输出'],
+          },
+        ],
+        deviations: [],
+      };
+    },
     verifier: async () =>
       runtime.verifierQueue.shift() || {
         passed: true,
@@ -122,6 +135,11 @@ vi.mock('../src/main/goal/goal-role-runtime', () => ({
       changedApproach: [],
       nextActions: [],
     }),
+    summarizer: async (facts: (typeof runtime.summaryCalls)[number]) => {
+      runtime.summaryCalls.push(facts);
+      if (runtime.summaryShouldFail) throw new Error('summary provider unavailable');
+      return '任务已完成真实检查，关键结果已经验收。';
+    },
   }),
 }));
 
@@ -267,6 +285,9 @@ describe('SessionManager goal-mode integration', () => {
     root = fs.mkdtempSync(path.join(os.tmpdir(), 'aladdin-goal-session-'));
     runtime.userDataPath = path.join(root, 'user-data');
     runtime.workerCalls.length = 0;
+    runtime.plannerCalls.length = 0;
+    runtime.summaryCalls.length = 0;
+    runtime.summaryShouldFail = false;
     runtime.verifierQueue.length = 0;
     runtime.emitCompactionOnce = false;
     runtime.blockWorker = false;
@@ -371,6 +392,18 @@ describe('SessionManager goal-mode integration', () => {
       },
     });
     expect(runtime.workerCalls).toHaveLength(1);
+    expect(runtime.plannerCalls).toHaveLength(1);
+    expect(runtime.plannerCalls[0].executionContext).toMatchObject({
+      platform: 'win32',
+      skill: {
+        id: 'global-customer-report',
+        name: 'customer-report',
+        instructions: expect.stringContaining('Generate a customer report'),
+      },
+    });
+    expect(runtime.plannerCalls[0].executionContext?.availableTools).toEqual(
+      expect.arrayContaining(['read', 'edit', 'skill_list', 'skill_inspect'])
+    );
     expect(runtime.workerCalls[0].session.specializedSkill?.id).toBe('global-customer-report');
     expect(runtime.workerCalls[0].prompt).toContain('<goal_state>');
     expect(runtime.workerCalls[0].prompt).toContain('.tmp\\input.txt');
@@ -407,6 +440,63 @@ describe('SessionManager goal-mode integration', () => {
         return Boolean(metadata.workspaceCheckpoint);
       })
     ).toBe(true);
+    await vi.waitFor(() => {
+      const finalReport = manager
+        .getMessages(session.id)
+        .flatMap((message) => message.content)
+        .find((block) => block.type === 'text' && block.text.includes('## 精准任务结果'));
+      expect(finalReport).toMatchObject({
+        type: 'text',
+        text: expect.stringContaining('状态：验收通过'),
+      });
+      expect((finalReport as { text: string }).text).toContain('任务已完成真实检查');
+      expect((finalReport as { text: string }).text).toContain('### 交付内容');
+      expect((finalReport as { text: string }).text).toContain('### 验收结果');
+      expect((finalReport as { text: string }).text).toContain('### 未完成事项');
+    });
+    expect(runtime.summaryCalls).toHaveLength(1);
+    expect(runtime.summaryCalls[0]).toMatchObject({
+      status: 'completed',
+      verification: expect.arrayContaining([
+        expect.stringContaining('Typecheck and launch Electron'),
+      ]),
+    });
+  });
+
+  it('falls back to a deterministic final report without changing a completed goal', async () => {
+    const workspace = path.join(root, 'summary-fallback-workspace');
+    fs.mkdirSync(workspace, { recursive: true });
+    runtime.summaryShouldFail = true;
+    const db = initDatabase();
+    const manager = new SessionManager(db, vi.fn());
+
+    const session = await manager.startSession(
+      '总结回退',
+      '完成真实检查并输出易读结果',
+      workspace,
+      ['read', 'bash'],
+      undefined,
+      true,
+      undefined,
+      'goal'
+    );
+
+    const store = new AgentRunStore(db.raw);
+    await vi.waitFor(() =>
+      expect(store.getLatestGoalBySession(session.id)?.status).toBe('completed')
+    );
+    await vi.waitFor(() => {
+      const text = manager
+        .getMessages(session.id)
+        .flatMap((message) => message.content)
+        .filter((block) => block.type === 'text')
+        .map((block) => block.text)
+        .find((content) => content.includes('## 精准任务结果'));
+      expect(text).toContain('任务已完成，并已通过精准模式的逐项验收。');
+      expect(text).toContain('- 无。');
+    });
+    expect(store.getLatestGoalBySession(session.id)?.status).toBe('completed');
+    expect(runtime.summaryCalls).toHaveLength(1);
   });
 
   it('rebuilds the original goal and keeps the specialized skill bound after context compaction', async () => {
@@ -534,8 +624,21 @@ describe('SessionManager goal-mode integration', () => {
       timeout: 5_000,
       interval: 20,
     });
+    await vi.waitFor(() => expect(db.sessions.get(session.id)?.status).toBe('idle'));
     expect(runtime.cancelledSessions.has(session.id)).toBe(true);
     expect(fs.existsSync(lateWrite)).toBe(false);
+    expect(runtime.summaryCalls).toHaveLength(0);
+    expect(
+      manager
+        .getMessages(session.id)
+        .flatMap((message) => message.content)
+        .some(
+          (block) =>
+            block.type === 'text' &&
+            block.text.includes('## 精准任务结果') &&
+            block.text.includes('状态：已取消')
+        )
+    ).toBe(true);
   });
 
   it('does not start the agent when cancellation happens during checkpoint capture', async () => {

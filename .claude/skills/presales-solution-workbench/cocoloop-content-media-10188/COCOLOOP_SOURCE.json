@@ -1,0 +1,19 @@
+{
+  "id": "10188",
+  "directory": "cocoloop-content-media-playwright-mcp-10188",
+  "category": "内容和媒体",
+  "categorySlug": "content-media",
+  "sourceTag": "content-media",
+  "sourceUrl": "https://hub.cocoloop.cn/skills/10188",
+  "title": "Playwright MCP",
+  "subtitle": "专业的全自动浏览器代理",
+  "description": "基于微软Playwright官方MCP的浏览器自动化，安全沙箱运行，可操控页面、抓取数据、执行脚本。",
+  "creator": "spiceman161",
+  "bssLevel": "S+",
+  "sourceTrust": "",
+  "version": "",
+  "assetName": "spiceman161-playwright-mcp-1.0.0.zip",
+  "downloadUrl": "https://dl.cocoloop.cn/bss/skills/spiceman161-playwright-mcp-1.0.0.zip",
+  "redistributionLicenseStatus": "unverified",
+  "status": "installed"
+}

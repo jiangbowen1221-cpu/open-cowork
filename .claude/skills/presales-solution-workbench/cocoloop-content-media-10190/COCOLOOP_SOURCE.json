@@ -1,0 +1,19 @@
+{
+  "id": "10190",
+  "directory": "cocoloop-content-media-markdown-converter-10190",
+  "category": "内容和媒体",
+  "categorySlug": "content-media",
+  "sourceTag": "content-media",
+  "sourceUrl": "https://hub.cocoloop.cn/skills/10190",
+  "title": "Markdown Converter",
+  "subtitle": "全能文件一键转Markdown",
+  "description": "依托微软开源的markitdown引擎，能将PDF、Office、音视频等数十种文件一键转换为结构清晰的Markdown，极大提升LLM处理与文本分析效率。",
+  "creator": "steipete",
+  "bssLevel": "S+",
+  "sourceTrust": "",
+  "version": "",
+  "assetName": "steipete-markdown-converter-1.0.0.zip",
+  "downloadUrl": "https://dl.cocoloop.cn/bss/skills/steipete-markdown-converter-1.0.0.zip",
+  "redistributionLicenseStatus": "unverified",
+  "status": "installed"
+}

@@ -1,0 +1,19 @@
+{
+  "id": "5892",
+  "directory": "cocoloop-real-estate-batch-cad-converter-5892",
+  "category": "房产",
+  "categorySlug": "real-estate",
+  "sourceTag": "real-estate",
+  "sourceUrl": "https://hub.cocoloop.cn/skills/5892",
+  "title": "batch-cad-converter\"",
+  "subtitle": "建筑模型多格式批量转换器",
+  "description": "专业的 CAD/BIM 批量转换解决方案，支持 Revit/IFC/DWG/DGN 多格式自动化处理，具备完善的进度跟踪与错误恢复机制，提升建筑数据迁移效率。",
+  "creator": "Unknown",
+  "bssLevel": "S",
+  "sourceTrust": "",
+  "version": "",
+  "assetName": "batch-cad-converter.zip",
+  "downloadUrl": "https://dl.cocoloop.cn/bss/skills/batch-cad-converter.zip",
+  "redistributionLicenseStatus": "unverified",
+  "status": "installed"
+}

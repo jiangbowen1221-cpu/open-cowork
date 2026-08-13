@@ -148,6 +148,7 @@ function escapeXmlText(value: string): string {
  *   - tool_result   \u2192 `<tool_result tool_use_id="\u2026"[ is_error="true"]>\u2026</tool_result>`
  *   - image         \u2192 skipped (binary, cannot live inside an XML text preamble)
  *   - file_attachment \u2192 skipped (large, would bloat the prompt)
+ *   - memory_citation \u2192 skipped (UI provenance already supplied through memory retrieval)
  */
 export function serializeMessageContentForHistory(content: ContentBlock[]): string {
   const parts: string[] = [];
@@ -206,6 +207,7 @@ export function serializeMessageContentForHistory(content: ContentBlock[]): stri
       }
       case 'image':
       case 'file_attachment':
+      case 'memory_citation':
         // Skip \u2014 not representable as XML text in a history preamble.
         break;
     }
@@ -2812,6 +2814,15 @@ This is an isolated sandbox environment. Use ${VIRTUAL_WORKSPACE_PATH} as the ro
                 }
 
                 if (contentBlocks.length > 0) {
+                  const isFinalTextMessage =
+                    contentBlocks.some((block) => block.type === 'text') &&
+                    !contentBlocks.some((block) => block.type === 'tool_use');
+                  if (isFinalTextMessage && extensionResult.memoryCitations?.length) {
+                    contentBlocks.push({
+                      type: 'memory_citation',
+                      citations: extensionResult.memoryCitations,
+                    });
+                  }
                   const msgWithUsage = msg as { usage?: unknown };
                   const tokenUsage = normalizeTokenUsage(msgWithUsage.usage);
                   if (msgWithUsage.usage) {

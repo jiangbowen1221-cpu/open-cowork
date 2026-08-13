@@ -1,0 +1,19 @@
+{
+  "id": "12346",
+  "directory": "cocoloop-marketing-pexo-ai-video-agent-12346",
+  "category": "市场",
+  "categorySlug": "marketing",
+  "sourceTag": "marketing",
+  "sourceUrl": "https://hub.cocoloop.cn/skills/12346",
+  "title": "Pexo AI Video Agent",
+  "subtitle": "AI一键生成专业短视频",
+  "description": "专业AI短视频生成工具，自动完成脚本、拍摄、剪辑与配乐，5-120秒多比例输出，适合社媒营销与品牌内容。",
+  "creator": "rainer-liao",
+  "bssLevel": "S",
+  "sourceTrust": "",
+  "version": "",
+  "assetName": "rainer-liao-pexoai-agent-0.3.10.zip",
+  "downloadUrl": "https://dl.cocoloop.cn/bss/skills/rainer-liao-pexoai-agent-0.3.10.zip",
+  "redistributionLicenseStatus": "unverified",
+  "status": "installed"
+}

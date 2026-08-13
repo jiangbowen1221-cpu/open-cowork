@@ -1,0 +1,19 @@
+{
+  "id": "7790",
+  "directory": "cocoloop-operations-n8n-workflow-automation-7790",
+  "category": "运维",
+  "categorySlug": "operations",
+  "sourceTag": "devops",
+  "sourceUrl": "https://hub.cocoloop.cn/skills/7790",
+  "title": "n8n workflow automation",
+  "subtitle": "生产级 n8n 工作流设计，零静默失败",
+  "description": "设计并输出 n8n 工作流 JSON，支持幂等性、错误重试、审计日志、人工审核队列，确保自动化流程不静默失败",
+  "creator": "kowl64",
+  "bssLevel": "A",
+  "sourceTrust": "",
+  "version": "",
+  "assetName": "kowl64-n8n-workflow-automation-1.0.0.zip",
+  "downloadUrl": "https://dl.cocoloop.cn/bss/skills/kowl64-n8n-workflow-automation-1.0.0.zip",
+  "redistributionLicenseStatus": "unverified",
+  "status": "installed"
+}

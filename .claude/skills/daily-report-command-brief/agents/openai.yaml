@@ -1,0 +1,4 @@
+interface:
+  display_name: "日报指挥研判"
+  short_description: "从多份汇报中提取可追溯的首长关注点和待办。"
+  default_prompt: "使用 $daily-report-command-brief 对当前工作区日报形成有明确出处的指挥研判简报。"

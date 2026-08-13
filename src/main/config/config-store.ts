@@ -12,6 +12,8 @@
  * Dependencies: electron-store, auth-utils, api-model-presets
  */
 import Store, { type Options as StoreOptions } from 'electron-store';
+import fs from 'node:fs';
+import path from 'node:path';
 import { log, logWarn } from '../utils/logger';
 import {
   createEncryptedStoreWithKeyRotation,
@@ -150,9 +152,24 @@ export interface MemoryRuntimeConfig {
   evalMaxRounds?: number;
   evalArtifactsRoot?: string;
   promptIterationRounds?: number;
+  autoDreamEnabled?: boolean;
+  autoDreamIdleMinutes?: number;
+  autoDreamIntervalMinutes?: number;
+  syncEnabled?: boolean;
+  syncBaseUrl?: string;
+  syncToken?: string;
+  syncTimeoutMs?: number;
+  graphProvider?: 'sqlite' | 'cognee';
+  cogneeEnabled?: boolean;
+  cogneeBaseUrl?: string;
+  cogneeApiKey?: string;
+  cogneeBearerToken?: string;
+  cogneeDatasetName?: string;
+  cogneeTimeoutMs?: number;
 }
 
 const DEFAULT_CONFIG_SET_ID = 'default';
+const BUNDLED_API_PROVISIONING_FILE = 'yuma-api-provisioning.json';
 const MAX_CONFIG_SET_COUNT = 20;
 const LOCAL_ANTHROPIC_PLACEHOLDER_KEY = 'sk-ant-local-proxy';
 const DIRECT_READ_KEYS = new Set<keyof AppConfig>([
@@ -273,6 +290,20 @@ const defaultConfig: AppConfig = {
     evalMaxRounds: 12,
     evalArtifactsRoot: '',
     promptIterationRounds: 2,
+    autoDreamEnabled: true,
+    autoDreamIdleMinutes: 15,
+    autoDreamIntervalMinutes: 360,
+    syncEnabled: false,
+    syncBaseUrl: '',
+    syncToken: '',
+    syncTimeoutMs: 20_000,
+    graphProvider: 'sqlite',
+    cogneeEnabled: false,
+    cogneeBaseUrl: 'http://localhost:8000',
+    cogneeApiKey: '',
+    cogneeBearerToken: '',
+    cogneeDatasetName: 'memory-center',
+    cogneeTimeoutMs: 20_000,
   },
   enableThinking: false,
   isConfigured: false,
@@ -429,6 +460,58 @@ function normalizeMemoryRuntimeConfig(raw: unknown): MemoryRuntimeConfig {
       Number.isFinite(value.promptIterationRounds)
         ? Math.max(0, Math.min(10, Math.round(value.promptIterationRounds)))
         : defaultConfig.memoryRuntime.promptIterationRounds,
+    autoDreamEnabled: toBoolean(
+      value.autoDreamEnabled,
+      defaultConfig.memoryRuntime.autoDreamEnabled ?? true
+    ),
+    autoDreamIdleMinutes:
+      typeof value.autoDreamIdleMinutes === 'number' &&
+      Number.isFinite(value.autoDreamIdleMinutes)
+        ? Math.max(1, Math.min(1_440, Math.round(value.autoDreamIdleMinutes)))
+        : defaultConfig.memoryRuntime.autoDreamIdleMinutes,
+    autoDreamIntervalMinutes:
+      typeof value.autoDreamIntervalMinutes === 'number' &&
+      Number.isFinite(value.autoDreamIntervalMinutes)
+        ? Math.max(5, Math.min(10_080, Math.round(value.autoDreamIntervalMinutes)))
+        : defaultConfig.memoryRuntime.autoDreamIntervalMinutes,
+    syncEnabled: toBoolean(value.syncEnabled, defaultConfig.memoryRuntime.syncEnabled ?? false),
+    syncBaseUrl:
+      typeof value.syncBaseUrl === 'string'
+        ? value.syncBaseUrl.trim()
+        : defaultConfig.memoryRuntime.syncBaseUrl,
+    syncToken:
+      typeof value.syncToken === 'string'
+        ? value.syncToken
+        : defaultConfig.memoryRuntime.syncToken,
+    syncTimeoutMs:
+      typeof value.syncTimeoutMs === 'number' && Number.isFinite(value.syncTimeoutMs)
+        ? Math.max(1_000, Math.min(120_000, Math.round(value.syncTimeoutMs)))
+        : defaultConfig.memoryRuntime.syncTimeoutMs,
+    graphProvider: value.graphProvider === 'cognee' ? 'cognee' : 'sqlite',
+    cogneeEnabled: toBoolean(
+      value.cogneeEnabled,
+      defaultConfig.memoryRuntime.cogneeEnabled ?? false
+    ),
+    cogneeBaseUrl:
+      typeof value.cogneeBaseUrl === 'string'
+        ? value.cogneeBaseUrl.trim()
+        : defaultConfig.memoryRuntime.cogneeBaseUrl,
+    cogneeApiKey:
+      typeof value.cogneeApiKey === 'string'
+        ? value.cogneeApiKey
+        : defaultConfig.memoryRuntime.cogneeApiKey,
+    cogneeBearerToken:
+      typeof value.cogneeBearerToken === 'string'
+        ? value.cogneeBearerToken
+        : defaultConfig.memoryRuntime.cogneeBearerToken,
+    cogneeDatasetName:
+      typeof value.cogneeDatasetName === 'string' && value.cogneeDatasetName.trim()
+        ? value.cogneeDatasetName.trim()
+        : defaultConfig.memoryRuntime.cogneeDatasetName,
+    cogneeTimeoutMs:
+      typeof value.cogneeTimeoutMs === 'number' && Number.isFinite(value.cogneeTimeoutMs)
+        ? Math.max(1_000, Math.min(120_000, Math.round(value.cogneeTimeoutMs)))
+        : defaultConfig.memoryRuntime.cogneeTimeoutMs,
   };
 }
 
@@ -539,6 +622,72 @@ export class ConfigStore {
       warn: logWarn,
     }) as unknown as Store<AppConfig>;
     this.ensureNormalized();
+    this.applyBundledApiProvisioning();
+  }
+
+  /**
+   * Customer installers can carry a build-time API profile in resources.
+   * It is imported only when the local user has no usable credentials, so an
+   * upgrade never overwrites an existing provider choice or API key.
+   */
+  private applyBundledApiProvisioning(): void {
+    if (this.hasAnyUsableCredentials()) {
+      return;
+    }
+
+    const resourcesPath = process.resourcesPath?.trim();
+    if (!resourcesPath) {
+      return;
+    }
+
+    const provisioningPath = path.join(resourcesPath, BUNDLED_API_PROVISIONING_FILE);
+    if (!fs.existsSync(provisioningPath)) {
+      return;
+    }
+
+    try {
+      const raw = JSON.parse(fs.readFileSync(provisioningPath, 'utf8')) as Record<
+        string,
+        unknown
+      >;
+      const apiKey = toNonEmptyString(raw.apiKey);
+      const baseUrl = toNonEmptyString(raw.baseUrl);
+      const model = toNonEmptyString(raw.model);
+      if (
+        raw.schemaVersion !== 1 ||
+        raw.provider !== 'custom' ||
+        raw.customProtocol !== 'openai' ||
+        !apiKey ||
+        !baseUrl ||
+        !model
+      ) {
+        throw new Error('invalid or incomplete provisioning payload');
+      }
+
+      const parsedBaseUrl = new URL(baseUrl);
+      if (parsedBaseUrl.protocol !== 'https:' && parsedBaseUrl.hostname !== 'localhost') {
+        throw new Error('provisioned base URL must use HTTPS');
+      }
+
+      this.update({
+        provider: 'custom',
+        customProtocol: 'openai',
+        activeProfileKey: 'custom:openai',
+        apiKey,
+        baseUrl: baseUrl.replace(/\/+$/, ''),
+        model,
+        isConfigured: true,
+      });
+      log('[ConfigStore] Imported bundled customer API provisioning', {
+        baseUrl: parsedBaseUrl.origin,
+        model,
+      });
+    } catch (error) {
+      logWarn(
+        '[ConfigStore] Ignored invalid bundled API provisioning:',
+        error instanceof Error ? error.message : String(error)
+      );
+    }
   }
 
   private ensureNormalized(): void {

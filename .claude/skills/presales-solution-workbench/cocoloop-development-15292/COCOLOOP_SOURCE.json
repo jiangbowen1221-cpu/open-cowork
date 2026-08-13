@@ -1,0 +1,19 @@
+{
+  "id": "15292",
+  "directory": "cocoloop-development-google-calendar-15292",
+  "category": "开发",
+  "categorySlug": "development",
+  "sourceTag": "development-engineering",
+  "sourceUrl": "https://hub.cocoloop.cn/skills/15292",
+  "title": "Google Calendar",
+  "subtitle": "智能日历助理，轻松管理日程",
+  "description": "依托 Maton 平台的 Google Calendar 技能，通过托管 OAuth 和本地 API 密钥，安全、高效地创建、查询和管理日历事件。",
+  "creator": "byungkyu",
+  "bssLevel": "A",
+  "sourceTrust": "",
+  "version": "",
+  "assetName": "byungkyu-google-calendar-api-1.0.7.zip",
+  "downloadUrl": "https://dl.cocoloop.cn/bss/skills/byungkyu-google-calendar-api-1.0.7.zip",
+  "redistributionLicenseStatus": "unverified",
+  "status": "installed"
+}

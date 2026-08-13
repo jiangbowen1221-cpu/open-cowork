@@ -67,6 +67,48 @@ import type {
   ReportTemplateImportInput,
   ReportTemplateOverview,
 } from '../shared/enterprise-types';
+import type {
+  AgentAdaptiveDraft,
+  AgentAdaptiveDraftCreateInput,
+  AgentBindingInput,
+  AgentProfile,
+  AgentProfileCreateInput,
+  AgentProfileVersion,
+  AgentProtectedLayerUpdateInput,
+  AgentRuntimeResolutionInput,
+  SkillCandidate,
+  SkillCandidateCreateInput,
+  SkillCandidateStatus,
+  SkillCanaryCohort,
+  SkillCanaryMetrics,
+  SkillCanaryOutcome,
+  SkillCanaryOutcomeInput,
+  SkillEvaluation,
+  SkillFixtureDefinition,
+  SkillObservation,
+  SkillObservationCreateInput,
+  SkillVersion,
+  MemoryAsset,
+  MemoryAssetCreateInput,
+  MemoryAssetOverview,
+  MemoryAssetQuery,
+  MemoryAssetUpdateInput,
+  MemoryAssetVersion,
+  MemoryAuditEvent,
+  MemoryDreamCandidate,
+  MemoryDreamCandidateQuery,
+  MemoryDreamReviewInput,
+  MemoryDreamRun,
+  MemoryDreamRunInput,
+  MemoryGrant,
+  MemoryGrantPermission,
+  MemoryGrantSubjectType,
+  MemoryPurgeResult,
+  MemoryPortableBundle,
+  MemoryPortableImportResult,
+  MemorySyncConflict,
+  MemorySyncRun,
+} from '../shared/memory-contracts';
 
 // Track registered callbacks to prevent duplicate listeners
 let registeredCallback: ((event: ServerEvent) => void) | null = null;
@@ -501,6 +543,170 @@ contextBridge.exposeInMainWorld('electronAPI', {
       ipcRenderer.invoke('memory.inspectSession', sessionId, workspaceKey),
     setEnabled: (enabled: boolean): Promise<{ success: boolean; enabled: boolean }> =>
       ipcRenderer.invoke('memory.setEnabled', enabled),
+    getAssetOverview: (): Promise<MemoryAssetOverview> =>
+      ipcRenderer.invoke('memory.assets.overview'),
+    listAssets: (query?: MemoryAssetQuery): Promise<MemoryAsset[]> =>
+      ipcRenderer.invoke('memory.assets.list', query),
+    getAsset: (id: string): Promise<MemoryAsset | null> =>
+      ipcRenderer.invoke('memory.assets.get', id),
+    createAsset: (input: MemoryAssetCreateInput): Promise<MemoryAsset> =>
+      ipcRenderer.invoke('memory.assets.create', input),
+    updateAsset: (id: string, input: MemoryAssetUpdateInput): Promise<MemoryAsset> =>
+      ipcRenderer.invoke('memory.assets.update', id, input),
+    setAssetLocked: (id: string, locked: boolean): Promise<MemoryAsset> =>
+      ipcRenderer.invoke('memory.assets.setLocked', id, locked),
+    forgetAsset: (id: string, reason?: string): Promise<MemoryAsset> =>
+      ipcRenderer.invoke('memory.assets.forget', id, reason),
+    restoreAsset: (id: string): Promise<MemoryAsset> =>
+      ipcRenderer.invoke('memory.assets.restore', id),
+    purgeAsset: (id: string, confirmation: string, reason?: string): Promise<MemoryPurgeResult> =>
+      ipcRenderer.invoke('memory.assets.purge', id, confirmation, reason),
+    listAssetVersions: (id: string): Promise<MemoryAssetVersion[]> =>
+      ipcRenderer.invoke('memory.assets.versions', id),
+    rollbackAsset: (id: string, version: number): Promise<MemoryAsset> =>
+      ipcRenderer.invoke('memory.assets.rollback', id, version),
+    listAssetAudit: (id?: string, limit?: number): Promise<MemoryAuditEvent[]> =>
+      ipcRenderer.invoke('memory.assets.audit', id, limit),
+    runDream: (input: MemoryDreamRunInput): Promise<MemoryDreamRun> =>
+      ipcRenderer.invoke('memory.dream.run', input),
+    listDreamRuns: (limit?: number): Promise<MemoryDreamRun[]> =>
+      ipcRenderer.invoke('memory.dream.runs', limit),
+    listDreamCandidates: (query?: MemoryDreamCandidateQuery): Promise<MemoryDreamCandidate[]> =>
+      ipcRenderer.invoke('memory.dream.candidates', query),
+    reviewDreamCandidate: (
+      id: string,
+      input: Omit<MemoryDreamReviewInput, 'actor'>
+    ): Promise<MemoryDreamCandidate> => ipcRenderer.invoke('memory.dream.review', id, input),
+    listAssetGrants: (id: string): Promise<MemoryGrant[]> =>
+      ipcRenderer.invoke('memory.assets.grants.list', id),
+    setAssetGrant: (
+      id: string,
+      input: {
+        subjectType: MemoryGrantSubjectType;
+        subjectId: string;
+        permissions: MemoryGrantPermission[];
+      }
+    ): Promise<MemoryGrant> => ipcRenderer.invoke('memory.assets.grants.set', id, input),
+    deleteAssetGrant: (id: string, grantId: string): Promise<boolean> =>
+      ipcRenderer.invoke('memory.assets.grants.delete', id, grantId),
+    syncMemory: (): Promise<MemorySyncRun> => ipcRenderer.invoke('memory.sync.run'),
+    exportMemoryBundle: (): Promise<MemoryPortableBundle> =>
+      ipcRenderer.invoke('memory.sync.export'),
+    importMemoryBundle: (bundle: unknown): Promise<MemoryPortableImportResult> =>
+      ipcRenderer.invoke('memory.sync.import', bundle),
+    listMemorySyncRuns: (limit?: number): Promise<MemorySyncRun[]> =>
+      ipcRenderer.invoke('memory.sync.runs', limit),
+    listMemorySyncConflicts: (
+      status?: MemorySyncConflict['status']
+    ): Promise<MemorySyncConflict[]> => ipcRenderer.invoke('memory.sync.conflicts', status),
+    resolveMemorySyncConflict: (
+      id: string,
+      decision: 'local' | 'remote'
+    ): Promise<{ asset: MemoryAsset; conflict: MemorySyncConflict }> =>
+      ipcRenderer.invoke('memory.sync.conflicts.resolve', id, decision),
+    getMemoryGraphHealth: (): Promise<{
+      available: boolean;
+      provider: string;
+      reason?: string;
+      latencyMs?: number;
+    }> => ipcRenderer.invoke('memory.graph.health'),
+    queryMemoryGraph: (input: {
+      query: string;
+      limit?: number;
+      datasetIds?: string[];
+    }): Promise<
+      Array<{
+        provider: string;
+        assetId?: string | null;
+        text: string;
+        score: number;
+        metadata: Record<string, unknown>;
+      }>
+    > => ipcRenderer.invoke('memory.graph.query', input),
+    listAgentProfiles: (includeArchived?: boolean): Promise<AgentProfile[]> =>
+      ipcRenderer.invoke('memory.agents.list', includeArchived),
+    getAgentProfile: (id: string): Promise<AgentProfile | null> =>
+      ipcRenderer.invoke('memory.agents.get', id),
+    createAgentProfile: (input: AgentProfileCreateInput): Promise<AgentProfile> =>
+      ipcRenderer.invoke('memory.agents.create', input),
+    updateAgentProtectedLayer: (
+      id: string,
+      input: AgentProtectedLayerUpdateInput
+    ): Promise<AgentProfile> => ipcRenderer.invoke('memory.agents.protected', id, input),
+    updateAgentProfileMetadata: (
+      id: string,
+      input: {
+        name?: string;
+        description?: string;
+        scope?: AgentProfile['scope'];
+        workspaceKey?: string | null;
+        isDefault?: boolean;
+        status?: AgentProfile['status'];
+        reason?: string;
+      }
+    ): Promise<AgentProfile> => ipcRenderer.invoke('memory.agents.metadata', id, input),
+    createAgentAdaptiveDraft: (
+      id: string,
+      input: AgentAdaptiveDraftCreateInput
+    ): Promise<AgentAdaptiveDraft> => ipcRenderer.invoke('memory.agents.drafts.create', id, input),
+    listAgentAdaptiveDrafts: (
+      id?: string,
+      status?: AgentAdaptiveDraft['status']
+    ): Promise<AgentAdaptiveDraft[]> => ipcRenderer.invoke('memory.agents.drafts.list', id, status),
+    publishAgentAdaptiveDraft: (id: string): Promise<AgentProfile> =>
+      ipcRenderer.invoke('memory.agents.drafts.publish', id),
+    rejectAgentAdaptiveDraft: (id: string): Promise<AgentAdaptiveDraft> =>
+      ipcRenderer.invoke('memory.agents.drafts.reject', id),
+    setAgentBindings: (id: string, bindings: AgentBindingInput[]): Promise<AgentProfile> =>
+      ipcRenderer.invoke('memory.agents.bindings', id, bindings),
+    listAgentProfileVersions: (id: string): Promise<AgentProfileVersion[]> =>
+      ipcRenderer.invoke('memory.agents.versions', id),
+    rollbackAgentProfile: (id: string, version: number): Promise<AgentProfile> =>
+      ipcRenderer.invoke('memory.agents.rollback', id, version),
+    previewAgentMd: (input: AgentRuntimeResolutionInput): Promise<string> =>
+      ipcRenderer.invoke('memory.agents.preview', input),
+    recordSkillObservation: (input: SkillObservationCreateInput): Promise<SkillObservation> =>
+      ipcRenderer.invoke('memory.skills.observations.record', input),
+    listSkillObservations: (skillId?: string, limit?: number): Promise<SkillObservation[]> =>
+      ipcRenderer.invoke('memory.skills.observations.list', skillId, limit),
+    createSkillCandidate: (input: SkillCandidateCreateInput): Promise<SkillCandidate> =>
+      ipcRenderer.invoke('memory.skills.candidates.create', input),
+    getSkillCandidate: (id: string): Promise<SkillCandidate | null> =>
+      ipcRenderer.invoke('memory.skills.candidates.get', id),
+    listSkillCandidates: (
+      statuses?: SkillCandidateStatus[],
+      limit?: number
+    ): Promise<SkillCandidate[]> =>
+      ipcRenderer.invoke('memory.skills.candidates.list', statuses, limit),
+    evaluateSkillCandidate: (
+      id: string,
+      fixtures: SkillFixtureDefinition[]
+    ): Promise<SkillEvaluation> =>
+      ipcRenderer.invoke('memory.skills.candidates.evaluate', id, fixtures),
+    listSkillEvaluations: (id: string): Promise<SkillEvaluation[]> =>
+      ipcRenderer.invoke('memory.skills.evaluations.list', id),
+    startSkillCanary: (id: string, percent: number): Promise<SkillCandidate> =>
+      ipcRenderer.invoke('memory.skills.canary.start', id, percent),
+    assignSkillCanary: (id: string, sessionId: string): Promise<SkillCanaryCohort> =>
+      ipcRenderer.invoke('memory.skills.canary.assign', id, sessionId),
+    recordSkillCanaryOutcome: (
+      id: string,
+      input: SkillCanaryOutcomeInput
+    ): Promise<SkillCanaryOutcome> =>
+      ipcRenderer.invoke('memory.skills.canary.outcome', id, input),
+    getSkillCanaryMetrics: (id: string): Promise<SkillCanaryMetrics> =>
+      ipcRenderer.invoke('memory.skills.canary.metrics', id),
+    completeSkillCanary: (
+      id: string,
+      options: { minCandidateSamples?: number; minimumSuccessRate?: number }
+    ): Promise<SkillCandidate> =>
+      ipcRenderer.invoke('memory.skills.canary.complete', id, options),
+    promoteSkillCandidate: (id: string): Promise<SkillCandidate> =>
+      ipcRenderer.invoke('memory.skills.candidates.promote', id),
+    listSkillVersions: (skillId: string): Promise<SkillVersion[]> =>
+      ipcRenderer.invoke('memory.skills.versions.list', skillId),
+    rollbackSkillVersion: (skillId: string, version: number): Promise<SkillVersion> =>
+      ipcRenderer.invoke('memory.skills.versions.rollback', skillId, version),
   },
 
   knowledge: {
@@ -829,6 +1035,127 @@ declare global {
           workspaceKey?: string
         ) => Promise<MemoryInspectSessionResult | null>;
         setEnabled: (enabled: boolean) => Promise<{ success: boolean; enabled: boolean }>;
+        getAssetOverview: () => Promise<MemoryAssetOverview>;
+        listAssets: (query?: MemoryAssetQuery) => Promise<MemoryAsset[]>;
+        getAsset: (id: string) => Promise<MemoryAsset | null>;
+        createAsset: (input: MemoryAssetCreateInput) => Promise<MemoryAsset>;
+        updateAsset: (id: string, input: MemoryAssetUpdateInput) => Promise<MemoryAsset>;
+        setAssetLocked: (id: string, locked: boolean) => Promise<MemoryAsset>;
+        forgetAsset: (id: string, reason?: string) => Promise<MemoryAsset>;
+        restoreAsset: (id: string) => Promise<MemoryAsset>;
+        purgeAsset: (id: string, confirmation: string, reason?: string) => Promise<MemoryPurgeResult>;
+        listAssetVersions: (id: string) => Promise<MemoryAssetVersion[]>;
+        rollbackAsset: (id: string, version: number) => Promise<MemoryAsset>;
+        listAssetAudit: (id?: string, limit?: number) => Promise<MemoryAuditEvent[]>;
+        runDream: (input: MemoryDreamRunInput) => Promise<MemoryDreamRun>;
+        listDreamRuns: (limit?: number) => Promise<MemoryDreamRun[]>;
+        listDreamCandidates: (
+          query?: MemoryDreamCandidateQuery
+        ) => Promise<MemoryDreamCandidate[]>;
+        reviewDreamCandidate: (
+          id: string,
+          input: Omit<MemoryDreamReviewInput, 'actor'>
+        ) => Promise<MemoryDreamCandidate>;
+        listAssetGrants: (id: string) => Promise<MemoryGrant[]>;
+        setAssetGrant: (
+          id: string,
+          input: {
+            subjectType: MemoryGrantSubjectType;
+            subjectId: string;
+            permissions: MemoryGrantPermission[];
+          }
+        ) => Promise<MemoryGrant>;
+        deleteAssetGrant: (id: string, grantId: string) => Promise<boolean>;
+        syncMemory: () => Promise<MemorySyncRun>;
+        exportMemoryBundle: () => Promise<MemoryPortableBundle>;
+        importMemoryBundle: (bundle: unknown) => Promise<MemoryPortableImportResult>;
+        listMemorySyncRuns: (limit?: number) => Promise<MemorySyncRun[]>;
+        listMemorySyncConflicts: (
+          status?: MemorySyncConflict['status']
+        ) => Promise<MemorySyncConflict[]>;
+        resolveMemorySyncConflict: (
+          id: string,
+          decision: 'local' | 'remote'
+        ) => Promise<{ asset: MemoryAsset; conflict: MemorySyncConflict }>;
+        getMemoryGraphHealth: () => Promise<{
+          available: boolean;
+          provider: string;
+          reason?: string;
+          latencyMs?: number;
+        }>;
+        queryMemoryGraph: (input: {
+          query: string;
+          limit?: number;
+          datasetIds?: string[];
+        }) => Promise<
+          Array<{
+            provider: string;
+            assetId?: string | null;
+            text: string;
+            score: number;
+            metadata: Record<string, unknown>;
+          }>
+        >;
+        listAgentProfiles: (includeArchived?: boolean) => Promise<AgentProfile[]>;
+        getAgentProfile: (id: string) => Promise<AgentProfile | null>;
+        createAgentProfile: (input: AgentProfileCreateInput) => Promise<AgentProfile>;
+        updateAgentProtectedLayer: (
+          id: string,
+          input: AgentProtectedLayerUpdateInput
+        ) => Promise<AgentProfile>;
+        updateAgentProfileMetadata: (
+          id: string,
+          input: {
+            name?: string;
+            description?: string;
+            scope?: AgentProfile['scope'];
+            workspaceKey?: string | null;
+            isDefault?: boolean;
+            status?: AgentProfile['status'];
+            reason?: string;
+          }
+        ) => Promise<AgentProfile>;
+        createAgentAdaptiveDraft: (
+          id: string,
+          input: AgentAdaptiveDraftCreateInput
+        ) => Promise<AgentAdaptiveDraft>;
+        listAgentAdaptiveDrafts: (
+          id?: string,
+          status?: AgentAdaptiveDraft['status']
+        ) => Promise<AgentAdaptiveDraft[]>;
+        publishAgentAdaptiveDraft: (id: string) => Promise<AgentProfile>;
+        rejectAgentAdaptiveDraft: (id: string) => Promise<AgentAdaptiveDraft>;
+        setAgentBindings: (id: string, bindings: AgentBindingInput[]) => Promise<AgentProfile>;
+        listAgentProfileVersions: (id: string) => Promise<AgentProfileVersion[]>;
+        rollbackAgentProfile: (id: string, version: number) => Promise<AgentProfile>;
+        previewAgentMd: (input: AgentRuntimeResolutionInput) => Promise<string>;
+        recordSkillObservation: (input: SkillObservationCreateInput) => Promise<SkillObservation>;
+        listSkillObservations: (skillId?: string, limit?: number) => Promise<SkillObservation[]>;
+        createSkillCandidate: (input: SkillCandidateCreateInput) => Promise<SkillCandidate>;
+        getSkillCandidate: (id: string) => Promise<SkillCandidate | null>;
+        listSkillCandidates: (
+          statuses?: SkillCandidateStatus[],
+          limit?: number
+        ) => Promise<SkillCandidate[]>;
+        evaluateSkillCandidate: (
+          id: string,
+          fixtures: SkillFixtureDefinition[]
+        ) => Promise<SkillEvaluation>;
+        listSkillEvaluations: (id: string) => Promise<SkillEvaluation[]>;
+        startSkillCanary: (id: string, percent: number) => Promise<SkillCandidate>;
+        assignSkillCanary: (id: string, sessionId: string) => Promise<SkillCanaryCohort>;
+        recordSkillCanaryOutcome: (
+          id: string,
+          input: SkillCanaryOutcomeInput
+        ) => Promise<SkillCanaryOutcome>;
+        getSkillCanaryMetrics: (id: string) => Promise<SkillCanaryMetrics>;
+        completeSkillCanary: (
+          id: string,
+          options: { minCandidateSamples?: number; minimumSuccessRate?: number }
+        ) => Promise<SkillCandidate>;
+        promoteSkillCandidate: (id: string) => Promise<SkillCandidate>;
+        listSkillVersions: (skillId: string) => Promise<SkillVersion[]>;
+        rollbackSkillVersion: (skillId: string, version: number) => Promise<SkillVersion>;
       };
       knowledge: {
         getOverview: () => Promise<KnowledgeOverview>;

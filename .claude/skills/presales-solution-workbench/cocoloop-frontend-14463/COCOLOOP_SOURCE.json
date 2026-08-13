@@ -1,0 +1,19 @@
+{
+  "id": "14463",
+  "directory": "cocoloop-frontend-remotion-best-practices-14463",
+  "category": "前端",
+  "categorySlug": "frontend",
+  "sourceTag": "frontend",
+  "sourceUrl": "https://hub.cocoloop.cn/skills/14463",
+  "title": "Remotion Best Practices",
+  "subtitle": "React 视频创作的官方最佳实践指南",
+  "description": "Remotion 官方最佳实践技能库，涵盖 React 视频动画开发的完整技术栈与模式指南",
+  "creator": "am-will",
+  "bssLevel": "S+",
+  "sourceTrust": "",
+  "version": "",
+  "assetName": "am-will-remotion-best-practices-1.0.0.zip",
+  "downloadUrl": "https://dl.cocoloop.cn/bss/skills/am-will-remotion-best-practices-1.0.0.zip",
+  "redistributionLicenseStatus": "unverified",
+  "status": "installed"
+}

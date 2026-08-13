@@ -98,11 +98,8 @@ export class ExperienceMemoryExtractor {
             sourceTurns,
           };
         })
-        .filter(
-          (
-            item
-          ): item is ExperienceSessionExtract['chunks'][number] =>
-            Boolean(item && item.summary && item.sourceTurns.length > 0)
+        .filter((item): item is ExperienceSessionExtract['chunks'][number] =>
+          Boolean(item && item.summary && item.sourceTurns.length > 0)
         ),
     };
   }

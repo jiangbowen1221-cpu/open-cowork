@@ -26,6 +26,18 @@ import { PluginCatalogService } from './skills/plugin-catalog-service';
 import { PluginRuntimeService } from './skills/plugin-runtime-service';
 import { MemoryService } from './memory/memory-service';
 import { MemoryExtension } from './memory/memory-extension';
+import { AgentProfileExtension } from './memory/agent-profile-extension';
+import { registerMemoryAssetIpc } from './memory/memory-asset-ipc';
+import { registerAgentProfileIpc } from './memory/agent-profile-ipc';
+import { registerSkillEvolutionIpc } from './memory/skill-evolution-ipc';
+import {
+  SkillEvolutionService,
+  SkillsManagerSnapshotAdapter,
+} from './memory/skill-evolution-service';
+import { SkillEvolutionStore } from './memory/skill-evolution-store';
+import { MemoryDreamScheduler } from './memory/memory-dream-scheduler';
+import { AuthenticatedHttpMemorySyncTransport } from './memory/memory-sync-service';
+import { CogneeMemoryProvider } from './memory/providers/cognee-memory-provider';
 import { LicenseService } from './license/license-service';
 import { KnowledgeService } from './enterprise/knowledge-service';
 import { KnowledgeExtension } from './enterprise/knowledge-extension';
@@ -138,10 +150,38 @@ let sessionManager: SessionManager | null = null;
 let skillsManager: SkillsManager | null = null;
 let pluginRuntimeService: PluginRuntimeService | null = null;
 let memoryService: MemoryService | null = null;
+let memoryDreamScheduler: MemoryDreamScheduler | null = null;
+let skillEvolutionService: SkillEvolutionService | null = null;
 let licenseService: LicenseService | null = null;
 let knowledgeService: KnowledgeService | null = null;
 let alertWorkflowService: AlertWorkflowService | null = null;
 let reportTemplateService: ReportTemplateService | null = null;
+
+function configureMemoryExternalServices(config: AppConfig = configStore.getAll()): void {
+  if (!memoryService) return;
+  const runtime = config.memoryRuntime;
+  memoryService.setMemorySyncTransport(
+    runtime.syncEnabled && runtime.syncBaseUrl && runtime.syncToken
+      ? new AuthenticatedHttpMemorySyncTransport({
+          baseUrl: runtime.syncBaseUrl,
+          token: runtime.syncToken,
+          timeoutMs: runtime.syncTimeoutMs,
+        })
+      : null
+  );
+  memoryService.setMemoryGraphProvider(
+    runtime.graphProvider === 'cognee' && runtime.cogneeEnabled && runtime.cogneeBaseUrl
+      ? new CogneeMemoryProvider({
+          enabled: true,
+          baseUrl: runtime.cogneeBaseUrl,
+          apiKey: runtime.cogneeApiKey,
+          bearerToken: runtime.cogneeBearerToken,
+          datasetName: runtime.cogneeDatasetName,
+          timeoutMs: runtime.cogneeTimeoutMs,
+        })
+      : null
+  );
+}
 let scheduledTaskManager: ScheduledTaskManager | null = null;
 
 async function renderReportPdfWithElectron(html: string, outputPath: string): Promise<void> {
@@ -907,6 +947,13 @@ app
     });
     await skillsManager.refreshSkills();
     memoryService = new MemoryService(db);
+    configureMemoryExternalServices();
+    skillEvolutionService = new SkillEvolutionService(
+      new SkillEvolutionStore(db.raw),
+      new SkillsManagerSnapshotAdapter(skillsManager),
+      { assetStore: memoryService.getAssetStoreForSubsystems() }
+    );
+    memoryService.attachSkillEvolutionService(skillEvolutionService);
     knowledgeService = new KnowledgeService();
     reportTemplateService = new ReportTemplateService({
       pdfRenderer: renderReportPdfWithElectron,
@@ -916,7 +963,8 @@ app
     });
     const extensionManager = new AgentRuntimeExtensionManager([
       createDefaultRuntimeConfigExtension(),
-      new SkillsRuntimeExtension(skillsManager),
+      new AgentProfileExtension(memoryService),
+      new SkillsRuntimeExtension(skillsManager, skillEvolutionService),
       new MemoryExtension(memoryService),
       new KnowledgeExtension(knowledgeService),
     ]);
@@ -930,6 +978,20 @@ app
       extensionManager,
       skillsManager
     );
+    memoryDreamScheduler = new MemoryDreamScheduler(memoryService, {
+      getPolicy: () => {
+        const runtime = configStore.get('memoryRuntime');
+        return {
+          enabled:
+            configStore.get('memoryEnabled') !== false && runtime.autoDreamEnabled !== false,
+          idleMs: Math.max(1, runtime.autoDreamIdleMinutes || 15) * 60_000,
+          intervalMs: Math.max(5, runtime.autoDreamIntervalMinutes || 360) * 60_000,
+        };
+      },
+      canRun: () =>
+        !sessionManager?.listSessions().some((session) => session.status === 'running'),
+    });
+    memoryDreamScheduler.start();
     alertWorkflowService = new AlertWorkflowService({
       executeWorkflow: async (event, rule, prompt) => {
         if (!sessionManager) throw new Error('Session manager not initialized');
@@ -1144,6 +1206,7 @@ async function cleanupSandboxResources(): Promise<void> {
   isCleaningUp = true;
 
   stopNavServer();
+  memoryDreamScheduler?.stop();
   skillsManager?.stopStorageMonitoring();
   scheduledTaskManager?.stop();
   tray?.destroy();
@@ -1228,6 +1291,7 @@ app.on('before-quit', async (event) => {
     // In dev mode, exit quickly — no need for async sandbox cleanup
     if (process.env.VITE_DEV_SERVER_URL) {
       stopNavServer();
+      memoryDreamScheduler?.stop();
       try {
         closeDatabase();
       } catch {
@@ -1252,6 +1316,7 @@ app.on('before-quit', async (event) => {
 
 // IPC Handlers
 ipcMain.on('client-event', async (_event, data: ClientEvent) => {
+  memoryDreamScheduler?.notifyActivity();
   try {
     await handleClientEvent(data);
   } catch (error) {
@@ -1545,6 +1610,7 @@ const syncConfigAfterMutation = async (previousConfig: AppConfig) => {
   configStore.applyToEnv();
 
   const updatedConfig = configStore.getAll();
+  configureMemoryExternalServices(updatedConfig);
   const shouldReloadRunner =
     buildAgentRuntimeSignature(previousConfig) !== buildAgentRuntimeSignature(updatedConfig);
   const shouldReloadSandbox = previousConfig.sandboxEnabled !== updatedConfig.sandboxEnabled;
@@ -2782,6 +2848,10 @@ ipcMain.handle('memory.setEnabled', (_event, enabled: boolean) => {
   });
   return result;
 });
+
+registerMemoryAssetIpc(ipcMain, () => memoryService);
+registerAgentProfileIpc(ipcMain, () => memoryService);
+registerSkillEvolutionIpc(ipcMain, () => skillEvolutionService);
 
 ipcMain.handle('knowledge.getOverview', () => {
   if (!knowledgeService) throw new Error('Knowledge service not initialized');

@@ -1,0 +1,19 @@
+{
+  "id": "15291",
+  "directory": "cocoloop-backend-salesforce-15291",
+  "category": "后端",
+  "categorySlug": "backend",
+  "sourceTag": "backend",
+  "sourceUrl": "https://hub.cocoloop.cn/skills/15291",
+  "title": "Salesforce",
+  "subtitle": "Salesforce 智能数据管理",
+  "description": "由 Maton 提供托管 OAuth 的 Salesforce API 集成技能，让智能助手安全地查询和管理你的 CRM 数据，实现高效业务流程自动化。",
+  "creator": "byungkyu",
+  "bssLevel": "S",
+  "sourceTrust": "",
+  "version": "",
+  "assetName": "byungkyu-salesforce-api-1.0.7.zip",
+  "downloadUrl": "https://dl.cocoloop.cn/bss/skills/byungkyu-salesforce-api-1.0.7.zip",
+  "redistributionLicenseStatus": "unverified",
+  "status": "installed"
+}

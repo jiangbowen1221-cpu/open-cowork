@@ -1,0 +1,19 @@
+{
+  "id": "10524",
+  "directory": "cocoloop-product-management-google-merchant-center-10524",
+  "category": "产品管理",
+  "categorySlug": "product-management",
+  "sourceTag": "product-management",
+  "sourceUrl": "https://hub.cocoloop.cn/skills/10524",
+  "title": "Google Merchant Center",
+  "subtitle": "Google Shopping 一站式 API 托管",
+  "description": "官方Google Merchant Center API代理，支持OAuth托管与完整CRUD操作，需Maton API密钥及一次性开发者注册",
+  "creator": "byungkyu",
+  "bssLevel": "S",
+  "sourceTrust": "",
+  "version": "",
+  "assetName": "byungkyu-google-merchant-1.0.7.zip",
+  "downloadUrl": "https://dl.cocoloop.cn/bss/skills/byungkyu-google-merchant-1.0.7.zip",
+  "redistributionLicenseStatus": "unverified",
+  "status": "installed"
+}

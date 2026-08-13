@@ -1,6 +1,7 @@
 import { useRef, useState } from 'react';
 import { ArrowRight, FolderOpen, Paperclip, X } from 'lucide-react';
 import type { ContentBlock } from '../types';
+import { SkillMentionPicker } from './SkillMentionPicker';
 
 type AttachedFile = {
   name: string;
@@ -184,39 +185,46 @@ export function TaskComposer(props: TaskComposerProps) {
           ))}
         </div>
       )}
-      <textarea
-        value={props.value}
-        onChange={(event) => props.onChange(event.target.value)}
-        onPaste={(event) => {
-          const pasted = Array.from(event.clipboardData.items).flatMap((item) =>
-            item.type.startsWith('image/') && item.getAsFile() ? [item.getAsFile()!] : []
-          );
-          if (pasted.length) {
-            event.preventDefault();
-            void addBlobs(pasted);
-          }
-        }}
-        onCompositionStart={() => {
-          composing.current = true;
-        }}
-        onCompositionEnd={() => {
-          composing.current = false;
-        }}
-        onKeyDown={(event) => {
-          if (
-            event.key === 'Enter' &&
-            !event.shiftKey &&
-            !event.nativeEvent.isComposing &&
-            !composing.current
-          ) {
-            event.preventDefault();
-            void submit();
-          }
-        }}
-        rows={3}
-        placeholder={props.placeholder}
-        className="min-h-[78px] max-h-48 w-full resize-none bg-transparent text-base leading-relaxed text-text-primary outline-none placeholder:text-text-muted"
-      />
+      <div className="relative">
+        <textarea
+          value={props.value}
+          onChange={(event) => props.onChange(event.target.value)}
+          onPaste={(event) => {
+            const pasted = Array.from(event.clipboardData.items).flatMap((item) =>
+              item.type.startsWith('image/') && item.getAsFile() ? [item.getAsFile()!] : []
+            );
+            if (pasted.length) {
+              event.preventDefault();
+              void addBlobs(pasted);
+            }
+          }}
+          onCompositionStart={() => {
+            composing.current = true;
+          }}
+          onCompositionEnd={() => {
+            composing.current = false;
+          }}
+          onKeyDown={(event) => {
+            if (
+              event.key === 'Enter' &&
+              !event.shiftKey &&
+              !event.nativeEvent.isComposing &&
+              !composing.current
+            ) {
+              event.preventDefault();
+              void submit();
+            }
+          }}
+          rows={3}
+          placeholder={props.placeholder}
+          className="min-h-[78px] max-h-48 w-full resize-none bg-transparent text-base leading-relaxed text-text-primary outline-none placeholder:text-text-muted"
+        />
+        <SkillMentionPicker
+          value={props.value}
+          onChange={props.onChange}
+          className="top-full mt-2"
+        />
+      </div>
       <div className="flex flex-wrap items-center justify-between gap-3 border-t border-border-muted pt-3">
         <div className="flex min-w-0 flex-wrap items-center gap-4">
           {props.onSelectWorkingDir && (

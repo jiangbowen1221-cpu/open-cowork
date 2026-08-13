@@ -25,6 +25,7 @@ import { SandboxSyncToast } from './components/SandboxSyncToast';
 import { GlobalNoticeToast } from './components/GlobalNoticeToast';
 import { PanelErrorBoundary } from './components/PanelErrorBoundary';
 import { ActivationView } from './components/ActivationView';
+import { resolvePrimarySurface } from './app-primary-surface';
 import type { AppConfig, LicenseStatus } from './types';
 import type { GlobalNoticeAction } from './store';
 
@@ -39,6 +40,9 @@ const ConfigModal = lazy(() =>
 );
 const SettingsPanel = lazy(() =>
   import('./components/SettingsPanel').then((module) => ({ default: module.SettingsPanel }))
+);
+const MemoryCenter = lazy(() =>
+  import('./components/memory/MemoryCenter').then((module) => ({ default: module.MemoryCenter }))
 );
 
 function MainPanelFallback() {
@@ -203,6 +207,7 @@ function App() {
   // Determine if we should show the sandbox setup dialog
   // Show if there's progress and setup is not complete
   const showSandboxSetup = sandboxSetupProgress && !isSandboxSetupComplete;
+  const primarySurface = resolvePrimarySurface({ showSettings, activeSessionId, mainView });
 
   if (!licenseStatus) {
     return (
@@ -238,7 +243,7 @@ function App() {
 
         {/* Main Content Area */}
         <main className="flex-1 min-h-0 min-w-0 flex flex-col overflow-hidden bg-background">
-          {showSettings ? (
+          {primarySurface === 'settings' ? (
             <PanelErrorBoundary
               name="SettingsPanel"
               resetKey="settings"
@@ -248,17 +253,27 @@ function App() {
                 <SettingsPanel onClose={() => setShowSettings(false)} />
               </Suspense>
             </PanelErrorBoundary>
-          ) : activeSessionId ? (
+          ) : primarySurface === 'memory-center' ? (
+            <PanelErrorBoundary
+              name="MemoryCenter"
+              resetKey="memory-center"
+              fallback={<MainPanelFallback />}
+            >
+              <Suspense fallback={<MainPanelFallback />}>
+                <MemoryCenter />
+              </Suspense>
+            </PanelErrorBoundary>
+          ) : primarySurface === 'chat' ? (
             <PanelErrorBoundary
               name="ChatView"
-              resetKey={activeSessionId}
+              resetKey={activeSessionId ?? 'chat'}
               fallback={<MainPanelFallback />}
             >
               <Suspense fallback={<MainPanelFallback />}>
                 <ChatView />
               </Suspense>
             </PanelErrorBoundary>
-          ) : mainView === 'specialized-apps' ? (
+          ) : primarySurface === 'specialized-apps' ? (
             <SpecializedAppsView />
           ) : (
             <WelcomeView />
@@ -266,7 +281,7 @@ function App() {
         </main>
 
         {/* Context Panel - only show when in session and not in settings */}
-        {activeSessionId && !showSettings && (
+        {activeSessionId && primarySurface === 'chat' && (
           <PanelErrorBoundary
             name="ContextPanel"
             resetKey={activeSessionId}

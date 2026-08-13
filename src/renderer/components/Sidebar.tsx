@@ -18,6 +18,7 @@ import {
   X,
 } from 'lucide-react';
 import type { Session } from '../types';
+import { MemoryCenterNavButton } from './memory/MemoryCenterNavButton';
 
 import sidebarLogoSrc from '../assets/logo.svg';
 
@@ -43,6 +44,7 @@ export function Sidebar() {
   const toggleSidebar = useAppStore((s) => s.toggleSidebar);
   const setShowSettings = useAppStore((s) => s.setShowSettings);
   const setMainView = useAppStore((s) => s.setMainView);
+  const mainView = useAppStore((s) => s.mainView);
   const {
     deleteSession,
     batchDeleteSessions,
@@ -225,6 +227,7 @@ export function Sidebar() {
       setSessionLoadError,
       setSessionLoading,
       setShowSettings,
+      setMainView,
       setTraceSteps,
     ]
   );
@@ -234,6 +237,11 @@ export function Sidebar() {
     setShowSettings(false);
     setMainView('welcome');
   };
+
+  const handleOpenMemoryCenter = useCallback(() => {
+    setShowSettings(false);
+    setMainView('memory-center');
+  }, [setMainView, setShowSettings]);
 
   const handleDeleteSession = (e: React.MouseEvent, sessionId: string) => {
     e.stopPropagation();
@@ -312,6 +320,11 @@ export function Sidebar() {
         </div>
 
         <div className="px-3 py-3 border-t border-border-muted flex flex-col items-center gap-2">
+          <MemoryCenterNavButton
+            collapsed
+            active={mainView === 'memory-center'}
+            onOpen={handleOpenMemoryCenter}
+          />
           <button
             onClick={toggleTheme}
             className="w-9 h-9 rounded-2xl flex items-center justify-center hover:bg-surface-hover transition-colors text-text-secondary"
@@ -366,6 +379,14 @@ export function Sidebar() {
           <Plus className="w-4 h-4 text-text-secondary flex-shrink-0" />
           <span className="text-[13px] font-medium">{t('sidebar.newTask')}</span>
         </button>
+
+        <div className="mt-2">
+          <MemoryCenterNavButton
+            collapsed={false}
+            active={mainView === 'memory-center'}
+            onOpen={handleOpenMemoryCenter}
+          />
+        </div>
 
         {sessions.length > 0 && (
           <div className="mt-2 flex items-center gap-2">

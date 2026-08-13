@@ -1,0 +1,17 @@
+{
+  "displayName": "售前解决方案材料工作台",
+  "aliases": ["售前材料", "招标拆解", "投标准备", "技术方案", "标书终检", "方案复用"],
+  "category": "售前与解决方案",
+  "resourceDescriptions": {
+    "SKILL.md": "售前材料包的五种工作模式、证据规则和交付标准",
+    "references/output-contract.md": "主案例与短案例的可验收交付物契约",
+    "references/demo-prompts.md": "本地演示包的现场提示词",
+    "scripts/validate_presales_artifacts.py": "检查演示输出是否齐全、可打开且包含证据摘要",
+    "schemas/presales-demo-summary.schema.json": "售前演示验收摘要 JSON Schema"
+  },
+  "artifacts": {
+    "version": 1,
+    "maxRepairAttempts": 2,
+    "outputs": [{"label": "售前演示验收摘要", "pattern": "output/售前演示验收摘要.json", "schema": "schemas/presales-demo-summary.schema.json", "required": true}]
+  }
+}

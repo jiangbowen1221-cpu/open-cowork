@@ -1,0 +1,198 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>阿拉丁智能系统 · 示例成果</title>
+  <style>
+    * { box-sizing: border-box; }
+    html, body { margin: 0; min-height: 100%; background: #f4f2ed; color: #15191f; font-family: "Microsoft YaHei", "PingFang SC", sans-serif; }
+    body { padding: 18px; }
+    .shell { min-height: calc(100vh - 36px); border: 1px solid #d6d2c9; background: #fbfaf7; box-shadow: 0 24px 70px rgba(28, 38, 52, .16); overflow: hidden; }
+    .topbar { height: 58px; padding: 0 22px; border-bottom: 1px solid #dedad2; display: flex; align-items: center; justify-content: space-between; background: #f8f6f1; }
+    .brand { display: flex; align-items: center; gap: 12px; }
+    .brand-mark { width: 32px; height: 32px; border-radius: 9px; background: #13233d; color: #ef8b59; display: grid; place-items: center; font-weight: 900; }
+    .brand strong { display: block; font-size: 15px; }
+    .brand small, .meta { color: #7a7d80; font-size: 11px; letter-spacing: .08em; }
+    .content { padding: 24px; }
+    .eyebrow { color: #d96f42; font-size: 11px; font-weight: 800; letter-spacing: .18em; text-transform: uppercase; }
+    h1 { margin: 8px 0 7px; font-size: clamp(24px, 4.6vw, 42px); line-height: 1.12; letter-spacing: -.04em; }
+    .summary { max-width: 760px; margin: 0; color: #656a70; font-size: 14px; line-height: 1.7; }
+    .kpis { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; margin-top: 20px; }
+    .kpi { border: 1px solid #ded9cf; background: #fff; padding: 14px; min-height: 88px; }
+    .kpi small { color: #8a8d91; font-size: 11px; }
+    .kpi strong { display: block; margin-top: 9px; font-size: 22px; letter-spacing: -.03em; }
+    .workspace { display: grid; grid-template-columns: 1.45fr .8fr; gap: 14px; margin-top: 14px; }
+    .panel { border: 1px solid #ded9cf; background: #fff; padding: 16px; }
+    .panel-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 14px; }
+    .panel-head strong { font-size: 14px; }
+    .status { padding: 5px 9px; border-radius: 999px; background: #e8f3eb; color: #31714a; font-size: 10px; font-weight: 800; }
+    .chart { height: 152px; border-bottom: 1px solid #d8d4cc; display: flex; align-items: end; gap: 8px; padding: 8px 4px 0; }
+    .bar { flex: 1; min-width: 12px; background: #5f8ee8; position: relative; }
+    .bar:nth-child(3n+2) { background: #f08c5e; }
+    .bar:nth-child(3n) { background: #172640; }
+    .bar::after { content: attr(data-v); position: absolute; top: -18px; left: 50%; transform: translateX(-50%); color: #74787d; font-size: 9px; }
+    table { width: 100%; border-collapse: collapse; font-size: 11px; }
+    th { text-align: left; color: #888b8f; font-weight: 600; border-bottom: 1px solid #ded9cf; padding: 8px 6px; }
+    td { border-bottom: 1px solid #efede8; padding: 9px 6px; }
+    .risk-high { color: #c54e3b; font-weight: 800; }
+    .risk-mid { color: #b37a24; font-weight: 800; }
+    .risk-low { color: #2f7a52; font-weight: 800; }
+    .list { display: grid; gap: 9px; }
+    .list-item { display: grid; grid-template-columns: 30px 1fr; gap: 10px; padding: 10px; border: 1px solid #ebe7df; background: #faf9f6; }
+    .num { width: 30px; height: 30px; display: grid; place-items: center; background: #172640; color: #fff; font-size: 11px; font-weight: 800; }
+    .list-item strong { display: block; font-size: 12px; }
+    .list-item small { color: #777b80; line-height: 1.45; }
+    .footer { margin-top: 14px; padding-top: 12px; border-top: 1px solid #ded9cf; display: flex; justify-content: space-between; color: #8a8d91; font-size: 10px; letter-spacing: .05em; }
+    @media (max-width: 720px) {
+      body { padding: 10px; }
+      .shell { min-height: calc(100vh - 20px); }
+      .content { padding: 18px; }
+      .workspace { grid-template-columns: 1fr; }
+      .chart { height: 128px; }
+      .kpi strong { font-size: 18px; }
+    }
+  </style>
+</head>
+<body>
+  <main class="shell">
+    <header class="topbar">
+      <div class="brand"><span class="brand-mark">A</span><span><strong>阿拉丁智能系统</strong><small>CASE RESULT PREVIEW</small></span></div>
+      <span class="meta" id="stamp">示例成果 · 已完成</span>
+    </header>
+    <section class="content">
+      <span class="eyebrow" id="eyebrow"></span>
+      <h1 id="title"></h1>
+      <p class="summary" id="summary"></p>
+      <div class="kpis" id="kpis"></div>
+      <div class="workspace">
+        <section class="panel">
+          <div class="panel-head"><strong id="chartTitle"></strong><span class="status">已核验</span></div>
+          <div class="chart" id="chart"></div>
+          <table>
+            <thead><tr><th>关键发现</th><th>判断</th><th>建议动作</th></tr></thead>
+            <tbody id="table"></tbody>
+          </table>
+        </section>
+        <aside class="panel">
+          <div class="panel-head"><strong>交付内容</strong><span class="status">可继续使用</span></div>
+          <div class="list" id="deliverables"></div>
+        </aside>
+      </div>
+      <footer class="footer"><span>来源、过程、结论均保留在任务上下文</span><span id="caseId"></span></footer>
+    </section>
+  </main>
+  <script>
+    const cases = {
+      report: {
+        eyebrow: "办公交付 / 多材料汇报", title: "经营分析汇报已成稿",
+        summary: "自动读取 12 份部门材料与 4 张经营表，统一口径、标记冲突，并形成管理层可直接审阅的正式汇报。",
+        kpis: [["读取材料","16 份"],["发现冲突","7 项"],["交付成果","3 个文件"]],
+        chartTitle: "核心经营指标对比", values: [64,82,71,93,58,88],
+        rows: [["收入完成率","高于计划 6.4%","维持重点渠道投入"],["回款周期","较上月增加 4 天","跟进三笔大额应收"],["成本结构","市场费用偏高","复核投放归因"]],
+        outputs: [["01","正式汇报 Word","已统一目录、编号、页眉与引用"],["02","管理层简报","提炼 8 项判断与 5 项行动"],["03","问题核验清单","列出冲突来源与待确认责任人"]]
+      },
+      contract: {
+        eyebrow: "法务风控 / 合同审查", title: "合同风险与修改建议已标注",
+        summary: "逐条对比主合同、补充协议与公司条款库，识别责任失衡、付款约束、数据合规和终止条件风险。",
+        kpis: [["审查条款","86 条"],["高风险","5 项"],["修改建议","18 条"]],
+        chartTitle: "风险条款分布", values: [88,65,42,73,54,91],
+        rows: [["违约责任","责任上限缺失","增加赔偿上限与除外情形"],["付款条件","验收定义模糊","补充可量化验收口径"],["数据使用","授权范围过宽","限定目的、期限和主体"]],
+        outputs: [["01","风险审查报告","按高、中、低风险分级"],["02","条款修改稿","保留原文与建议文本对照"],["03","谈判要点","形成可直接使用的沟通清单"]]
+      },
+      finance: {
+        eyebrow: "财务分析 / 预算复盘", title: "预算偏差与现金风险已定位",
+        summary: "合并多公司、多月份预算与实际数据，完成科目映射、差额核对、异常解释和现金流压力测试。",
+        kpis: [["核对表格","9 张"],["异常记录","34 条"],["现金预警","3 项"]],
+        chartTitle: "预算与实际偏差", values: [78,55,92,61,84,69],
+        rows: [["市场费用","超预算 12.8%","暂停低转化渠道追加"],["应收账款","账龄结构恶化","建立逾期客户清单"],["采购成本","连续两月上涨","启动供应商价格复核"]],
+        outputs: [["01","预算偏差表","保留原始数、差额与原因"],["02","现金流预测","提供 30/60/90 天情景"],["03","经营建议","标注优先级和负责人"]]
+      },
+      research: {
+        eyebrow: "研究决策 / 市场情报", title: "竞品与市场机会已形成判断",
+        summary: "检索公开资料、行业报告与产品页面，交叉核验关键事实，输出市场格局、竞品能力和切入建议。",
+        kpis: [["有效来源","42 个"],["重点竞品","8 家"],["机会方向","6 项"]],
+        chartTitle: "竞品能力覆盖度", values: [68,88,59,74,91,63],
+        rows: [["企业知识库","头部产品覆盖较深","强调本地与溯源优势"],["桌面自动化","同类产品较少","作为差异化主卖点"],["组织技能库","市场教育不足","用案例展示复用价值"]],
+        outputs: [["01","市场研究报告","关键结论均带来源"],["02","竞品矩阵","按能力、价格与部署方式对比"],["03","进入建议","给出近期与中期动作"]]
+      },
+      hr: {
+        eyebrow: "人力资源 / 招聘筛选", title: "候选人匹配与面试建议已完成",
+        summary: "批量读取简历与岗位说明，统一提取经历、技能、稳定性和风险点，生成候选人排序与结构化面试问题。",
+        kpis: [["处理简历","126 份"],["进入复试","18 人"],["风险提示","27 条"]],
+        chartTitle: "候选人能力匹配度", values: [91,84,77,69,88,73],
+        rows: [["核心技能","满足岗位要求","重点核验项目深度"],["行业经验","存在可迁移经验","追问业务规模与结果"],["稳定性","两段任职较短","核验离职原因"]],
+        outputs: [["01","候选人长名单","可按匹配度和风险筛选"],["02","面试题库","每人生成针对性问题"],["03","评估表","统一评分口径与证据栏"]]
+      },
+      voc: {
+        eyebrow: "客户运营 / VOC 洞察", title: "客诉主题与根因已聚类",
+        summary: "汇总客服记录、工单、评价与会议纪要，识别高频问题、情绪变化、产品根因和优先改进机会。",
+        kpis: [["分析反馈","2,846 条"],["主题聚类","12 类"],["高优问题","7 项"]],
+        chartTitle: "问题主题趋势", values: [92,67,81,54,73,62],
+        rows: [["首次配置","失败率集中","优化引导与错误说明"],["任务等待","缺少持续反馈","增加阶段进度提示"],["文件交付","找不到产物入口","强化结果中心导航"]],
+        outputs: [["01","VOC 分析报告","包含主题、情绪和趋势"],["02","产品问题清单","按影响面和紧急度排序"],["03","改进路线图","映射负责人和版本计划"]]
+      },
+      meeting: {
+        eyebrow: "协同办公 / 会议闭环", title: "决策、行动项与风险已拆解",
+        summary: "读取会议录音转写与补充材料，自动区分决策、待办、负责人、截止时间和仍未解决的分歧。",
+        kpis: [["会议时长","96 分钟"],["行动项","23 项"],["待决问题","6 项"]],
+        chartTitle: "行动项按部门分布", values: [76,91,62,85,58,72],
+        rows: [["上线时间","确认提前一周","研发重排关键路径"],["数据口径","财务与业务不一致","周三前完成统一"],["客户验收","证据材料不足","补充操作留痕"]],
+        outputs: [["01","会议纪要","按议题而非发言顺序重组"],["02","行动项清单","责任人、期限、状态齐全"],["03","跟踪提醒","支持定时任务持续追踪"]]
+      },
+      project: {
+        eyebrow: "项目管理 / 交付驾驶舱", title: "项目进度、风险和依赖已汇总",
+        summary: "合并周报、计划表、工单与会议记录，自动识别延误、依赖阻塞、资源冲突和客户待确认事项。",
+        kpis: [["项目任务","184 项"],["阻塞事项","11 项"],["本周里程碑","7 个"]],
+        chartTitle: "里程碑完成趋势", values: [52,64,71,69,83,91],
+        rows: [["接口联调","外部依赖未交付","升级为项目级风险"],["验收材料","完成度不足","提前组织预审"],["关键资源","两人跨项目冲突","调整本周排期"]],
+        outputs: [["01","项目驾驶舱","统一进度、风险和依赖"],["02","周报成稿","自动吸收最新任务状态"],["03","催办清单","按责任人与截止时间输出"]]
+      },
+      emergency: {
+        eyebrow: "应急处置 / 事件简报", title: "突发事件态势与处置建议已生成",
+        summary: "汇聚事件记录、天气、交通、设施状态与处置进展，持续更新态势判断和下一步行动建议。",
+        kpis: [["接入来源","9 类"],["关键事件","17 条"],["建议动作","12 项"]],
+        chartTitle: "风险等级变化", values: [94,86,78,69,61,48],
+        rows: [["交通受阻","影响范围扩大","启用备选通行路线"],["人员状态","两组未完成确认","优先完成点名核验"],["天气窗口","两小时后恶化","提前完成物资转运"]],
+        outputs: [["01","态势简报","每次更新保留版本差异"],["02","处置清单","按紧急度与依赖排序"],["03","证据索引","每条判断可回到来源"]]
+      },
+      handover: {
+        eyebrow: "运行保障 / 值班交接", title: "当班态势与未结事项已交接",
+        summary: "读取告警、工单、巡检记录和聊天信息，形成下一班次可以直接接手的运行快报和重点关注项。",
+        kpis: [["汇总记录","326 条"],["未结事项","14 项"],["重点关注","5 项"]],
+        chartTitle: "告警与工单趋势", values: [73,58,81,66,49,42],
+        rows: [["核心服务","偶发延迟","继续观察峰值时段"],["容量水位","接近预警线","凌晨执行扩容"],["客户工单","两单待技术回复","交接给平台组"]],
+        outputs: [["01","值班交接快报","状态、影响和下一步齐全"],["02","未结事项表","保留责任人与最新进展"],["03","重点监控项","可接入智能告警持续跟踪"]]
+      },
+      launch: {
+        eyebrow: "产品运营 / 发布方案", title: "版本发布计划与传播素材已齐备",
+        summary: "基于需求、研发状态、竞品资料和品牌信息，形成发布节奏、用户沟通、渠道内容与风险预案。",
+        kpis: [["发布渠道","7 个"],["内容资产","24 份"],["风险预案","9 项"]],
+        chartTitle: "发布节奏与内容准备度", values: [68,77,84,91,86,95],
+        rows: [["核心卖点","表达过于技术化","改写为场景价值"],["上线节奏","两个渠道依赖审核","提前提交物料"],["用户教育","缺少案例证据","补充任务前后对比"]],
+        outputs: [["01","发布作战图","按日期、渠道和负责人展开"],["02","内容素材包","官网、社媒、邮件统一口径"],["03","风险预案","覆盖延期、舆情和回滚"]]
+      },
+      qa: {
+        eyebrow: "软件交付 / 自动验收", title: "关键流程、缺陷和证据已整理",
+        summary: "自动操作浏览器与桌面软件，覆盖登录、检索、录入、下载和结果校验，输出可复核的验收记录。",
+        kpis: [["执行步骤","148 步"],["发现缺陷","13 项"],["留存证据","57 份"]],
+        chartTitle: "核心流程通过率", values: [96,88,92,74,86,98],
+        rows: [["表单提交","边界输入报错","补充前端校验"],["文件下载","命名规则不一致","统一产物命名"],["状态刷新","存在延迟","增加完成态反馈"]],
+        outputs: [["01","验收报告","按流程记录结果与缺陷"],["02","证据截图包","每个关键节点可复核"],["03","修复建议","包含严重度与复测重点"]]
+      }
+    };
+    const params = new URLSearchParams(location.search);
+    const key = params.get("case") || "report";
+    const data = cases[key] || cases.report;
+    document.getElementById("eyebrow").textContent = data.eyebrow;
+    document.getElementById("title").textContent = data.title;
+    document.getElementById("summary").textContent = data.summary;
+    document.getElementById("chartTitle").textContent = data.chartTitle;
+    document.getElementById("caseId").textContent = `ALADDIN CASE / ${key.toUpperCase()}`;
+    document.getElementById("kpis").innerHTML = data.kpis.map(([k,v]) => `<div class="kpi"><small>${k}</small><strong>${v}</strong></div>`).join("");
+    document.getElementById("chart").innerHTML = data.values.map(v => `<div class="bar" data-v="${v}" style="height:${v}%"></div>`).join("");
+    document.getElementById("table").innerHTML = data.rows.map((r, i) => `<tr><td>${r[0]}</td><td class="${i===0?"risk-high":i===1?"risk-mid":"risk-low"}">${r[1]}</td><td>${r[2]}</td></tr>`).join("");
+    document.getElementById("deliverables").innerHTML = data.outputs.map(([n,t,d]) => `<div class="list-item"><span class="num">${n}</span><span><strong>${t}</strong><small>${d}</small></span></div>`).join("");
+  </script>
+</body>
+</html>

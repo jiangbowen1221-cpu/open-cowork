@@ -6,7 +6,6 @@ import type {
   GoalStrategistRequest,
   GoalVerifierRequest,
 } from './goal-orchestrator';
-import { validateGoalPlan } from './goal-orchestrator';
 import {
   buildGoalPlannerPrompt,
   buildGoalStrategistPrompt,
@@ -15,6 +14,11 @@ import {
   parseGoalStrategyResponse,
   parseGoalVerifierResponse,
 } from './goal-role-prompts';
+import {
+  buildGoalFinalPolishPrompt,
+  normalizeGoalFinalOverview,
+  type GoalFinalReportFacts,
+} from './goal-final-report';
 
 type OneShotRunner = typeof runPiAiOneShot;
 
@@ -67,12 +71,11 @@ export function createGoalRoleRuntime(dependencies: GoalRoleRuntimeDependencies)
   return {
     planner: async (request: GoalPlannerRequest) => {
       return runStructuredRole({
-        prompt: buildGoalPlannerPrompt(request.objective, request.replan),
+        prompt: buildGoalPlannerPrompt(request.objective, request.replan, request.executionContext),
         systemPrompt:
           '你是阿拉丁智能系统的目标计划器。只制定可执行、可验证且不缩小用户范围的计划。',
         options: { temperature: 0.1, maxTokens: 4_000, signal: request.signal },
         parse: parseGoalPlanResponse,
-        validate: validateGoalPlan,
       });
     },
     verifier: async (request: GoalVerifierRequest) => {
@@ -104,6 +107,19 @@ export function createGoalRoleRuntime(dependencies: GoalRoleRuntimeDependencies)
         options: { temperature: 0.2, maxTokens: 2_000, signal: request.signal },
         parse: parseGoalStrategyResponse,
       });
+    },
+    summarizer: async (facts: GoalFinalReportFacts): Promise<string> => {
+      const result = await oneShot(
+        buildGoalFinalPolishPrompt(facts),
+        '你是精准任务结果编辑。只能将已核实事实改写得简洁易读，不得添加任何新事实。',
+        dependencies.getConfig(),
+        { temperature: 0.1, maxTokens: 320 }
+      );
+      const overview = normalizeGoalFinalOverview(result.text);
+      if (!overview) {
+        throw new Error('Goal final summary returned unusable content.');
+      }
+      return overview;
     },
   };
 }

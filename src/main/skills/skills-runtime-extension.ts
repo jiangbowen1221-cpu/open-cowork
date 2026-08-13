@@ -4,14 +4,47 @@ import type { Skill } from '../../renderer/types';
 import type {
   AgentRuntimeCustomTool,
   AgentRuntimeExtension,
+  AfterSessionRunContext,
   BeforeSessionRunContext,
   BeforeSessionRunResult,
 } from '../extensions/agent-runtime-extension';
 import type { SkillsManager } from './skills-manager';
 import { isSkillRunnable } from './skill-runtime-readiness';
 
+interface SkillEvolutionRuntime {
+  resolveCanaryCandidate?(
+    skillId: string,
+    sessionId: string
+  ): { id: string; proposedSkillMd: string } | null;
+  resolveCanaryAssignment?(
+    skillId: string,
+    sessionId: string
+  ): {
+    candidate: { id: string; proposedSkillMd: string };
+    cohort: 'candidate' | 'control';
+  } | null;
+  recordCanaryOutcome?(
+    candidateId: string,
+    input: {
+      sessionId: string;
+      cohort: 'candidate' | 'control';
+      success: boolean;
+      safetyViolation: boolean;
+      metadata?: Record<string, unknown>;
+    }
+  ): unknown;
+  recordObservation?(input: {
+    skillId: string;
+    sessionId: string;
+    outcome: 'success' | 'failure' | 'partial';
+    summary: string;
+    evidence?: string[];
+    metadata?: Record<string, unknown>;
+  }): unknown;
+}
+
 function skillNames(skill: Skill): string[] {
-  return [skill.name, skill.displayName, ...(skill.aliases || [])]
+  return [skill.name, skill.displayName, skill.applicationDisplayName, ...(skill.aliases || [])]
     .filter((value): value is string => Boolean(value?.trim()))
     .map((value) => value.trim());
 }
@@ -37,8 +70,16 @@ function toolText(value: unknown) {
 
 export class SkillsRuntimeExtension implements AgentRuntimeExtension {
   readonly name = 'skills-runtime';
+  private readonly canaryAssignments = new Map<
+    string,
+    { candidateId: string; cohort: 'candidate' | 'control' }
+  >();
+  private readonly selectedSkills = new Map<string, string>();
 
-  constructor(private readonly skillsManager: SkillsManager) {}
+  constructor(
+    private readonly skillsManager: SkillsManager,
+    private readonly evolution?: SkillEvolutionRuntime | null
+  ) {}
 
   async beforeSessionRun(context: BeforeSessionRunContext): Promise<BeforeSessionRunResult> {
     const skills = await this.skillsManager.listSkills();
@@ -60,6 +101,31 @@ export class SkillsRuntimeExtension implements AgentRuntimeExtension {
         .flatMap((skill) => skillNames(skill).map((name) => ({ skill, name })))
         .filter(({ name }) => prompt.includes(name.toLowerCase()))
         .sort((left, right) => right.name.length - left.name.length)[0]?.skill;
+    const sessionId = context.session.id;
+    if (sessionId && selected) this.selectedSkills.set(sessionId, selected.id);
+    const canaryAssignment =
+      selected && sessionId
+        ? this.evolution?.resolveCanaryAssignment?.(selected.id, sessionId) || null
+        : null;
+    const fallbackCandidate =
+      selected && sessionId && !canaryAssignment
+        ? this.evolution?.resolveCanaryCandidate?.(selected.id, sessionId) || null
+        : null;
+    const canaryCandidate =
+      canaryAssignment?.cohort === 'candidate'
+        ? canaryAssignment.candidate
+        : fallbackCandidate;
+    if (sessionId && canaryAssignment) {
+      this.canaryAssignments.set(sessionId, {
+        candidateId: canaryAssignment.candidate.id,
+        cohort: canaryAssignment.cohort,
+      });
+    } else if (sessionId && fallbackCandidate) {
+      this.canaryAssignments.set(sessionId, {
+        candidateId: fallbackCandidate.id,
+        cohort: 'candidate',
+      });
+    }
 
     return {
       promptPrefix: selected
@@ -68,13 +134,63 @@ export class SkillsRuntimeExtension implements AgentRuntimeExtension {
             specialized
               ? `This session is bound to the specialized application "${selected.name}" (${selected.displayName || selected.name}). Follow it on every turn.`
               : `The user explicitly requested skill "${selected.name}" (${selected.displayName || selected.name}).`,
-            `Read and follow this exact file before acting: ${path.join(selected.rootPath!, 'SKILL.md')}`,
+            canaryCandidate
+              ? `This session is assigned to approved canary candidate ${canaryCandidate.id}. Follow the candidate system section instead of the on-disk SKILL.md.`
+              : `Read and follow this exact file before acting: ${path.join(selected.rootPath!, 'SKILL.md')}`,
             'This is a procedural skill, not enterprise knowledge. Do not search the knowledge base for the skill instructions.',
             '</selected_skill>',
           ].join('\n')
         : undefined,
+      systemPromptSections: canaryCandidate
+        ? [
+            `<skill_canary_candidate id="${canaryCandidate.id}" trust="evaluated canary procedure">\n${canaryCandidate.proposedSkillMd}\n</skill_canary_candidate>`,
+          ]
+        : [],
       customTools: this.createTools(),
     };
+  }
+
+  async afterSessionRun(context: AfterSessionRunContext): Promise<void> {
+    const sessionId = context.session.id;
+    if (!sessionId) return;
+    const assignment = this.canaryAssignments.get(sessionId);
+    const skillId = this.selectedSkills.get(sessionId);
+    this.canaryAssignments.delete(sessionId);
+    this.selectedSkills.delete(sessionId);
+
+    const outcome =
+      context.outcome ||
+      (context.messages.some((message) => message.role === 'assistant') ? 'success' : 'failure');
+    const success = outcome === 'success';
+    const safetyViolation = Boolean(
+      context.error &&
+        /permission denied|safety|policy violation|not allowed|forbidden/i.test(context.error)
+    );
+    if (assignment) {
+      await Promise.resolve(
+        this.evolution?.recordCanaryOutcome?.(assignment.candidateId, {
+          sessionId,
+          cohort: assignment.cohort,
+          success,
+          safetyViolation,
+          metadata: { source: 'skills-runtime-extension', error: context.error || null },
+        })
+      );
+    }
+    if (skillId) {
+      await Promise.resolve(
+        this.evolution?.recordObservation?.({
+          skillId,
+          sessionId,
+          outcome,
+          summary: success
+            ? 'Skill run completed with an assistant response.'
+            : `Skill run ended with ${outcome}.${context.error ? ` ${context.error}` : ''}`,
+          evidence: [`session:${sessionId}`],
+          metadata: { source: 'skills-runtime-extension', error: context.error || null },
+        })
+      );
+    }
   }
 
   private createTools(): AgentRuntimeCustomTool[] {

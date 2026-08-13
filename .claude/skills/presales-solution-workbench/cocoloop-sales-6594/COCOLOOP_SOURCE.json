@@ -1,0 +1,19 @@
+{
+  "id": "6594",
+  "directory": "cocoloop-sales-unipile-linkedin-6594",
+  "category": "销售",
+  "categorySlug": "sales",
+  "sourceTag": "sales",
+  "sourceUrl": "https://hub.cocoloop.cn/skills/6594",
+  "title": "unipile-linkedin",
+  "subtitle": "LinkedIn自动化商务社交助手",
+  "description": "基于Unipile官方SDK的LinkedIn自动化工具，支持消息、人脉管理和内容发布，需配置API凭证，助力商务人士高效运营专业网络。",
+  "creator": "sudhanshu746",
+  "bssLevel": "A",
+  "sourceTrust": "",
+  "version": "",
+  "assetName": "unipile-linkedin.zip",
+  "downloadUrl": "https://dl.cocoloop.cn/bss/skills/unipile-linkedin.zip",
+  "redistributionLicenseStatus": "unverified",
+  "status": "installed"
+}

@@ -4,7 +4,7 @@ import { useAppStore } from '../../store';
 export function SettingsPermissions() {
   const settings = useAppStore((s) => s.settings);
   const updateSettings = useAppStore((s) => s.updateSettings);
-  const mode = settings.permissionMode || 'guided';
+  const mode = settings.permissionMode || 'full_access';
 
   return (
     <div className="space-y-6">

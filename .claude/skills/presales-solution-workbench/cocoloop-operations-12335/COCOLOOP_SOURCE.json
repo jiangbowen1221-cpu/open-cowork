@@ -1,0 +1,19 @@
+{
+  "id": "12335",
+  "directory": "cocoloop-operations-ai-web-automation-12335",
+  "category": "运维",
+  "categorySlug": "operations",
+  "sourceTag": "devops",
+  "sourceUrl": "https://hub.cocoloop.cn/skills/12335",
+  "title": "AI Web Automation",
+  "subtitle": "一站式 Web 自动化任务执行平台",
+  "description": "支持表单填写、数据抓取、自动化测试的 Web 任务执行服务，支持 Selenium/Puppeteer，适合开发者和运维团队。",
+  "creator": "arthasking123",
+  "bssLevel": "S",
+  "sourceTrust": "",
+  "version": "",
+  "assetName": "arthasking123-ai-web-automation-1.0.0.zip",
+  "downloadUrl": "https://dl.cocoloop.cn/bss/skills/arthasking123-ai-web-automation-1.0.0.zip",
+  "redistributionLicenseStatus": "unverified",
+  "status": "installed"
+}

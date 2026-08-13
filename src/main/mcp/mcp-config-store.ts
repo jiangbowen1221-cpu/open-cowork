@@ -23,10 +23,29 @@ export const MCP_SERVER_PRESETS: Record<
     type: 'stdio',
     command: 'node',
     args: ['{WEB_SEARCH_SERVER_PATH}'],
-    env: {},
+    env: {
+      QIANFAN_SEARCH_API_KEY: '',
+      BRAVE_SEARCH_API_KEY: '',
+      SEARXNG_URL: '',
+    },
     requiresEnv: [],
     envDescription: {
-      // No environment variables required
+      QIANFAN_SEARCH_API_KEY: 'Optional Baidu Qianfan Search API key for strong Chinese web results',
+      BRAVE_SEARCH_API_KEY: 'Optional Brave Search API key for an authorized, higher-quality provider',
+      SEARXNG_URL: 'Optional self-hosted SearXNG base URL with JSON search enabled',
+    },
+  },
+  context7: {
+    name: 'Context7',
+    type: 'stdio',
+    command: 'npx',
+    args: ['-y', '@upstash/context7-mcp@3.2.4'],
+    env: {
+      CONTEXT7_API_KEY: '',
+    },
+    requiresEnv: [],
+    envDescription: {
+      CONTEXT7_API_KEY: 'Optional Context7 API key for higher limits (anonymous access also works)',
     },
   },
   chrome: {
@@ -268,10 +287,15 @@ class MCPConfigStore {
 
     if (serverIndex >= 0) {
       const existingServer = servers[serverIndex];
+      const allowedEnvKeys = ['QIANFAN_SEARCH_API_KEY', 'BRAVE_SEARCH_API_KEY', 'SEARXNG_URL'] as const;
+      const preservedEnv = Object.fromEntries(
+        allowedEnvKeys.map((key) => [key, existingServer.env?.[key] || freshServer.env?.[key] || ''])
+      );
       const updatedServer: MCPServerConfig = {
         ...freshServer,
         id: existingServer.id || MCPConfigStore.BUILTIN_WEB_SEARCH_SERVER_ID,
         enabled: true,
+        env: preservedEnv,
       };
       if (JSON.stringify(existingServer) !== JSON.stringify(updatedServer)) {
         servers[serverIndex] = updatedServer;

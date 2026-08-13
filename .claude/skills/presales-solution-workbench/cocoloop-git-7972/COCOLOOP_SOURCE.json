@@ -1,0 +1,19 @@
+{
+  "id": "7972",
+  "directory": "cocoloop-git-who-is-actor-7972",
+  "category": "Git",
+  "categorySlug": "git",
+  "sourceTag": "git",
+  "sourceUrl": "https://hub.cocoloop.cn/skills/7972",
+  "title": "Who Is Actor",
+  "subtitle": "零依赖 · 多维度 · 开发者画像",
+  "description": "零依赖 Git 仓库开发者画像分析工具，基于原生 git 命令生成多维度研发效率报告，无需安装任何包。",
+  "creator": "wscats",
+  "bssLevel": "A",
+  "sourceTrust": "",
+  "version": "",
+  "assetName": "wscats-who-is-actor-1.0.10.zip",
+  "downloadUrl": "https://dl.cocoloop.cn/bss/skills/wscats-who-is-actor-1.0.10.zip",
+  "redistributionLicenseStatus": "unverified",
+  "status": "installed"
+}

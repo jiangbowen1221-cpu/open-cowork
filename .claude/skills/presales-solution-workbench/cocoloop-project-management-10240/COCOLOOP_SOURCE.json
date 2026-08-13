@@ -1,0 +1,19 @@
+{
+  "id": "10240",
+  "directory": "cocoloop-project-management-monday-com-10240",
+  "category": "项目管理",
+  "categorySlug": "project-management",
+  "sourceTag": "project-program-management",
+  "sourceUrl": "https://hub.cocoloop.cn/skills/10240",
+  "title": "Monday.com",
+  "subtitle": "智能项目管理与工作流自动化",
+  "description": "基于 Maton 平台的 Monday.com 集成技能，通过托管 OAuth 和 GraphQL 安全地管理看板、项目与任务，实现高效工作流自动化。",
+  "creator": "byungkyu",
+  "bssLevel": "S",
+  "sourceTrust": "",
+  "version": "",
+  "assetName": "byungkyu-monday-1.0.4.zip",
+  "downloadUrl": "https://dl.cocoloop.cn/bss/skills/byungkyu-monday-1.0.4.zip",
+  "redistributionLicenseStatus": "unverified",
+  "status": "installed"
+}

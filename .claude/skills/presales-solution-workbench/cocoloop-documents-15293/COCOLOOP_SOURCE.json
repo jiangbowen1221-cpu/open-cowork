@@ -1,0 +1,21 @@
+{
+  "id": "15293",
+  "directory": "cocoloop-documents-gilbot-wealth-engine-15293",
+  "category": "文档处理",
+  "categorySlug": "documents",
+  "sourceTag": "docs",
+  "sourceUrl": "https://hub.cocoloop.cn/skills/15293",
+  "title": "GilBot Wealth Engine",
+  "subtitle": "智能文档解析",
+  "description": "依托 AI 大模型能力，实现多格式文档智能解析与结构化，助力高效知识管理与信息获取。",
+  "creator": "maiahman",
+  "bssLevel": "C",
+  "sourceTrust": "",
+  "version": "",
+  "assetName": "maiahman-gilbot-wealth-engine-1.0.0.zip",
+  "downloadUrl": "https://dl.cocoloop.cn/bss/skills/maiahman-gilbot-wealth-engine-1.0.0.zip",
+  "redistributionLicenseStatus": "unverified",
+  "status": "installed",
+  "normalizedSkillWrapper": true,
+  "notes": "Original SKILL.md was not plain Markdown and is preserved in COCOLOOP_ORIGINAL_SKILL.md."
+}

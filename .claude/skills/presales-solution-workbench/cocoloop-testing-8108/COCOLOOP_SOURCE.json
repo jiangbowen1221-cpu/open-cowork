@@ -1,0 +1,19 @@
+{
+  "id": "8108",
+  "directory": "cocoloop-testing-test-runner-8108",
+  "category": "测试",
+  "categorySlug": "testing",
+  "sourceTag": "testing",
+  "sourceUrl": "https://hub.cocoloop.cn/skills/8108",
+  "title": "Test Runner",
+  "subtitle": "多语言测试框架速查手册",
+  "description": "多语言测试框架速查手册，涵盖 Vitest、pytest、Playwright 等主流工具的配置、命令与最佳实践，开发者效率神器。",
+  "creator": "cmanfre7",
+  "bssLevel": "S+",
+  "sourceTrust": "",
+  "version": "",
+  "assetName": "cmanfre7-test-runner-1.0.0.zip",
+  "downloadUrl": "https://dl.cocoloop.cn/bss/skills/cmanfre7-test-runner-1.0.0.zip",
+  "redistributionLicenseStatus": "unverified",
+  "status": "installed"
+}

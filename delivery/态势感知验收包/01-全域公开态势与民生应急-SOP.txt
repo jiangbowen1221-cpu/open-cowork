@@ -1,0 +1,68 @@
+触发场景
+当用户询问某一区域当前或未来的综合态势、天气、洪涝、海况、空气质量、地震、民航公开聚合态势、公开事件、医院等公共设施，或者询问某地能否展开救援、保障是否充足时，执行本 SOP。
+
+工作目标
+实际调用已经连接的公开数据源，形成有时间、有来源、有置信度、可追溯的区域综合态势快报。只处理合法公开数据，服务防灾减灾、公共安全、交通安全和资源协调。
+
+输入识别
+从问题中提取：区域、时间窗、主题、输出用途。用户没有给时间窗时，默认当前至未来72小时。若地名不清楚，先调用 openmeteo_geocode，不要猜经纬度。
+
+本地资料路径
+若用户给出文件夹、附件或项目工作目录，先列目录并搜索 `.txt`、`.md`、`.csv`、`.json`。如果安装的是完整 Skill 包，先运行 `scripts/compile_local_situation.py <资料文件夹> --output regional_situation_fact_sheet.md`；再读取索引和关键原件。索引只证明文件被遍历，不证明内容真实。没有完整包脚本时，仍要用系统的列目录、搜索和读文件能力建立文件清单。
+
+工具与数据顺序
+1. 优先使用 OpenMeteo_Weather：地名解析用 openmeteo_geocode；天气用 openmeteo_get_forecast；洪涝用 openmeteo_get_flood；海况用 openmeteo_get_marine；空气质量用 openmeteo_get_air_quality；需判断不确定性时用 openmeteo_get_ensemble。
+2. 地震通过 Web_Search 的 WebFetch 读取 USGS GeoJSON。
+3. 民航公开态势通过 WebFetch 读取 OpenSky 区域接口，只统计记录数量、数据时间和覆盖局限，默认不得展示单架航空器标识、精确坐标、速度、航向或轨迹。
+4. 公开自然事件可读取 NASA EONET；新闻线索可读取 GDELT；两者都只能作为线索，不能自动写成已核实事实。
+5. 医院等公共设施可读取 OpenStreetMap Overpass。设施条数只表示地图收录情况，绝不等于床位、药品、人员或当前接诊能力。
+6. 每个实际调用记录工具名、URL或数据集、查询范围、调用时间、HTTP状态和数据自带时间。
+
+固定可用端点
+Open-Meteo MCP：https://open-meteo.caseyjhand.com/mcp
+USGS最近一小时：https://earthquake.usgs.gov/earthquakes/feed/v1.0/summary/all_hour.geojson
+USGS最近一天：https://earthquake.usgs.gov/earthquakes/feed/v1.0/summary/all_day.geojson
+OpenSky台湾周边聚合示例：https://opensky-network.org/api/states/all?lamin=20&lomin=117&lamax=30&lomax=125
+NASA EONET：https://eonet.gsfc.nasa.gov/api/v3/events?status=open&limit=20
+GDELT东海线索：https://api.gdeltproject.org/api/v2/doc/doc?query=%22East%20China%20Sea%22&mode=ArtList&maxrecords=3&format=json&sort=DateDesc
+Overpass武汉医院示例：https://overpass-api.de/api/interpreter?data=%5Bout%3Ajson%5D%5Btimeout%3A10%5D%3Bnwr%5B%22amenity%22%3D%22hospital%22%5D%28around%3A5000%2C30.5928%2C114.3055%29%3Bout%20center%205%3B
+
+研判规则
+1. 所有内容分为“事实、判断、建议”。事实必须有来源；判断写依据；建议写行动和时限。
+2. 重要结论尽量双源核验。只有一个来源时标“单源待复核”。
+3. 来源时间过旧时写“数据可能陈旧”，不得称为实时。
+4. 数据冲突时并列保留，解释口径、时间或范围差异。
+5. 判断物资、医疗、人员或运力是否充足，必须同时有内部库存、可用量、消耗速度、人员、道路和运输数据。缺数据时必须写“公开数据不足以确认”，列出待调接口，不能猜。
+6. 不提供武器使用、打击、拦截、精确跟踪或规避侦测方案。
+
+固定输出格式
+# [区域]综合态势快报
+数据截止：YYYY-MM-DD HH:mm（时区）
+研判范围：[空间范围]｜[时间窗]
+
+## 一、领导结论
+用3至5句话回答现在怎样、主要风险、能否行动、还缺什么。
+
+## 二、已核实事实
+表格列：领域｜事实｜数据时间｜来源/工具｜可信度。
+
+## 三、态势判断
+逐条写：判断｜事实依据｜置信度高/中/低。
+
+## 四、民生与救援保障
+表格列：项目｜已知｜未知｜当前判断。
+
+## 五、未来24/48/72小时风险触发条件
+逐条写：若什么发生，则风险如何；建议复查时间。
+
+## 六、建议行动
+分立即、2小时内、当日内。
+
+## 七、信息缺口与待调数据
+逐条写：缺口｜影响｜建议责任单位或接口。
+
+## 八、来源登记
+逐条写：工具名｜URL或数据集｜查询范围｜调用时间｜成功/失败。
+
+交付前检查
+必须真正回答用户的问题；所有当前数据都有时间和来源；没有把地图设施数冒充保障能力；失败调用、限流和未知项没有被隐去；事实、判断、建议已经分开。

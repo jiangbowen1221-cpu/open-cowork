@@ -1,0 +1,206 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "operation-plan.schema.json",
+  "title": "Operation Plan",
+  "type": "object",
+  "required": ["basic_info", "phases", "areas", "targets", "forces", "environment"],
+  "properties": {
+    "basic_info": {
+      "type": "object",
+      "required": ["operation_name", "operation_type", "operation_time", "operation_goal"],
+      "properties": {
+        "operation_name": { "type": "string" },
+        "operation_type": {
+          "enum": ["山地", "城市", "海上", "登陆", "封控", "其他"]
+        },
+        "operation_time": { "type": "string" },
+        "operation_goal": { "type": "string" },
+        "guidance_documents": {
+          "type": "array",
+          "items": { "type": "string" }
+        },
+        "description": { "type": "string" }
+      },
+      "additionalProperties": false
+    },
+    "phases": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["phase_name", "baseline_time_range", "phase_goal"],
+        "properties": {
+          "phase_name": { "type": "string" },
+          "baseline_time_range": { "type": "string" },
+          "actual_time_range": { "type": "string" },
+          "phase_goal": { "type": "string" }
+        },
+        "additionalProperties": false
+      }
+    },
+    "areas": {
+      "type": "array",
+      "items": {
+        "$ref": "#/definitions/area"
+      }
+    },
+    "targets": {
+      "type": "array",
+      "items": {
+        "$ref": "#/definitions/target"
+      }
+    },
+    "forces": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["force_name"],
+        "properties": {
+          "force_name": { "type": "string" },
+          "force_level": { "type": "string" },
+          "parent_force": { "type": "string" },
+          "equipment_refs": {
+            "type": "array",
+            "items": { "type": "string" }
+          }
+        },
+        "additionalProperties": false
+      }
+    },
+    "environment": {
+      "type": "object",
+      "required": ["weather", "electromagnetic"],
+      "properties": {
+        "weather": {
+          "type": "array",
+          "items": {
+            "$ref": "#/definitions/environmentArea"
+          }
+        },
+        "electromagnetic": {
+          "type": "array",
+          "items": {
+            "$ref": "#/definitions/environmentArea"
+          }
+        }
+      },
+      "additionalProperties": false
+    },
+    "extensions": {
+      "type": "object"
+    }
+  },
+  "additionalProperties": false,
+  "definitions": {
+    "rangeWithUnit": {
+      "type": "object",
+      "required": ["unit"],
+      "properties": {
+        "min": { "type": ["number", "null"] },
+        "max": { "type": ["number", "null"] },
+        "unit": { "type": "string" }
+      },
+      "additionalProperties": false
+    },
+    "coordinate": {
+      "type": "object",
+      "required": ["longitude", "latitude"],
+      "properties": {
+        "longitude": { "type": "number" },
+        "latitude": { "type": "number" },
+        "height_m": { "type": ["number", "null"] },
+        "source_text": { "type": "string" }
+      },
+      "additionalProperties": false
+    },
+    "geometry": {
+      "type": "object",
+      "required": ["shape"],
+      "properties": {
+        "shape": {
+          "enum": ["点", "线", "多边形", "圆形", "网格", "未知"]
+        },
+        "points": {
+          "type": "array",
+          "items": {
+            "$ref": "#/definitions/coordinate"
+          }
+        },
+        "radius": {
+          "$ref": "#/definitions/rangeWithUnit"
+        }
+      },
+      "additionalProperties": false
+    },
+    "area": {
+      "type": "object",
+      "required": ["area_type", "area_name", "geometry"],
+      "properties": {
+        "area_type": {
+          "enum": ["禁飞区", "威胁区", "作战区域"]
+        },
+        "area_code": { "type": "string" },
+        "area_name": { "type": "string" },
+        "geometry": {
+          "$ref": "#/definitions/geometry"
+        },
+        "height_range": {
+          "$ref": "#/definitions/rangeWithUnit"
+        },
+        "baseline_time_range": { "type": "string" },
+        "actual_time_range": { "type": "string" },
+        "description": { "type": "string" }
+      },
+      "additionalProperties": false
+    },
+    "target": {
+      "type": "object",
+      "required": ["target_type", "target_name", "friend_or_foe"],
+      "properties": {
+        "target_type": {
+          "enum": ["设施目标", "武器目标", "人员目标", "装备目标", "区域目标", "其他"]
+        },
+        "target_id": { "type": "string" },
+        "target_category": { "type": "string" },
+        "friend_or_foe": {
+          "enum": ["敌方", "我方", "中立", "不明"]
+        },
+        "target_name": { "type": "string" },
+        "source": { "type": "string" },
+        "damage_level": { "type": "string" },
+        "threat_level": {
+          "enum": ["低", "中", "高", "极高", "不明"]
+        },
+        "target_value": {
+          "enum": ["低", "中", "高", "极高", "不明"]
+        },
+        "discovery_method": { "type": "string" },
+        "location": {
+          "$ref": "#/definitions/coordinate"
+        },
+        "extensions": {
+          "type": "object"
+        }
+      },
+      "additionalProperties": false
+    },
+    "environmentArea": {
+      "type": "object",
+      "required": ["name", "type", "geometry"],
+      "properties": {
+        "name": { "type": "string" },
+        "type": { "type": "string" },
+        "degree": { "type": "string" },
+        "geometry": {
+          "$ref": "#/definitions/geometry"
+        },
+        "height_range": {
+          "$ref": "#/definitions/rangeWithUnit"
+        },
+        "baseline_time_range": { "type": "string" },
+        "actual_time_range": { "type": "string" },
+        "description": { "type": "string" }
+      },
+      "additionalProperties": false
+    }
+  }
+}

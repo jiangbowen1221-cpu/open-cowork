@@ -1,0 +1,19 @@
+{
+  "id": "5973",
+  "directory": "cocoloop-business-operations-book-handyman-5973",
+  "category": "运营",
+  "categorySlug": "business-operations",
+  "sourceTag": "operations",
+  "sourceUrl": "https://hub.cocoloop.cn/skills/5973",
+  "title": "book-handyman",
+  "subtitle": "本地杂工服务智能预订助手",
+  "description": "基于Lokuli MCP平台，帮助用户快速搜索并预订本地专业杂工服务，解决家庭维修需求。",
+  "creator": "edwardrodriguez703-design",
+  "bssLevel": "A",
+  "sourceTrust": "",
+  "version": "",
+  "assetName": "book-handyman.zip",
+  "downloadUrl": "https://dl.cocoloop.cn/bss/skills/book-handyman.zip",
+  "redistributionLicenseStatus": "unverified",
+  "status": "installed"
+}

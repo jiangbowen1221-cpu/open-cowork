@@ -1,0 +1,19 @@
+{
+  "id": "15302",
+  "directory": "cocoloop-product-management-ai-driven-project-management-tensorpm-15302",
+  "category": "产品管理",
+  "categorySlug": "product-management",
+  "sourceTag": "product-management",
+  "sourceUrl": "https://hub.cocoloop.cn/skills/15302",
+  "title": "AI-Driven Project Management: TensorPM",
+  "subtitle": "AI驱动本地优先项目管理",
+  "description": "来自TensorPM团队的本地优先、隐私安全项目管理技能，提供Notion/Jira替代方案，支持MCP和A2A协议，无需账号即可使用自有AI模型。",
+  "creator": "neo552",
+  "bssLevel": "A",
+  "sourceTrust": "",
+  "version": "",
+  "assetName": "neo552-tensorpm-1.1.12.zip",
+  "downloadUrl": "https://dl.cocoloop.cn/bss/skills/neo552-tensorpm-1.1.12.zip",
+  "redistributionLicenseStatus": "unverified",
+  "status": "installed"
+}

@@ -1,0 +1,19 @@
+{
+  "id": "346",
+  "directory": "cocoloop-design-ui-ux-design-346",
+  "category": "设计",
+  "categorySlug": "design",
+  "sourceTag": "design",
+  "sourceUrl": "https://hub.cocoloop.cn/skills/346",
+  "title": "ui-ux-design",
+  "subtitle": "现代界面设计权威指南",
+  "description": "基于2026设计趋势的纯知识型UI/UX指南，整合Tailwind CSS与Shadcn/ui最佳实践，助力开发者构建无障碍、响应式的现代化界面。",
+  "creator": "itsjustdri",
+  "bssLevel": "S",
+  "sourceTrust": "",
+  "version": "",
+  "assetName": "ui-ux-design.zip",
+  "downloadUrl": "https://dl.cocoloop.cn/bss/skills/ui-ux-design.zip",
+  "redistributionLicenseStatus": "unverified",
+  "status": "installed"
+}

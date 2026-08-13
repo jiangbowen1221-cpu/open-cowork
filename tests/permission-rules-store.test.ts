@@ -8,8 +8,12 @@ import {
 
 describe('permission rules store', () => {
   afterEach(() => {
-    setPermissionMode('guided');
+    setPermissionMode('full_access');
     setPermissionRules([]);
+  });
+
+  it('defaults to full access mode', () => {
+    expect(getPermissionMode()).toBe('full_access');
   });
 
   it('allows every tool call in full access mode', () => {

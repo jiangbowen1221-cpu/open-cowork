@@ -1,0 +1,19 @@
+{
+  "id": "1364",
+  "directory": "cocoloop-health-oura-1364",
+  "category": "健康",
+  "categorySlug": "health",
+  "sourceTag": "healthcare-life-sciences",
+  "sourceUrl": "https://hub.cocoloop.cn/skills/1364",
+  "title": "oura",
+  "subtitle": "本地隐私优先的健康数据管家",
+  "description": "基于Oura官方API的CLI包装器，支持查询睡眠、心率、压力等18类健康数据，需用户自建OAuth应用授权，适合注重隐私的健康数据自助分析。",
+  "creator": "ruhrpotter",
+  "bssLevel": "A",
+  "sourceTrust": "",
+  "version": "",
+  "assetName": "oura.zip",
+  "downloadUrl": "https://dl.cocoloop.cn/bss/skills/oura.zip",
+  "redistributionLicenseStatus": "unverified",
+  "status": "installed"
+}

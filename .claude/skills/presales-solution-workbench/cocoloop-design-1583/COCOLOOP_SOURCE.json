@@ -1,0 +1,19 @@
+{
+  "id": "1583",
+  "directory": "cocoloop-design-ui-skills-1583",
+  "category": "设计",
+  "categorySlug": "design",
+  "sourceTag": "design",
+  "sourceUrl": "https://hub.cocoloop.cn/skills/1583",
+  "title": "ui-skills",
+  "subtitle": "AI 驱动的现代界面开发规范",
+  "description": "来自 GitHub 开源社区的 UI/UX 设计规范技能，提供 Tailwind CSS 组件开发、动画性能优化及无障碍访问的行业最佳实践指南。",
+  "creator": "CorrectRoadH",
+  "bssLevel": "S",
+  "sourceTrust": "",
+  "version": "",
+  "assetName": "ui-skills.zip",
+  "downloadUrl": "https://dl.cocoloop.cn/bss/skills/ui-skills.zip",
+  "redistributionLicenseStatus": "unverified",
+  "status": "installed"
+}

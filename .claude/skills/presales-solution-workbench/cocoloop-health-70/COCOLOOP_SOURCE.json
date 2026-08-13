@@ -1,0 +1,19 @@
+{
+  "id": "70",
+  "directory": "cocoloop-health-garmin-connect-70",
+  "category": "健康",
+  "categorySlug": "health",
+  "sourceTag": "healthcare-life-sciences",
+  "sourceUrl": "https://hub.cocoloop.cn/skills/70",
+  "title": "garmin-connect",
+  "subtitle": "本地优先的健身数据管家",
+  "description": "基于OAuth的Garmin健身数据同步工具，每5分钟自动拉取步数、心率、睡眠等健康指标至本地，数据不上云，隐私可控。",
+  "creator": "Rayleigh3105",
+  "bssLevel": "A",
+  "sourceTrust": "",
+  "version": "",
+  "assetName": "garmin-connect-fixed.zip",
+  "downloadUrl": "https://dl.cocoloop.cn/bss/skills/garmin-connect-fixed.zip",
+  "redistributionLicenseStatus": "unverified",
+  "status": "installed"
+}

@@ -1,0 +1,19 @@
+{
+  "id": "8509",
+  "directory": "cocoloop-git-conventional-commits-8509",
+  "category": "Git",
+  "categorySlug": "git",
+  "sourceTag": "git",
+  "sourceUrl": "https://hub.cocoloop.cn/skills/8509",
+  "title": "Conventional Commits",
+  "subtitle": "规范 Git 提交，自动语义发版",
+  "description": "规范 Git 提交信息格式，自动生成语义化版本和更新日志，提升团队协作与自动化工具链集成效率。",
+  "creator": "bastos",
+  "bssLevel": "S+",
+  "sourceTrust": "",
+  "version": "",
+  "assetName": "bastos-conventional-commits-1.0.1.zip",
+  "downloadUrl": "https://dl.cocoloop.cn/bss/skills/bastos-conventional-commits-1.0.1.zip",
+  "redistributionLicenseStatus": "unverified",
+  "status": "installed"
+}

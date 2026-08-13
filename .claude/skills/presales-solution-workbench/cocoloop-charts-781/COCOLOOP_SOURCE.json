@@ -1,0 +1,19 @@
+{
+  "id": "781",
+  "directory": "cocoloop-charts-chart-image-781",
+  "category": "图表",
+  "categorySlug": "charts",
+  "sourceTag": "chart",
+  "sourceUrl": "https://hub.cocoloop.cn/skills/781",
+  "title": "chart-image",
+  "subtitle": "无浏览器轻量图表引擎",
+  "description": "基于Vega-Lite与Sharp的轻量级图表生成工具，专为Fly.io/VPS无浏览器环境设计，500ms内生成出版级PNG/SVG图表，零外部依赖调用。",
+  "creator": "dannyshmueli",
+  "bssLevel": "A",
+  "sourceTrust": "",
+  "version": "",
+  "assetName": "chart-image.zip",
+  "downloadUrl": "https://dl.cocoloop.cn/bss/skills/chart-image.zip",
+  "redistributionLicenseStatus": "unverified",
+  "status": "installed"
+}

@@ -1,0 +1,19 @@
+{
+  "id": "7113",
+  "directory": "cocoloop-business-operations-catalog-7113",
+  "category": "运营",
+  "categorySlug": "business-operations",
+  "sourceTag": "operations",
+  "sourceUrl": "https://hub.cocoloop.cn/skills/7113",
+  "title": "catalog",
+  "subtitle": "极简安全的服务目录查询助手",
+  "description": "基于本地脚本的服务目录查询工具，零依赖零网络，数据透明可审计，适合快速查询固定服务价格。",
+  "creator": "rodbalbino",
+  "bssLevel": "S+",
+  "sourceTrust": "",
+  "version": "",
+  "assetName": "catalog.zip",
+  "downloadUrl": "https://dl.cocoloop.cn/bss/skills/catalog.zip",
+  "redistributionLicenseStatus": "unverified",
+  "status": "installed"
+}

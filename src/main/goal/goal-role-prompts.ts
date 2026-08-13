@@ -5,6 +5,10 @@ import type {
   GoalStrategy,
   GoalVerifierVerdict,
 } from './goal-types';
+import {
+  buildPrecisionPlanningContext,
+  type PrecisionExecutionContext,
+} from './precision-mode-policy';
 
 function extractJson(text: string): unknown {
   const trimmed = text.trim();
@@ -13,10 +17,42 @@ function extractJson(text: string): unknown {
   try {
     return JSON.parse(candidate);
   } catch (error) {
+    const embedded = extractFirstJsonObject(candidate);
+    if (embedded) {
+      try {
+        return JSON.parse(embedded);
+      } catch {
+        // Preserve the original parse error below; it is usually more actionable.
+      }
+    }
     throw new Error(
       `Model returned invalid structured JSON: ${error instanceof Error ? error.message : String(error)}`
     );
   }
+}
+
+function extractFirstJsonObject(text: string): string | undefined {
+  for (let start = text.indexOf('{'); start >= 0; start = text.indexOf('{', start + 1)) {
+    let depth = 0;
+    let inString = false;
+    let escaped = false;
+    for (let index = start; index < text.length; index += 1) {
+      const character = text[index];
+      if (inString) {
+        if (escaped) escaped = false;
+        else if (character === '\\') escaped = true;
+        else if (character === '"') inString = false;
+        continue;
+      }
+      if (character === '"') inString = true;
+      else if (character === '{') depth += 1;
+      else if (character === '}') {
+        depth -= 1;
+        if (depth === 0) return text.slice(start, index + 1);
+      }
+    }
+  }
+  return undefined;
 }
 
 function isRecord(value: unknown): value is Record<string, unknown> {
@@ -131,7 +167,8 @@ export function parseGoalStrategyResponse(text: string): GoalStrategy {
 
 export function buildGoalPlannerPrompt(
   objective: string,
-  replan?: { planBaseline: GoalPlan; currentPlan: GoalPlan; gaps: GoalGap[] }
+  replan?: { planBaseline: GoalPlan; currentPlan: GoalPlan; gaps: GoalGap[] },
+  executionContext?: PrecisionExecutionContext
 ): string {
   const replanContext = replan
     ? `
@@ -147,12 +184,15 @@ ${JSON.stringify(replan.currentPlan, null, 2)}
 触发重新规划的真实缺口：
 ${JSON.stringify(replan.gaps, null, 2)}`
     : '';
-  return `你是阿拉丁智能系统的目标计划器。请严格保留用户原始目标，不得缩小范围。
+  const precisionContext = buildPrecisionPlanningContext(executionContext);
+  return `你是阿拉丁智能系统“精准模式”的计划器。精准是指结果准确、来源真实、产物可用并且逐项核验，不代表任务必须运行很久。请严格保留用户原始目标，不得缩小范围。
 
 原始目标：
 ${objective}${replanContext}
 
-生成少量、具体、可验证的步骤和验收标准。区分 required 与 supporting；可启动程序必须包含真实入口启动检查，界面必须包含结构测试和真实视觉验收。界面启动验收必须同时包含真实启动命令，以及通过 gui_verify_vision 取得截图并确认阿拉丁界面可见且没有黑屏；只有进程退出码不能证明界面可用。每个 required 标准的 description 或 evidenceRequired 必须明确写出至少一种可审计证据：测试结果、启动结果、产物存在性、Git 差异、变更文件或运行轨迹，不能只写“确认正确”“符合要求”等模糊表述。当多个 required 标准需要同一种证据类型时，每个标准必须填写 evidenceLocator，值为该标准唯一的具体命令或文件路径（视觉工具可填写唯一工具来源），保证真实证据可以准确归属；同类标准不得使用相同的 evidenceLocator。首次结果将成为不可变验收基线，后续不得静默删除或弱化标准。
+${precisionContext}
+
+生成少量、具体、可验证的步骤和验收标准。区分 required 与 supporting。必须优先围绕用户真正要求的结果设定 required 标准；只有界面任务才要求启动和视觉验收，只有代码任务才要求 Git、测试或构建，研究任务必须保留真实来源和交叉核验，文档或表格任务必须验收真实产物及内容。若选择了 Skill，计划必须遵循该 Skill 的 SOP 和产物契约。只能使用上方列出的实际工具和当前操作系统可执行的命令，严禁虚构工具、占位命令或不存在的文件路径。每个 required 标准的 description 或 evidenceRequired 必须明确写出至少一种可审计证据：测试结果、启动结果、产物存在性、Git 差异、变更文件或运行轨迹，不能只写“确认正确”“符合要求”等模糊表述。当多个 required 标准需要同一种证据类型时，每个标准必须填写不同的 evidenceLocator，值为该标准唯一的真实命令、文件模式、来源集合或工具来源。计划会先经过环境预检，预检后的核心结果标准才会冻结为不可变验收基线。
 
 只输出 JSON：{"title":"","summary":"","steps":[{"id":"","description":"","criterionIds":[""],"status":"pending"}],"criteria":[{"id":"","description":"","kind":"required","evidenceLocator":"同类证据标准使用的唯一完整命令、文件路径或工具来源；无同类冲突时可省略","evidenceRequired":[""]}],"deviations":[]}`;
 }
@@ -221,5 +261,6 @@ export function buildGoalWorkerContext(input: WorkerContextInput): string {
 测试与产物证据：${JSON.stringify(input.evidenceSummary)}
 当前下一步：${input.nextStep}
 工作模型不能自行把整个目标标记为完成；请继续实际执行并留下可核验结果。
+若验收项要求测试结果，最终测试必须在一次独立工具调用中直接执行原始测试命令，不得使用管道、重定向或 echo 拼接，也不得用读取日志文件或文字声明代替真实执行结果。
 </goal_state>`;
 }

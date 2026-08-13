@@ -5,7 +5,9 @@ const path = require('node:path');
 const { spawnSync } = require('node:child_process');
 
 const PROJECT_ROOT = path.join(__dirname, '..');
-const RELEASE_DIR = path.join(PROJECT_ROOT, 'release');
+const RELEASE_DIR = path.resolve(
+  process.env.YUMA_RELEASE_DIR || path.join(PROJECT_ROOT, 'release')
+);
 const APP_INSTALLER = path.join(RELEASE_DIR, '阿拉丁智能系统-3.3.1-win-x64.exe');
 const WIN_UNPACKED_RESOURCES = path.join(RELEASE_DIR, 'win-unpacked', 'resources');
 const LICENSE_BYPASS_MARKER = path.join(WIN_UNPACKED_RESOURCES, 'yuma-license-disabled.flag');
@@ -112,6 +114,29 @@ function assertAppVariant(variant) {
 
 function appReadme(variant) {
   if (variant === 'customer') {
+    const onlineServerUrl = String(
+      process.env.YUMA_LICENSE_SERVER_URL_FOR_BUILD || process.env.YUMA_LICENSE_SERVER_URL || ''
+    )
+      .trim()
+      .replace(/\/+$/, '');
+    if (onlineServerUrl) {
+      return `阿拉丁智能系统 - 客户在线受控安装包
+
+用途：发给客户安装。此包连接在线授权平台，需要你在后台签发的 YUMA-ONL 授权码才能激活。
+
+授权平台：${onlineServerUrl}
+
+安装建议：
+1. 双击“一键安装-客户受控.cmd”，默认保留 AppData 聊天记录和配置。
+2. 安装后打开软件，把客户授权码粘贴到激活页面。
+3. 可在授权后台设置有效期、机器数、离线宽限期，并随时停用或释放机器席位。
+
+说明：
+- 客户端只包含授权平台地址和公钥，不包含管理员令牌或签名私钥。
+- 客户离线时间超过授权码设置的宽限期后，需要重新联网校验。
+- 安装器内包含旧桌面快捷方式修复逻辑。
+`;
+    }
     return `阿拉丁智能系统 - 客户受控安装包
 
 用途：发给客户安装。此包需要授权码激活，不能作为内部自用免授权包。

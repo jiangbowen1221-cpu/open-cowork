@@ -20,6 +20,12 @@ describe('Windows packaging native module guardrails', () => {
     expect(script).toContain('verifyPackagedSmokeTest');
     expect(script).toContain('--smoke-test');
     expect(script).toContain('better-sqlite3');
+    expect(script).toContain('YUMA_AGENT_SMOKE_TEST_USER_DATA_DIR');
+  });
+
+  it('supports an isolated release directory when the default unpacked app is running', () => {
+    expect(script).toContain('YUMA_RELEASE_DIR');
+    expect(script).toContain('--config.directories.output=');
   });
 
   it('restores better-sqlite3 for the Node test runtime after packaging exits', () => {

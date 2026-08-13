@@ -1,0 +1,19 @@
+{
+  "id": "133",
+  "directory": "cocoloop-sales-active-campaign-133",
+  "category": "销售",
+  "categorySlug": "sales",
+  "sourceTag": "sales",
+  "sourceUrl": "https://hub.cocoloop.cn/skills/133",
+  "title": "active-campaign",
+  "subtitle": "托管OAuth的营销自动化中枢",
+  "description": "Maton官方提供的ActiveCampaign API集成技能，通过托管OAuth网关实现营销自动化、CRM和邮件 campaign 管理，需配置MATON_API_KEY环境变量。",
+  "creator": "byungkyu",
+  "bssLevel": "A",
+  "sourceTrust": "",
+  "version": "",
+  "assetName": "active-campaign.zip",
+  "downloadUrl": "https://dl.cocoloop.cn/bss/skills/active-campaign.zip",
+  "redistributionLicenseStatus": "unverified",
+  "status": "installed"
+}

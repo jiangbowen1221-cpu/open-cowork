@@ -1,0 +1,36 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "task-template.schema.json",
+  "title": "Task Template",
+  "type": "object",
+  "required": ["template_name", "template_type", "parameters", "source_task_type"],
+  "properties": {
+    "template_name": { "type": "string" },
+    "template_type": {
+      "enum": ["区域侦察模板", "区域集结模板", "点侦察模板", "线段侦察模板", "自定义模板"]
+    },
+    "source_task_type": { "type": "string" },
+    "parameters": {
+      "type": "object",
+      "properties": {
+        "load_mode": { "type": "string" },
+        "reset_rate_hz": { "type": ["number", "null"] },
+        "resolution_m": { "type": ["number", "null"] },
+        "relative_height_m": { "type": ["number", "null"] },
+        "entry_direction_deg": { "type": ["number", "null"] },
+        "flight_speed_kmh": { "type": ["number", "null"] },
+        "offset_distance_m": { "type": ["number", "null"] },
+        "bound_area_ref": { "type": "string" },
+        "target_ref": { "type": "string" },
+        "baseline_time_range": { "type": "string" },
+        "actual_time_range": { "type": "string" }
+      },
+      "additionalProperties": true
+    },
+    "missing_parameters": {
+      "type": "array",
+      "items": { "type": "string" }
+    }
+  },
+  "additionalProperties": false
+}

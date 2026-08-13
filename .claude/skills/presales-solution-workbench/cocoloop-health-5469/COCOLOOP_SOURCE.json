@@ -1,0 +1,19 @@
+{
+  "id": "5469",
+  "directory": "cocoloop-health-calorie-counter-5469",
+  "category": "健康",
+  "categorySlug": "health",
+  "sourceTag": "healthcare-life-sciences",
+  "sourceUrl": "https://hub.cocoloop.cn/skills/5469",
+  "title": "calorie-counter",
+  "subtitle": "轻量级的个人营养健康管家",
+  "description": "基于SQLite的本地饮食追踪工具，采用参数化查询保障数据安全，支持卡路里与体重管理，完全离线存储确保隐私无忧。",
+  "creator": "cnqso",
+  "bssLevel": "S",
+  "sourceTrust": "",
+  "version": "",
+  "assetName": "calorie-counter.zip",
+  "downloadUrl": "https://dl.cocoloop.cn/bss/skills/calorie-counter.zip",
+  "redistributionLicenseStatus": "unverified",
+  "status": "installed"
+}

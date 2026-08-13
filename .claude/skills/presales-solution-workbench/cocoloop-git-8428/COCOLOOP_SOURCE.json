@@ -1,0 +1,19 @@
+{
+  "id": "8428",
+  "directory": "cocoloop-git-github-cli-8428",
+  "category": "Git",
+  "categorySlug": "git",
+  "sourceTag": "git",
+  "sourceUrl": "https://hub.cocoloop.cn/skills/8428",
+  "title": "Github Cli",
+  "subtitle": "GitHub 全能命令行操作指南",
+  "description": "依托 GitHub 官方的 gh CLI 工具，提供从仓库、PR、Issue 到 Actions、项目管理等一站式命令行参考，帮助开发者高效自动化 GitHub 工作流。",
+  "creator": "tag-assistant",
+  "bssLevel": "S+",
+  "sourceTrust": "",
+  "version": "",
+  "assetName": "tag-assistant-github-cli-1.0.0.zip",
+  "downloadUrl": "https://dl.cocoloop.cn/bss/skills/tag-assistant-github-cli-1.0.0.zip",
+  "redistributionLicenseStatus": "unverified",
+  "status": "installed"
+}

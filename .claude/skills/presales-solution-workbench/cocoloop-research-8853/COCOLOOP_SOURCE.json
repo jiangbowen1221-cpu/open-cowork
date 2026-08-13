@@ -1,0 +1,19 @@
+{
+  "id": "8853",
+  "directory": "cocoloop-research-academic-research-hub-8853",
+  "category": "教育科研",
+  "categorySlug": "research",
+  "sourceTag": "education-research",
+  "sourceUrl": "https://hub.cocoloop.cn/skills/8853",
+  "title": "Academic Research Hub",
+  "subtitle": "跨库学术论文检索与引用管理",
+  "description": "基于 OpenClaw 平台的学术研究助手，一键搜索 arXiv、PubMed 等多库论文，支持 PDF 下载与 BibTeX 引用导出。",
+  "creator": "anisafifi",
+  "bssLevel": "A",
+  "sourceTrust": "",
+  "version": "",
+  "assetName": "anisafifi-academic-research-hub-0.1.0.zip",
+  "downloadUrl": "https://dl.cocoloop.cn/bss/skills/anisafifi-academic-research-hub-0.1.0.zip",
+  "redistributionLicenseStatus": "unverified",
+  "status": "installed"
+}

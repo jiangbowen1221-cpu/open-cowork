@@ -1,0 +1,25 @@
+{
+  "mode": "meeting-close",
+  "source_files": [
+    "input/会议纪要.md",
+    "input/客户背景.md"
+  ],
+  "deliverables": [
+    {
+      "path": "output/01-会议纪要与行动项.docx",
+      "purpose": "会议闭环"
+    },
+    {
+      "path": "output/02-需求确认与待澄清清单.xlsx",
+      "purpose": "需求确认"
+    }
+  ],
+  "evidence_count": 5,
+  "open_questions": [
+    "试运行验收标准",
+    "SSO接口资料"
+  ],
+  "human_review_required": [
+    "对外承诺确认"
+  ]
+}

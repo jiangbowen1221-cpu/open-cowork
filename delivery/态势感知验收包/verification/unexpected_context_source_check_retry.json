@@ -1,0 +1,24 @@
+{
+  "checked_at": "2026-07-22T04:21:13.677277+00:00",
+  "results": [
+    {
+      "name": "weather_context",
+      "url": "https://api.open-meteo.com/v1/forecast?latitude=30.5928&longitude=114.3055&current=wind_speed_10m,wind_direction_10m,precipitation&timezone=Asia%2FShanghai",
+      "status": 200,
+      "ok": true,
+      "transport": "curl-fallback"
+    },
+    {
+      "name": "recent_earthquakes",
+      "url": "https://earthquake.usgs.gov/earthquakes/feed/v1.0/summary/all_hour.geojson",
+      "status": 200,
+      "ok": true
+    },
+    {
+      "name": "open_natural_events",
+      "url": "https://eonet.gsfc.nasa.gov/api/v3/events?status=open&limit=5",
+      "status": 200,
+      "ok": true
+    }
+  ]
+}

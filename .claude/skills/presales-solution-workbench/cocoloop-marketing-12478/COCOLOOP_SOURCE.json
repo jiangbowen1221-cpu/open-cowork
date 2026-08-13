@@ -1,0 +1,19 @@
+{
+  "id": "12478",
+  "directory": "cocoloop-marketing-e5b08fe7baa2e4b9a6-12478",
+  "category": "市场",
+  "categorySlug": "marketing",
+  "sourceTag": "marketing",
+  "sourceUrl": "https://hub.cocoloop.cn/skills/12478",
+  "title": "小红书",
+  "subtitle": "智能小红书内容运营助手",
+  "description": "通过本地安全护栏保护的小红书自动化工具，支持内容搜索调研与图文发布，所有数据均在本地处理，避免隐私外泄风险。",
+  "creator": "wscats",
+  "bssLevel": "S",
+  "sourceTrust": "",
+  "version": "",
+  "assetName": "wscats-xhs-cn-1.0.10.zip",
+  "downloadUrl": "https://dl.cocoloop.cn/bss/skills/wscats-xhs-cn-1.0.10.zip",
+  "redistributionLicenseStatus": "unverified",
+  "status": "installed"
+}

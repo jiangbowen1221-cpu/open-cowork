@@ -6,11 +6,13 @@ const statusPanel = readFileSync('src/renderer/components/RunStatusPanel.tsx', '
 const chatView = readFileSync('src/renderer/components/ChatView.tsx', 'utf8');
 const preload = readFileSync('src/preload/index.ts', 'utf8');
 
-describe('goal mode UI wiring', () => {
-  it('keeps ordinary chat as the default and offers an explicit long-goal mode', () => {
+describe('precision mode UI wiring', () => {
+  it('keeps ordinary chat as the default and offers an explicit precision mode', () => {
     expect(welcome).toContain("useState<'chat' | 'goal'>('chat')");
     expect(welcome).toContain('普通对话');
-    expect(welcome).toContain('长期目标');
+    expect(welcome).toContain('精准模式');
+    expect(welcome).toContain('开始精准任务');
+    expect(welcome).toContain('需要时同样会自动使用现有 Skills');
     expect(welcome).toContain('{ agentMode }');
   });
 

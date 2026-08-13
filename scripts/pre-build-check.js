@@ -48,6 +48,12 @@ function buildCheckList(platform, arch) {
       severity: 'fatal',
     },
     {
+      label: 'Web Search MCP server bundle',
+      relPath: '.bundle-resources/mcp/web-search-server.js',
+      type: 'file',
+      severity: 'fatal',
+    },
+    {
       label: 'Electron main process output (dist-electron/)',
       relPath: 'dist-electron',
       type: 'dir',

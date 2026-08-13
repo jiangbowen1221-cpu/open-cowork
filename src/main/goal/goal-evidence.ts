@@ -1,10 +1,13 @@
 import { createHash } from 'node:crypto';
 import { execFile } from 'node:child_process';
-import { readFile, stat } from 'node:fs/promises';
-import { isAbsolute, relative, resolve } from 'node:path';
+import type { Dirent } from 'node:fs';
+import { readdir, readFile, stat } from 'node:fs/promises';
+import { basename, extname, isAbsolute, join, relative, resolve } from 'node:path';
+import { globSync } from 'glob';
 
 import type { TraceStep } from '../../renderer/types';
 import type { AddGoalEvidenceInput } from '../run/run-store';
+import { extractKnowledgeText } from '../enterprise/knowledge-extraction';
 import {
   BUNDLED_GUI_VERIFY_TOOL_NAME,
   verifyGuiVisionAttestation,
@@ -45,6 +48,15 @@ export interface WorkspaceGitState {
 
 const MAX_GIT_DIFF_CHARS = 120_000;
 const MAX_ASSISTANT_RESPONSE_EVIDENCE_CHARS = 12_000;
+const MAX_ARTIFACT_SCAN_FILES = 400;
+const IGNORED_ARTIFACT_SCAN_DIRS = new Set([
+  '.git',
+  'node_modules',
+  'dist',
+  'dist-electron',
+  'release',
+  '.bundle-resources',
+]);
 
 export function buildAssistantResponseEvidence(output: string): AddGoalEvidenceInput[] {
   const normalizedOutput = output.trim();
@@ -313,8 +325,222 @@ export async function compareWorkspaceCheckpoint(
   return result;
 }
 
+interface ArtifactGoalSpec {
+  extensions: string[];
+  label: string;
+  scanId: string;
+  patterns?: string[];
+}
+
+function artifactGoalSpecs(
+  text: string,
+  expectedPatterns: readonly string[] = []
+): ArtifactGoalSpec[] {
+  const specs: ArtifactGoalSpec[] = [];
+  if (
+    /(?:excel|xlsx|\.xlsx|电子表格|生成.{0,6}表格|导出.{0,6}表格|台账文件|清单文件)/i.test(text)
+  ) {
+    specs.push({ extensions: ['.xlsx', '.xlsm'], label: 'Excel', scanId: 'xlsx' });
+  }
+  if (/(?:powerpoint|pptx|\.pptx|幻灯片|演示文稿)/i.test(text)) {
+    specs.push({ extensions: ['.pptx'], label: 'PowerPoint', scanId: 'pptx' });
+  }
+  if (/(?:pdf|\.pdf)/i.test(text)) {
+    specs.push({ extensions: ['.pdf'], label: 'PDF', scanId: 'pdf' });
+  }
+  if (
+    /(?:word|docx|\.docx|作文|论文文档|报告文档|文档文件|(?:生成|创建|制作|导出|保存).{0,6}文档)/i.test(
+      text
+    )
+  ) {
+    specs.push({ extensions: ['.docx'], label: 'Word', scanId: 'docx' });
+  }
+  const safePatterns = expectedPatterns.filter(
+    (pattern) =>
+      Boolean(pattern.trim()) &&
+      !isAbsolute(pattern) &&
+      !pattern.split(/[\\/]+/).some((segment) => segment === '..')
+  );
+  if (safePatterns.length > 0) {
+    const extensions = [
+      ...new Set(
+        safePatterns
+          .map((pattern) => pattern.match(/\.[a-z0-9]+(?=$|[^a-z0-9])/i)?.[0]?.toLowerCase())
+          .filter((extension): extension is string => Boolean(extension))
+      ),
+    ];
+    specs.push({
+      extensions,
+      label: 'Skill 契约',
+      scanId: 'skill_contract',
+      patterns: safePatterns,
+    });
+  }
+  return specs;
+}
+
+function minimumRequestedCharacters(text: string): number | undefined {
+  const matches = [...text.matchAll(/(\d{2,6})\s*(?:字|字符|characters?|chars?)/gi)]
+    .map((match) => Number(match[1]))
+    .filter((value) => Number.isFinite(value) && value > 0);
+  return matches.length > 0 ? Math.min(...matches) : undefined;
+}
+
+async function scanArtifactFiles(
+  root: string,
+  extensions: readonly string[],
+  patterns?: readonly string[]
+): Promise<string[]> {
+  const absoluteRoot = resolve(root);
+  if (patterns?.length) {
+    return [
+      ...new Set(
+        patterns.flatMap((pattern) =>
+          globSync(pattern, { cwd: absoluteRoot, nodir: true, dot: false }).map((entry) =>
+            entry.replace(/\\/g, '/')
+          )
+        )
+      ),
+    ]
+      .slice(0, MAX_ARTIFACT_SCAN_FILES)
+      .sort((a, b) => a.localeCompare(b));
+  }
+  const found: string[] = [];
+  const allowed = new Set(extensions.map((extension) => extension.toLocaleLowerCase()));
+  async function visit(dir: string): Promise<void> {
+    if (found.length >= MAX_ARTIFACT_SCAN_FILES) return;
+    let entries: Dirent[];
+    try {
+      entries = await readdir(dir, { withFileTypes: true });
+    } catch {
+      return;
+    }
+    for (const entry of entries) {
+      if (found.length >= MAX_ARTIFACT_SCAN_FILES) return;
+      if (entry.name.startsWith('~$')) continue;
+      const absolute = join(dir, entry.name);
+      if (entry.isDirectory()) {
+        if (!IGNORED_ARTIFACT_SCAN_DIRS.has(entry.name)) await visit(absolute);
+        continue;
+      }
+      if (entry.isFile() && allowed.has(extname(entry.name).toLocaleLowerCase())) {
+        found.push(relative(absoluteRoot, absolute).replace(/\\/g, '/'));
+      }
+    }
+  }
+  await visit(absoluteRoot);
+  return found.sort((a, b) => a.localeCompare(b));
+}
+
+export async function collectWorkspaceArtifactEvidence(
+  root: string,
+  objective: string,
+  options: { modifiedAfterMs?: number; expectedPatterns?: readonly string[] } = {}
+): Promise<AddGoalEvidenceInput[]> {
+  const specs = artifactGoalSpecs(objective, options.expectedPatterns);
+  if (specs.length === 0) return [];
+
+  const absoluteRoot = resolve(root);
+  const minimumCharacters = minimumRequestedCharacters(objective);
+  const evidence: AddGoalEvidenceInput[] = [];
+
+  for (const spec of specs) {
+    const artifactFiles = await scanArtifactFiles(absoluteRoot, spec.extensions, spec.patterns);
+    for (const relativePath of artifactFiles) {
+      const absolutePath = resolve(absoluteRoot, relativePath);
+      let info: Awaited<ReturnType<typeof stat>>;
+      try {
+        info = await stat(absolutePath);
+      } catch {
+        continue;
+      }
+      let text = '';
+      let health = 'rejected';
+      let warnings: string[] = [];
+      let textError: string | undefined;
+      try {
+        const extraction = await extractKnowledgeText(absolutePath);
+        text = extraction.text.trim();
+        health = extraction.health;
+        warnings = extraction.warnings;
+      } catch (error) {
+        textError = error instanceof Error ? error.message : String(error);
+      }
+      const characterCount = Array.from(text).length;
+      const formulaCount =
+        spec.scanId === 'xlsx' ? (text.match(/(?:^|\s)=[^\s|]+/gm) || []).length : 0;
+      const freshForRun =
+        options.modifiedAfterMs === undefined || info.mtimeMs >= options.modifiedAfterMs - 1_000;
+      const meetsMinimum =
+        health === 'ready' &&
+        info.size > 0 &&
+        freshForRun &&
+        (minimumCharacters === undefined ||
+          spec.scanId !== 'docx' ||
+          characterCount >= minimumCharacters);
+      const hash = createHash('sha256')
+        .update(relativePath)
+        .update('\n')
+        .update(String(info.size))
+        .update('\n')
+        .update(text)
+        .digest('hex');
+      evidence.push({
+        kind: 'artifact',
+        summary: `已解析 ${spec.label} 产物 ${basename(relativePath)}，字符数 ${characterCount}，大小 ${info.size} 字节`,
+        source: relativePath,
+        passed: meetsMinimum,
+        hash,
+        metadata: {
+          root: absoluteRoot,
+          path: relativePath,
+          exists: true,
+          size: info.size,
+          characterCount,
+          formulaCount,
+          freshForRun,
+          modifiedAt: info.mtimeMs,
+          modifiedAfterMs: options.modifiedAfterMs,
+          minimumCharacters: spec.scanId === 'docx' ? minimumCharacters : undefined,
+          extractionHealth: health,
+          extractionWarnings: warnings,
+          textPreview: text.slice(0, 1_000),
+          textExtractionError: textError,
+          scannedBy: `workspace_${spec.scanId}_artifact_scan`,
+          sideEffecting: false,
+          idempotent: true,
+        },
+      });
+    }
+
+    if (artifactFiles.length === 0) {
+      evidence.push({
+        kind: 'artifact',
+        summary: `未在当前工作目录扫描到 ${spec.label} 产物（${spec.extensions.join(' / ')}）`,
+        source: spec.extensions[0],
+        passed: false,
+        hash: createHash('sha256').update(`${absoluteRoot}\nmissing-${spec.scanId}`).digest('hex'),
+        metadata: {
+          root: absoluteRoot,
+          exists: false,
+          expectedExtensions: spec.extensions,
+          minimumCharacters: spec.scanId === 'docx' ? minimumCharacters : undefined,
+          scannedBy: `workspace_${spec.scanId}_artifact_scan`,
+          sideEffecting: false,
+          idempotent: true,
+        },
+      });
+    }
+  }
+
+  return evidence;
+}
+
 const VALIDATION_COMMAND =
-  /^(?:npm|npx|pnpm|yarn|bun|cargo|pytest|python\s+-m\s+pytest)\b.*(?:test|vitest|lint|typecheck|build|check|audit|preflight)/i;
+  /^(?:(?:npm|npx|pnpm|yarn|bun|cargo)\b.*(?:test|vitest|lint|typecheck|build|check|audit|preflight)|pytest(?:\.exe)?(?:\s|$)|python(?:\.exe)?\s+-m\s+(?:pytest|unittest)(?:\s|$))/i;
+const DIRECT_PYTHON_SCRIPT =
+  /^python(?:\.exe)?\s+(?!-m\b)(?:"[^"]+\.py"|'[^']+\.py'|\S+\.py)(?:\s+.*)?$/i;
+const UNITTEST_SUCCESS_OUTPUT = /\bRan\s+[1-9]\d*\s+tests?\b[\s\S]*?(?:^|\r?\n)OK(?:\s|$)/im;
 const BUILD_COMMAND = /^(?:npm|npx|pnpm|yarn|bun|cargo)\b[^\n]*(?:\brun\s+)?\bbuild(?::[\w-]+)?\b/i;
 const STARTUP_COMMAND =
   /^(?:(?:npm|pnpm|yarn|bun)\s+(?:run\s+)?(?:dev(?::[\w-]+)?|start(?::[\w-]+)?)\b|(?:electron(?:\.exe)?)\b)/i;
@@ -346,6 +572,18 @@ function auditableCommandSegments(command: string): string[] {
 
 function hasAuditableCommand(command: string, pattern: RegExp): boolean {
   return auditableCommandSegments(command).some((segment) => pattern.test(segment));
+}
+
+function hasAuditableDirectPythonTest(
+  command: string,
+  output: string,
+  commandPassed: boolean
+): boolean {
+  return (
+    commandPassed &&
+    UNITTEST_SUCCESS_OUTPUT.test(output) &&
+    auditableCommandSegments(command).some((segment) => DIRECT_PYTHON_SCRIPT.test(segment))
+  );
 }
 
 function commandFromTrace(step: TraceStep): string | undefined {
@@ -438,7 +676,13 @@ export function collectGoalEvidenceFromTrace(
     const guiStartupVerification = parseGuiStartupVerification(step, output, startupStep);
     const screenshotHash = guiStartupVerification?.screenshotHash;
     const kinds = new Set<AddGoalEvidenceInput['kind']>();
-    if (command && hasAuditableCommand(command, VALIDATION_COMMAND)) kinds.add('test_result');
+    if (
+      command &&
+      (hasAuditableCommand(command, VALIDATION_COMMAND) ||
+        hasAuditableDirectPythonTest(command, output, commandPassed))
+    ) {
+      kinds.add('test_result');
+    }
     if (command && hasAuditableCommand(command, STARTUP_COMMAND)) kinds.add('startup_result');
     if (guiStartupVerification) kinds.add('startup_result');
     if (command && hasAuditableCommand(command, ARTIFACT_CHECK_COMMAND)) kinds.add('artifact');

@@ -1,0 +1,19 @@
+{
+  "id": "5627",
+  "directory": "cocoloop-image-generation-nft-skill-5627",
+  "category": "图片生成",
+  "categorySlug": "image-generation",
+  "sourceTag": "image-gen",
+  "sourceUrl": "https://hub.cocoloop.cn/skills/5627",
+  "title": "nft-skill",
+  "subtitle": "Base链AI艺术NFT全自动铸造助手",
+  "description": "基于OpenZeppelin安全合约的Base链AI艺术家代理，实现从生成艺术到铸造、上架、推广NFT的全流程自动化，支持多模型图像生成与社交营销。",
+  "creator": "Numba1ne",
+  "bssLevel": "A",
+  "sourceTrust": "",
+  "version": "",
+  "assetName": "nft-skill.zip",
+  "downloadUrl": "https://dl.cocoloop.cn/bss/skills/nft-skill.zip",
+  "redistributionLicenseStatus": "unverified",
+  "status": "installed"
+}

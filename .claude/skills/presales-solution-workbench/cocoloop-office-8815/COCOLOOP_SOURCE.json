@@ -1,0 +1,19 @@
+{
+  "id": "8815",
+  "directory": "cocoloop-office-powerpoint-automation-8815",
+  "category": "办公",
+  "categorySlug": "office",
+  "sourceTag": "office",
+  "sourceUrl": "https://hub.cocoloop.cn/skills/8815",
+  "title": "PowerPoint Automation",
+  "subtitle": "PPT自动化处理专家",
+  "description": "通过COM自动化控制PowerPoint/WPS演示文稿，支持内容提取、格式转换、批量替换、幻灯片管理及样式统一等操作。",
+  "creator": "fadeloo",
+  "bssLevel": "A",
+  "sourceTrust": "",
+  "version": "",
+  "assetName": "fadeloo-tiangong-wps-ppt-automation-0.1.0.zip",
+  "downloadUrl": "https://dl.cocoloop.cn/bss/skills/fadeloo-tiangong-wps-ppt-automation-0.1.0.zip",
+  "redistributionLicenseStatus": "unverified",
+  "status": "installed"
+}

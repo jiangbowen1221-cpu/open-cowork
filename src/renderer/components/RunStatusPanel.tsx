@@ -144,7 +144,7 @@ export function RunStatusPanel({
         <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
           <span className="flex min-w-0 items-center gap-2 font-medium text-text-primary">
             <StatusIcon className="h-4 w-4 shrink-0 text-accent" />
-            <span className="truncate">长期目标 · {goal.name}</span>
+            <span className="truncate">精准模式 · {goal.name}</span>
           </span>
           <span className="rounded-full bg-background px-2 py-0.5 text-xs text-text-secondary">
             {goalStatusLabels[goal.status]}

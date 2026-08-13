@@ -1,0 +1,19 @@
+{
+  "id": "8620",
+  "directory": "cocoloop-research-b-bilibili-8620",
+  "category": "教育科研",
+  "categorySlug": "research",
+  "sourceTag": "education-research",
+  "sourceUrl": "https://hub.cocoloop.cn/skills/8620",
+  "title": "B站 (bilibili) 热门视频监控",
+  "subtitle": "B站热门视频日报生成器",
+  "description": "自动获取B站热门视频并基于字幕生成AI总结与点评，通过邮件发送日报，由港中文计算社会科学博士开发，用于信息聚合与内容追踪。",
+  "creator": "jacobzwj",
+  "bssLevel": "A",
+  "sourceTrust": "",
+  "version": "",
+  "assetName": "jacobzwj-bilibili-hot-monitor-1.0.21.zip",
+  "downloadUrl": "https://dl.cocoloop.cn/bss/skills/jacobzwj-bilibili-hot-monitor-1.0.21.zip",
+  "redistributionLicenseStatus": "unverified",
+  "status": "installed"
+}

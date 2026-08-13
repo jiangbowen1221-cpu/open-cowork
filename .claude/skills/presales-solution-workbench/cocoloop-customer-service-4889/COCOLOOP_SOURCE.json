@@ -1,0 +1,19 @@
+{
+  "id": "4889",
+  "directory": "cocoloop-customer-service-clawdbot-for-vcs-4889",
+  "category": "客服",
+  "categorySlug": "customer-service",
+  "sourceTag": "customer-support",
+  "sourceUrl": "https://hub.cocoloop.cn/skills/4889",
+  "title": "clawdbot-for-vcs",
+  "subtitle": "VC合伙人智能投资工作流管家",
+  "description": "来自 Village Global 投资合伙人的专业 VC 自动化方案，通过邮件四分法分类、Affinity CRM 自动同步与智能备忘录生成，帮助投资人每日高效处理 50+ 封创始人邮件，专注高价值投资决策。",
+  "creator": "lindsay-pettingill",
+  "bssLevel": "A",
+  "sourceTrust": "",
+  "version": "",
+  "assetName": "clawdbot-for-vcs.zip",
+  "downloadUrl": "https://dl.cocoloop.cn/bss/skills/clawdbot-for-vcs.zip",
+  "redistributionLicenseStatus": "unverified",
+  "status": "installed"
+}

@@ -1,0 +1,19 @@
+{
+  "id": "10229",
+  "directory": "cocoloop-api-pipedrive-10229",
+  "category": "API",
+  "categorySlug": "api",
+  "sourceTag": "api",
+  "sourceUrl": "https://hub.cocoloop.cn/skills/10229",
+  "title": "Pipedrive",
+  "subtitle": "Pipedrive CRM 智能集成",
+  "description": "依托 Maton.ai 平台实现 Pipedrive CRM 的 OAuth 代管连接，一站式管理交易、联系人、组织及活动流水线，安全又高效。",
+  "creator": "byungkyu",
+  "bssLevel": "S",
+  "sourceTrust": "",
+  "version": "",
+  "assetName": "byungkyu-pipedrive-api-1.0.4.zip",
+  "downloadUrl": "https://dl.cocoloop.cn/bss/skills/byungkyu-pipedrive-api-1.0.4.zip",
+  "redistributionLicenseStatus": "unverified",
+  "status": "installed"
+}

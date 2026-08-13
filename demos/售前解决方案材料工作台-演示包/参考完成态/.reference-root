@@ -1,0 +1,1 @@
+This marker makes the reset script locate the reference-only folder without relying on Chinese source-code encoding.

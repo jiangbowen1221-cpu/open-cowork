@@ -1,0 +1,19 @@
+{
+  "id": "15298",
+  "directory": "cocoloop-finance-quickbooks-15298",
+  "category": "财务",
+  "categorySlug": "finance",
+  "sourceTag": "finance-accounting",
+  "sourceUrl": "https://hub.cocoloop.cn/skills/15298",
+  "title": "QuickBooks",
+  "subtitle": "智能财务管理与会计自动化",
+  "description": "依托Maton平台和QuickBooks API，提供安全的OAuth托管连接，可直接在对话中管理客户、发票、支付及财报，提升财务效率。",
+  "creator": "byungkyu",
+  "bssLevel": "A",
+  "sourceTrust": "",
+  "version": "",
+  "assetName": "byungkyu-quickbooks-1.0.6.zip",
+  "downloadUrl": "https://dl.cocoloop.cn/bss/skills/byungkyu-quickbooks-1.0.6.zip",
+  "redistributionLicenseStatus": "unverified",
+  "status": "installed"
+}

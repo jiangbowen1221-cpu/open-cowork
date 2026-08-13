@@ -1,0 +1,28 @@
+{
+  "documents": [
+    {
+      "name": "示例作战文书",
+      "text": "计划在某城市区域执行持续监视任务，重点关注目标A周边活动。作战区域为示例区，预计高度200至1000米。"
+    }
+  ],
+  "intelligence": [
+    {
+      "text": "目标A为不明属性设施目标，威胁等级中，位置坐标未提供。"
+    }
+  ],
+  "equipment_pool": [
+    {
+      "equipment_id": "demo-uav-001",
+      "equipment_name": "M350-002",
+      "equipment_code": "M350-002",
+      "equipment_type": "空中装备",
+      "max_payload_kg": 2.7,
+      "max_speed_kmh": 83,
+      "range_km": 15,
+      "combat_radius_km": 8,
+      "endurance_min": 55,
+      "payloads": ["POD-LIGHT"]
+    }
+  ],
+  "human_notes": ["先生成结构化草案，不发送外部系统。"]
+}

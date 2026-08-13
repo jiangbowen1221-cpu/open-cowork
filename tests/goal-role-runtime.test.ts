@@ -66,6 +66,39 @@ describe('goal role runtime', () => {
     expect(runOneShot.mock.calls[1][0]).toContain('diff --git a/src/a.ts b/src/a.ts');
   });
 
+  it('polishes the final overview in one bounded read-only call', async () => {
+    const runOneShot = vi.fn().mockResolvedValue({
+      text: '任务已完成，关键产物与验收结果已确认。',
+      hasThinking: false,
+      durationMs: 1,
+    });
+    const runtime = createGoalRoleRuntime({
+      getConfig: () => ({ model: 'test-model' }) as AppConfig,
+      runOneShot,
+    });
+
+    await expect(runtime.summarizer(finalReportFacts())).resolves.toContain('关键产物');
+    expect(runOneShot).toHaveBeenCalledTimes(1);
+    expect(runOneShot.mock.calls[0][0]).toContain('已核实事实');
+    expect(runOneShot.mock.calls[0][1]).toContain('不得添加任何新事实');
+    expect(runOneShot.mock.calls[0][3]).toMatchObject({ temperature: 0.1, maxTokens: 320 });
+  });
+
+  it('rejects an unusable final overview without retrying the model', async () => {
+    const runOneShot = vi.fn().mockResolvedValue({
+      text: '- 已生成 C:\\invented\\report.docx',
+      hasThinking: false,
+      durationMs: 1,
+    });
+    const runtime = createGoalRoleRuntime({
+      getConfig: () => ({ model: 'test-model' }) as AppConfig,
+      runOneShot,
+    });
+
+    await expect(runtime.summarizer(finalReportFacts())).rejects.toThrow('unusable content');
+    expect(runOneShot).toHaveBeenCalledTimes(1);
+  });
+
   it('retries one malformed structured response with an explicit correction request', async () => {
     const runOneShot = vi
       .fn()
@@ -88,7 +121,7 @@ describe('goal role runtime', () => {
     expect(runOneShot.mock.calls[1][0]).toContain('严格 JSON');
   });
 
-  it('retries a structurally valid plan that fails auditable-evidence validation', async () => {
+  it('returns a structurally valid plan for environment-aware preflight in the orchestrator', async () => {
     const unauditablePlan = {
       ...plan(),
       criteria: [
@@ -100,18 +133,11 @@ describe('goal role runtime', () => {
         },
       ],
     };
-    const runOneShot = vi
-      .fn()
-      .mockResolvedValueOnce({
-        text: JSON.stringify(unauditablePlan),
-        hasThinking: false,
-        durationMs: 1,
-      })
-      .mockResolvedValueOnce({
-        text: JSON.stringify(plan()),
-        hasThinking: false,
-        durationMs: 1,
-      });
+    const runOneShot = vi.fn().mockResolvedValueOnce({
+      text: JSON.stringify(unauditablePlan),
+      hasThinking: false,
+      durationMs: 1,
+    });
     const runtime = createGoalRoleRuntime({
       getConfig: () => ({ model: 'test-model' }) as AppConfig,
       runOneShot,
@@ -119,9 +145,8 @@ describe('goal role runtime', () => {
 
     await expect(
       runtime.planner({ objective: '质量改进任务', goal: {} as never })
-    ).resolves.toMatchObject({ title: '计划' });
-    expect(runOneShot).toHaveBeenCalledTimes(2);
-    expect(runOneShot.mock.calls[1][0]).toContain('must name an auditable evidence type');
+    ).resolves.toMatchObject({ criteria: [expect.objectContaining({ id: 'criterion-1' })] });
+    expect(runOneShot).toHaveBeenCalledTimes(1);
   });
 
   it('does not retry provider failures as if they were formatting failures', async () => {
@@ -188,5 +213,25 @@ function plan() {
       },
     ],
     deviations: [],
+  };
+}
+
+function finalReportFacts() {
+  return {
+    goalId: 'goal-1',
+    objective: '生成客户报告',
+    status: 'completed' as const,
+    statusLabel: '验收通过',
+    overviewFallback: '任务已完成。',
+    artifacts: ['report.docx'],
+    artifactsOmitted: 0,
+    verification: ['Word 产物可解析'],
+    verificationOmitted: 0,
+    remainingIssues: [],
+    remainingIssuesOmitted: 0,
+    nextAction: '可直接使用。',
+    requiredCriteriaCount: 1,
+    workerRounds: 1,
+    verifierRounds: 1,
   };
 }

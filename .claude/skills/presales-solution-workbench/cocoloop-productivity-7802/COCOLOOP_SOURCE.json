@@ -1,0 +1,19 @@
+{
+  "id": "7802",
+  "directory": "cocoloop-productivity-caldav-calendar-7802",
+  "category": "效率",
+  "categorySlug": "productivity",
+  "sourceTag": "productivity",
+  "sourceUrl": "https://hub.cocoloop.cn/skills/7802",
+  "title": "Caldav Calendar",
+  "subtitle": "命令行日历同步与极速查询",
+  "description": "基于 vdirsyncer + khal 的 Linux 纯命令行日历管理方案，支持 iCloud/Google/Fastmail/Nextcloud 同步，零界面、全键盘操作。",
+  "creator": "asleep123",
+  "bssLevel": "A",
+  "sourceTrust": "",
+  "version": "",
+  "assetName": "asleep123-caldav-calendar-1.0.1.zip",
+  "downloadUrl": "https://dl.cocoloop.cn/bss/skills/asleep123-caldav-calendar-1.0.1.zip",
+  "redistributionLicenseStatus": "unverified",
+  "status": "installed"
+}

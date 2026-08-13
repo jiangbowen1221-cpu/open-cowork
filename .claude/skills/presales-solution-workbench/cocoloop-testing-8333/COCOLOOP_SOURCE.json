@@ -1,0 +1,19 @@
+{
+  "id": "8333",
+  "directory": "cocoloop-testing-agentic-coding-8333",
+  "category": "测试",
+  "categorySlug": "testing",
+  "sourceTag": "testing",
+  "sourceUrl": "https://hub.cocoloop.cn/skills/8333",
+  "title": "Agentic Coding",
+  "subtitle": "契约驱动，交付可审查的生产代码",
+  "description": "通过 PACT 协议实现契约优先的 AI 辅助编码，确保每次交付附带可验证证据与清晰交接文档，适合生产级代码审查场景。",
+  "creator": "ivangdavila",
+  "bssLevel": "S+",
+  "sourceTrust": "",
+  "version": "",
+  "assetName": "ivangdavila-agentic-coding-1.0.0.zip",
+  "downloadUrl": "https://dl.cocoloop.cn/bss/skills/ivangdavila-agentic-coding-1.0.0.zip",
+  "redistributionLicenseStatus": "unverified",
+  "status": "installed"
+}

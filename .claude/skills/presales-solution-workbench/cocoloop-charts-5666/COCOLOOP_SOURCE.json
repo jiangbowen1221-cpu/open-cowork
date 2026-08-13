@@ -1,0 +1,19 @@
+{
+  "id": "5666",
+  "directory": "cocoloop-charts-competitor-teardown-5666",
+  "category": "图表",
+  "categorySlug": "charts",
+  "sourceTag": "chart",
+  "sourceUrl": "https://hub.cocoloop.cn/skills/5666",
+  "title": "competitor-teardown",
+  "subtitle": "专业级竞品拆解与市场情报分析",
+  "description": "结构化竞品分析框架，提供7层拆解法与自动化工具，集成 inference.sh 生态，助力快速生成市场洞察。",
+  "creator": "okaris",
+  "bssLevel": "S",
+  "sourceTrust": "",
+  "version": "",
+  "assetName": "competitor-teardown.zip",
+  "downloadUrl": "https://dl.cocoloop.cn/bss/skills/competitor-teardown.zip",
+  "redistributionLicenseStatus": "unverified",
+  "status": "installed"
+}

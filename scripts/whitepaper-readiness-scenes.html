@@ -1,0 +1,472 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>阿拉丁智能系统 - 战备值班场景成果预览</title>
+    <style>
+      * { box-sizing: border-box; }
+      html, body { margin: 0; width: 1400px; height: 820px; overflow: hidden; }
+      body {
+        font-family: "Microsoft YaHei", "PingFang SC", sans-serif;
+        color: #182238;
+        background: #f2f0eb;
+      }
+      .sheet {
+        width: 1400px;
+        height: 820px;
+        padding: 28px 34px 24px;
+        background:
+          radial-gradient(circle at 91% 4%, rgba(231,122,87,.12), transparent 20%),
+          linear-gradient(180deg, #faf9f6 0%, #f2f0eb 100%);
+      }
+      .topbar {
+        height: 58px;
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        border-bottom: 1px solid #dadfe7;
+        padding-bottom: 14px;
+      }
+      .brand { display: flex; align-items: center; gap: 12px; }
+      .mark {
+        width: 42px; height: 42px; border-radius: 12px;
+        display: grid; place-items: center;
+        color: #fff; font-weight: 800; font-size: 24px;
+        background: #14213d; position: relative;
+      }
+      .mark::after { content: "✦"; color: #f08b5e; }
+      .brand-cn { font-weight: 800; font-size: 20px; letter-spacing: .5px; }
+      .brand-en { color: #7c8491; font-size: 11px; letter-spacing: 2px; margin-top: 2px; }
+      .sample {
+        padding: 8px 13px; border: 1px solid #e9c3b3; border-radius: 999px;
+        color: #c45f38; background: #fff5ef; font-size: 13px; font-weight: 700;
+      }
+      .heading { margin-top: 22px; }
+      .kicker { color: #d96f48; font-size: 14px; font-weight: 800; letter-spacing: 1.5px; }
+      h1 { margin: 7px 0 6px; font-size: 39px; line-height: 1.18; letter-spacing: -1px; }
+      .subtitle { color: #67707e; font-size: 16px; }
+      .metrics { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; margin-top: 18px; }
+      .metric {
+        background: rgba(255,255,255,.86); border: 1px solid #e1e4e9; border-radius: 12px;
+        padding: 13px 16px 12px; box-shadow: 0 8px 24px rgba(23,34,57,.04);
+      }
+      .metric strong { display: block; font-size: 28px; color: #14213d; }
+      .metric span { color: #747c88; font-size: 13px; }
+      .main { display: grid; grid-template-columns: 1.72fr 1fr; gap: 14px; margin-top: 14px; height: 285px; }
+      .panel {
+        background: rgba(255,255,255,.9); border: 1px solid #dfe3e8; border-radius: 14px;
+        padding: 16px 18px; box-shadow: 0 10px 30px rgba(23,34,57,.045);
+      }
+      .panel-title { display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px; }
+      .panel-title strong { font-size: 16px; }
+      .quality { font-size: 12px; color: #31825f; background: #eaf7f1; padding: 5px 9px; border-radius: 999px; }
+      .chart { height: 180px; display: flex; align-items: end; gap: 24px; padding: 12px 15px 0; border-bottom: 1px solid #dce1e8; }
+      .bar-wrap { flex: 1; height: 100%; display: flex; flex-direction: column; align-items: center; justify-content: end; gap: 7px; }
+      .bar { width: 72%; min-width: 54px; border-radius: 7px 7px 0 0; background: #688bd6; position: relative; }
+      .bar.orange { background: #e59364; }
+      .bar.navy { background: #1d2d50; }
+      .bar.green { background: #53a67f; }
+      .bar b { position: absolute; top: -24px; width: 100%; text-align: center; color: #26334a; font-size: 14px; }
+      .bar-wrap span { height: 31px; color: #626b79; font-size: 12px; text-align: center; }
+      .focus-list { display: grid; gap: 8px; }
+      .focus {
+        border: 1px solid #e2e5ea; border-radius: 10px; padding: 10px 12px;
+        display: grid; grid-template-columns: 32px 1fr auto; align-items: center; gap: 10px;
+        background: #fbfbfa;
+      }
+      .num { color: #fff; background: #1d2d50; border-radius: 7px; width: 28px; height: 28px; display: grid; place-items: center; font-size: 12px; font-weight: 800; }
+      .focus strong { font-size: 14px; }
+      .focus small { display: block; color: #7a828f; margin-top: 2px; }
+      .tag { font-size: 11px; border-radius: 999px; padding: 5px 8px; color: #bd5e3d; background: #fff0e9; white-space: nowrap; }
+      .deliveries { margin-top: 14px; background: rgba(255,255,255,.88); border: 1px solid #dfe3e8; border-radius: 14px; padding: 13px 16px; }
+      .deliveries-title { color: #d96f48; font-size: 13px; font-weight: 800; margin-bottom: 9px; }
+      .delivery-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; }
+      .delivery { padding: 9px 12px; border-left: 3px solid #e77a57; background: #faf7f3; }
+      .delivery strong { display: block; font-size: 14px; }
+      .delivery span { color: #747c88; font-size: 12px; }
+      .footer { display: flex; justify-content: space-between; margin-top: 12px; color: #838b96; font-size: 11px; letter-spacing: .4px; }
+      .heading.compact { margin-top: 14px; }
+      .heading.compact h1 { font-size: 31px; margin: 4px 0; }
+      .heading.compact .subtitle { font-size: 14px; }
+      .custom-layout { display: none; margin-top: 14px; height: 500px; }
+      .custom-layout * { box-sizing: border-box; }
+      .box { background: rgba(255,255,255,.93); border: 1px solid #dfe3e8; border-radius: 13px; box-shadow: 0 8px 24px rgba(23,34,57,.045); }
+      .box-head { min-height: 42px; padding: 10px 13px; border-bottom: 1px solid #e6e8ec; display: flex; align-items: center; justify-content: space-between; font-size: 14px; font-weight: 800; }
+      .box-head em { font-style: normal; font-size: 11px; padding: 4px 8px; border-radius: 999px; color: #31825f; background: #eaf7f1; }
+      .box-body { padding: 11px 13px; }
+      .chip { display: inline-flex; align-items: center; gap: 5px; padding: 5px 8px; border-radius: 999px; font-size: 11px; color: #516075; background: #eef2f7; }
+      .chip.ok { color: #277254; background: #e8f6ef; }
+      .chip.warn { color: #b85c36; background: #fff0e8; }
+      .file-row, .log-row { display: grid; align-items: center; gap: 9px; padding: 8px 0; border-bottom: 1px solid #eceef1; font-size: 12px; }
+      .file-row:last-child, .log-row:last-child { border-bottom: 0; }
+      .file-icon { width: 29px; height: 29px; border-radius: 7px; display: grid; place-items: center; color: #fff; background: #688bd6; font-size: 10px; font-weight: 800; }
+      .file-row strong, .log-row strong { font-size: 12px; }
+      .file-row small, .log-row small { color: #7b8492; }
+      .arrow { display: grid; place-items: center; color: #d96f48; font-size: 24px; font-weight: 800; }
+      .deliver-card { padding: 10px 11px; border-left: 3px solid #e77a57; background: #faf7f3; border-radius: 7px; }
+      .deliver-card strong { display: block; font-size: 12px; }
+      .deliver-card small { color: #737d8b; font-size: 10px; }
+      .status-dot { width: 8px; height: 8px; border-radius: 50%; background: #53a67f; display: inline-block; }
+      .progress { height: 6px; background: #e8ebef; border-radius: 5px; overflow: hidden; }
+      .progress i { display:block; height:100%; border-radius:5px; background:#688bd6; }
+
+      /* 早交班：材料流转工作台 */
+      .morning-layout { display:grid; grid-template-columns: 1fr 34px 1.15fr 34px 1fr; gap:10px; height:100%; }
+      .morning-layout .file-row { grid-template-columns:29px 1fr auto; }
+      .phase { padding: 10px; border-left: 3px solid #688bd6; background:#f7f9fc; border-radius:7px; margin-bottom:8px; }
+      .phase b { font-size:12px; display:flex; justify-content:space-between; }
+      .phase small { color:#78818e; }
+      .doc-preview { background:#fff; border:1px solid #e1e4e8; padding:12px; border-radius:8px; height:216px; }
+      .doc-line { height:7px; background:#e8ebef; border-radius:4px; margin:8px 0; }
+      .doc-line.hot { background:#f1b79d; }
+
+      /* 晚汇报：当日任务看板 */
+      .evening-layout { display:grid; grid-template-columns: 1.6fr .86fr; gap:13px; height:100%; }
+      .kanban { display:grid; grid-template-columns:repeat(3,1fr); gap:9px; padding:11px; }
+      .kan-col { background:#f5f7fa; border-radius:9px; padding:9px; }
+      .kan-col h3 { margin:0 0 8px; font-size:12px; display:flex; justify-content:space-between; }
+      .task-card { background:#fff; border:1px solid #e1e5ea; border-radius:7px; padding:8px; margin-bottom:7px; font-size:11px; }
+      .task-card b { display:block; margin-bottom:5px; }
+      .task-card span { color:#76808e; }
+      .evening-side { display:grid; grid-template-rows:1fr 1fr; gap:11px; }
+
+      /* 预警核验：证据矩阵 */
+      .alert-layout { display:grid; grid-template-columns:.82fr 1.55fr .8fr; gap:12px; height:100%; }
+      .signal { padding:9px; border:1px solid #e2e5ea; border-radius:8px; margin-bottom:8px; background:#fbfbfa; }
+      .signal b { font-size:12px; display:flex; justify-content:space-between; }
+      .signal small { color:#7a8390; }
+      .matrix { width:100%; border-collapse:collapse; font-size:11px; }
+      .matrix th,.matrix td { padding:9px 6px; border-bottom:1px solid #e7e9ed; text-align:center; }
+      .matrix th:first-child,.matrix td:first-child { text-align:left; }
+      .evidence { width:17px; height:17px; display:inline-grid; place-items:center; border-radius:50%; color:#fff; background:#53a67f; font-size:10px; }
+      .evidence.pending { background:#e59364; }
+      .verdict { padding:11px; border-radius:9px; margin-bottom:9px; background:#edf7f2; }
+      .verdict.warn { background:#fff0e8; }
+
+      /* 席位管理：席位图 */
+      .seats-layout { display:grid; grid-template-columns:1.45fr .75fr; gap:13px; height:100%; }
+      .seat-map { display:grid; grid-template-columns:repeat(3,1fr); gap:10px; padding:13px; }
+      .seat { min-height:117px; border:1px solid #dee3e8; border-radius:11px; padding:10px; background:#f9fafb; }
+      .seat b { display:flex; justify-content:space-between; font-size:13px; }
+      .seat-person { margin:12px 0 8px; font-size:20px; font-weight:800; color:#1d2d50; }
+      .seat small { color:#75808d; }
+      .seat.alert { border-color:#e9a98c; background:#fff7f2; }
+      .replacement-step { display:grid; grid-template-columns:28px 1fr; gap:8px; margin-bottom:10px; }
+      .replacement-step i { width:27px;height:27px;border-radius:7px;background:#1d2d50;color:#fff;display:grid;place-items:center;font-style:normal;font-size:11px; }
+
+      /* 资源核查：状态总表与可用能力 */
+      .resources-layout { display:grid; grid-template-columns:1.42fr .72fr; gap:13px; height:100%; }
+      .resource-table { width:100%; border-collapse:collapse; font-size:11px; }
+      .resource-table th,.resource-table td { padding:10px 8px; border-bottom:1px solid #e6e9ed; text-align:left; }
+      .resource-table th { color:#697483; background:#f5f7fa; }
+      .capacity { display:grid; grid-template-columns:1fr 1fr; gap:9px; }
+      .cap { padding:12px; border-radius:9px; background:#f6f8fb; }
+      .cap strong { font-size:23px; display:block; color:#1d2d50; }
+      .cap small { color:#74808f; }
+
+      /* 跨班跟踪：泳道 */
+      .followup-layout { display:grid; grid-template-rows:1fr 110px; gap:11px; height:100%; }
+      .swim { display:grid; grid-template-columns:110px repeat(4,1fr); padding:11px; }
+      .swim > div { border-right:1px solid #e6e8ec; padding:8px; }
+      .swim > div:last-child { border-right:0; }
+      .lane-title { font-size:11px; color:#6f7987; font-weight:800; }
+      .ticket { background:#fff; border:1px solid #dfe3e8; border-radius:8px; padding:8px; margin-top:8px; font-size:10px; }
+      .ticket b { display:block; font-size:11px; margin-bottom:5px; }
+      .ticket.overdue { border-left:3px solid #e77a57; }
+      .follow-bottom { display:grid; grid-template-columns:1fr 1fr 1fr; gap:10px; }
+
+      /* 突发情况：事件时间线 */
+      .incident-layout { display:grid; grid-template-columns:1.25fr .95fr; gap:13px; height:100%; }
+      .timeline { padding:14px 15px; }
+      .event { display:grid; grid-template-columns:54px 18px 1fr; min-height:70px; }
+      .event time { font-size:11px;color:#6f7a88;padding-top:2px; }
+      .event i { width:12px;height:12px;border-radius:50%;background:#688bd6;margin-top:2px;position:relative; }
+      .event i::after { content:"";position:absolute;left:5px;top:12px;height:55px;border-left:2px solid #dfe4eb; }
+      .event:last-child i::after { display:none; }
+      .event b { font-size:12px;display:block; }
+      .event small { color:#77818e; }
+      .fact-grid { display:grid; grid-template-columns:1fr 1fr; gap:9px; margin-bottom:10px; }
+      .fact { padding:10px;border-radius:9px;background:#edf7f2;font-size:11px; }
+      .fact.pending { background:#fff0e8; }
+
+      /* 公开态势：连接器与来源流 */
+      .opensource-layout { display:grid; grid-template-columns:.75fr 1.1fr .85fr; gap:12px; height:100%; }
+      .source-tile { display:grid;grid-template-columns:34px 1fr auto;gap:8px;align-items:center;padding:9px;border-bottom:1px solid #e8eaee; }
+      .source-logo { width:32px;height:32px;border-radius:8px;background:#1d2d50;color:#fff;display:grid;place-items:center;font-size:10px;font-weight:800; }
+      .source-tile b { font-size:11px; }
+      .source-tile small { display:block;color:#7b8491;font-size:9px; }
+      .collect-stage { position:relative;padding:12px; }
+      .collect-node { padding:10px;border:1px solid #dfe3e8;border-radius:9px;margin-bottom:12px;background:#f8fafc;font-size:11px; }
+      .source-note { padding:8px;border-left:3px solid #688bd6;background:#f3f6fb;margin-bottom:8px;font-size:10px; }
+
+      /* 定时巡检：时刻表与运行日志 */
+      .scheduled-layout { display:grid; grid-template-columns:1fr 1.05fr .72fr; gap:12px; height:100%; }
+      .schedule-list { padding:10px 12px; }
+      .schedule-row { display:grid;grid-template-columns:48px 1fr auto;gap:9px;align-items:center;padding:10px 0;border-bottom:1px solid #e6e9ed; }
+      .schedule-row time { font-size:14px;font-weight:800;color:#1d2d50; }
+      .schedule-row b { font-size:11px;display:block; }
+      .schedule-row small { color:#798390;font-size:9px; }
+      .run-log { font-family:Consolas,monospace;background:#182238;color:#d7e2f1;border-radius:0 0 12px 12px;padding:12px;height:420px;font-size:10px;line-height:2; }
+      .run-log .ok { color:#80d9ae; }.run-log .warn { color:#f4ad83; }.run-log .dim { color:#8795aa; }
+
+      /* 远程调度：渠道到回执链路 */
+      .remote-layout { display:grid; grid-template-rows:150px 1fr; gap:12px; height:100%; }
+      .remote-flow { display:grid; grid-template-columns:1fr 28px 1fr 28px 1fr 28px 1fr 28px 1fr; gap:5px; align-items:stretch; }
+      .flow-node { padding:13px 9px;text-align:center;display:flex;flex-direction:column;justify-content:center; }
+      .flow-node .node-icon { width:38px;height:38px;margin:0 auto 8px;border-radius:10px;background:#1d2d50;color:#fff;display:grid;place-items:center;font-size:11px;font-weight:800; }
+      .flow-node b { font-size:12px; }.flow-node small { color:#788290;font-size:9px;margin-top:4px; }
+      .remote-bottom { display:grid;grid-template-columns:1.25fr .9fr;gap:12px; }
+      .audit-row { display:grid;grid-template-columns:64px 1fr auto;gap:8px;padding:9px 0;border-bottom:1px solid #e7e9ed;font-size:10px; }
+    </style>
+  </head>
+  <body>
+    <div class="sheet">
+      <div class="topbar">
+        <div class="brand">
+          <div class="mark"></div>
+          <div><div class="brand-cn">阿拉丁智能系统</div><div class="brand-en">READINESS DUTY RESULT PREVIEW</div></div>
+        </div>
+        <div class="sample">演练样本 · 非实时业务事实</div>
+      </div>
+      <div class="heading">
+        <div class="kicker" id="kicker"></div>
+        <h1 id="title"></h1>
+        <div class="subtitle" id="subtitle"></div>
+      </div>
+      <div class="metrics" id="metrics"></div>
+      <div class="main">
+        <div class="panel">
+          <div class="panel-title"><strong id="chartTitle"></strong><span class="quality" id="quality"></span></div>
+          <div class="chart" id="chart"></div>
+        </div>
+        <div class="panel">
+          <div class="panel-title"><strong>当前重点</strong><span class="quality">逐项留痕</span></div>
+          <div class="focus-list" id="focusList"></div>
+        </div>
+      </div>
+      <div class="deliveries">
+        <div class="deliveries-title">交付内容</div>
+        <div class="delivery-grid" id="deliveries"></div>
+      </div>
+      <div class="custom-layout" id="customLayout"></div>
+      <div class="footer"><span id="coverage"></span><span>ALADDIN / READINESS DUTY DEMO</span></div>
+    </div>
+    <script>
+      const scenes = {
+        handover: {
+          kicker: '战备值班 / 交接班', title: '夜间要情、未结事项与接班任务已归并',
+          subtitle: '汇总各席位报送、值班日志和任务记录，突出变化、异常、未报、待核与跨班事项。',
+          metrics: [['12','夜间事项'],['3','未闭环'],['2','冲突待核'],['8','接班任务']],
+          chartTitle: '按席位报送与闭环情况', quality: '应报 8｜已报 7｜未报 1',
+          bars: [['指挥席','88','blue'],['情报席','74','orange'],['保障席','93','navy'],['通信席','82','green']],
+          focus: [['南区报送状态冲突','保留两版来源，待席位复核','待核'],['通信链路复测','07:30 前完成并回传记录','跨班'],['保障台账缺可用量','不能据此判断资源充足性','补报']],
+          deliveries: [['领导摘要','只呈现变化、异常和待决事项'],['下一班任务','责任席位、时限与验收标准'],['来源索引','每项结论可回到原始材料']],
+          coverage: '覆盖时段：20:00—08:00  |  信息截止：07:20'
+        },
+        morning: {
+          kicker: '战备值班 / 早交班', title: '早交班要情简报已生成',
+          subtitle: '将夜间情况、当前未结、当日风险和接班注意事项压缩为可直接汇报的值班文书。',
+          metrics: [['8','应报席位'],['7','已报席位'],['6','重点变化'],['2','待领导关注']],
+          chartTitle: '夜间态势变化强度', quality: '事实 / 判断 / 建议已分栏',
+          bars: [['00—02时','38','blue'],['02—04时','62','orange'],['04—06时','85','navy'],['06—08时','54','green']],
+          focus: [['夜间新增事项','已合并重复报送并保留来源','新报'],['当日重点风险','列明触发条件与复核时间','关注'],['接班注意事项','未报、过期和待核信息单列','交接']],
+          deliveries: [['早交班正文','领导摘要、重点事项、各席位状态'],['数据质量附注','未报、冲突、过期和无法判断项'],['Word 文书','按固定模板生成可编辑文件']],
+          coverage: '覆盖时段：昨日 20:00—今日 08:00  |  演练数据'
+        },
+        evening: {
+          kicker: '战备值班 / 晚汇报', title: '指挥席位当日情况晚汇报已形成',
+          subtitle: '对照当日任务与实际进展，汇总处置结果、未闭环事项、次日计划和需跨班跟踪内容。',
+          metrics: [['18','当日事项'],['12','已闭环'],['4','跨班跟踪'],['2','待决事项']],
+          chartTitle: '任务推进与闭环状态', quality: '旧版台账已排除',
+          bars: [['已完成','92','green'],['进行中','63','blue'],['跨班','42','orange'],['待决定','28','navy']],
+          focus: [['重点任务进展','按计划、实际、偏差逐项比对','在办'],['资源保障结论','缺少可用量时明确无法判断','严谨'],['次日行动安排','责任席位、完成时限、验收标准','计划']],
+          deliveries: [['晚汇报正文','总体情况、重点处置、存在问题'],['跨班清单','未闭环事项与下一步核验动作'],['附件索引','资料接收、质量和来源说明']],
+          coverage: '覆盖时段：08:00—20:00  |  信息截止：19:30'
+        },
+        alert: {
+          kicker: '战备值班 / 预警核实', title: '多源预警线索完成分级核验',
+          subtitle: '将监测提示、席位报送、公开信息和日志证据交叉比对，避免把单源线索写成既成事实。',
+          metrics: [['9','预警线索'],['5','多源佐证'],['3','单源待核'],['1','状态冲突']],
+          chartTitle: '线索证据充分度', quality: '未补造结论',
+          bars: [['多源一致','90','green'],['双源佐证','72','blue'],['单源线索','43','orange'],['状态冲突','31','navy']],
+          focus: [['单源异常提示','仅标记待核，不升级为事实','待核'],['前后状态不一致','并列展示两版信息和时间','冲突'],['超过时效信息','自动标记需复核','过期']],
+          deliveries: [['预警核验表','事实、线索、冲突和缺口分开'],['证据矩阵','来源、时间与相互印证关系'],['催报清单','明确向哪个席位补什么信息']],
+          coverage: '核验规则：多源优先｜保留原始时间｜结论可追溯'
+        },
+        inspection: {
+          kicker: '战备值班 / 状态检查', title: '战备状态检查与问题整改台账已更新',
+          subtitle: '围绕人员、通信、系统、文书和保障项目逐项检查，并将异常自动转为闭环任务。',
+          metrics: [['24','检查项目'],['19','状态正常'],['3','发现异常'],['2','尚未检查']],
+          chartTitle: '检查项通过率', quality: '检查证据已关联',
+          bars: [['人员在位','95','green'],['通信链路','78','blue'],['系统状态','86','navy'],['保障资料','68','orange']],
+          focus: [['备用链路复测','记录不完整，需补充截图与时间','整改'],['席位替补确认','替补人员尚未回执','未闭环'],['保障清单复核','两项台账超过有效期','复核']],
+          deliveries: [['检查总表','检查项、结果、证据和检查人'],['问题整改单','责任席位、完成时限和复核人'],['领导摘要','仅呈现异常、风险和影响']],
+          coverage: '检查范围：人员｜通信｜系统｜文书｜保障  |  演练数据'
+        },
+        seats: {
+          kicker: '战备值班 / 席位管理', title: '值班席位在位与替补安排一屏掌握',
+          subtitle: '核对排班、签到、任务负荷和替补关系，及时暴露空岗、重叠任务和未确认状态。',
+          metrics: [['8','值班席位'],['7','确认在位'],['1','替补待命'],['1','状态待核']],
+          chartTitle: '席位在位与任务负荷', quality: '排班与回执已对照',
+          bars: [['指挥席','88','navy'],['情报席','76','blue'],['通信席','69','green'],['保障席','84','orange']],
+          focus: [['通信席状态待核','签到与排班记录不一致','核实'],['保障席任务偏高','建议转移两项资料核验任务','调配'],['替补人员已登记','待完成上岗确认和权限检查','准备']],
+          deliveries: [['席位状态表','在位、替补、任务和新鲜度'],['空岗预警','未到岗与未确认状态单列'],['交接建议','明确替补、权限和任务迁移']],
+          coverage: '原则：不从缺失记录推断在位状态｜以回执和证据为准'
+        },
+        resources: {
+          kicker: '战备值班 / 保障资源', title: '装备与保障资源状态完成可信度核查',
+          subtitle: '区分账面数量、当前可用量、人员、位置、运力和维护状态，避免把“有台账”误判为“可立即使用”。',
+          metrics: [['6','资源类别'],['4','状态明确'],['1','待维护'],['1','资料不足']],
+          chartTitle: '资源信息完整度', quality: '可用性结论有依据',
+          bars: [['通信设备','91','blue'],['车辆运力','73','green'],['保障物资','58','orange'],['备用电源','82','navy']],
+          focus: [['账面数不等于可用量','缺少盘点时间和当前状态','谨慎'],['维护记录超期','需确认是否仍可投入使用','复核'],['运力信息缺人员','当前无法判断调度能力','缺口']],
+          deliveries: [['资源状态表','已确认、缺口、影响与建议动作'],['数据缺口单','明确缺什么字段、向谁补报'],['保障摘要','不做无依据的充足性结论']],
+          coverage: '核查字段：库存｜可用量｜位置｜人员｜车辆｜维护状态'
+        },
+        followup: {
+          kicker: '战备值班 / 任务闭环', title: '跨班任务进展、超时与验收状态持续跟踪',
+          subtitle: '将值班任务从口头交代转为有责任席位、完成时限、验收标准和证据的闭环事项。',
+          metrics: [['16','下达任务'],['10','已经完成'],['4','按期推进'],['2','已经超时']],
+          chartTitle: '任务闭环进度', quality: '每项任务均有责任人',
+          bars: [['已验收','88','green'],['待验收','64','blue'],['进行中','56','navy'],['已超时','27','orange']],
+          focus: [['两项任务超过时限','已提醒责任席位补充情况','超时'],['四项等待验收','缺少结果文件或复核记录','待验'],['跨班任务保留上下文','接班人员可直接查看原始依据','连续']],
+          deliveries: [['任务台账','责任、时限、状态和验收标准'],['超时提醒','按优先级形成催办清单'],['闭环证据','结果文件、回执和复核记录']],
+          coverage: '闭环要求：有责任｜有时限｜有标准｜有证据'
+        },
+        incident: {
+          kicker: '战备值班 / 突发情况', title: '突发情况事实、线索与处置进展已拆分',
+          subtitle: '快速汇总事件报送、资源状态和联络规则，给出可核验底稿，不替代现场指挥与审批。',
+          metrics: [['5','事件报送'],['3','已核事实'],['1','处置进行中'],['1','单源待核']],
+          chartTitle: '事件时间线与核验状态', quality: '演练样本',
+          bars: [['首次报送','40','orange'],['多源核实','76','blue'],['措施回执','88','green'],['持续复核','62','navy']],
+          focus: [['待核线索单列','不写成既成事实','纪律'],['保障可用量缺失','无法判断是否满足需求','缺口'],['后续核验对象明确','列出责任席位和最晚反馈时间','跟进']],
+          deliveries: [['事件核查报告','截止时间、来源、事实与待核'],['处置时间线','报送、核验、措施和回执'],['下一步清单','向哪个席位核实什么信息']],
+          coverage: '边界：提供决策前信息底稿｜不生成未经授权的行动命令'
+        },
+        opensource: {
+          kicker: '战备值班 / 公开态势', title: '公开信息态势简报保留时间、来源与局限',
+          subtitle: '调用已授权公开数据源，汇总环境、风险和公开异常信息；未返回的数据明确标记不足。',
+          metrics: [['8','公开来源'],['6','有效返回'],['2','未返回项'],['4','重点变化']],
+          chartTitle: '公开源覆盖与新鲜度', quality: '仅作态势参考',
+          bars: [['气象环境','94','blue'],['公开预警','81','orange'],['交通运行','67','green'],['其他公开源','53','navy']],
+          focus: [['每条结论标时间','避免旧数据被当成当前状态','新鲜度'],['未返回项不补造','直接说明数据范围限制','边界'],['公开信息不转行动结论','需专业席位进一步研判','参考']],
+          deliveries: [['公开态势简报','当前情况、变化与待关注信息'],['来源清单','链接、取得时间和数据范围'],['局限性说明','哪些问题公开源无法回答']],
+          coverage: '公开信息仅用于辅助值班汇总｜不替代专业部门研判'
+        },
+        scheduled: {
+          kicker: '战备值班 / 定时巡检', title: '定时巡检与异常提醒形成连续值守能力',
+          subtitle: '按计划自动收集报送、检查连接状态和生成阶段摘要，异常出现时转入人工核验。',
+          metrics: [['6','巡检计划'],['5','执行完成'],['2','异常提醒'],['1','自动重试']],
+          chartTitle: '今日巡检执行情况', quality: '任务运行可追踪',
+          bars: [['00时巡检','88','green'],['06时巡检','92','blue'],['12时巡检','71','orange'],['18时巡检','83','navy']],
+          focus: [['一个连接器短时失败','自动重试后恢复并保留日志','恢复'],['两个席位超过报送时限','已生成催报提醒','异常'],['阶段摘要自动归档','供接班和晚汇报继续使用','沉淀']],
+          deliveries: [['巡检记录','计划、执行、异常和重试'],['异常提醒','只推送需要人工关注的项目'],['阶段摘要','为早交班和晚汇报提供底稿']],
+          coverage: '定时任务不绕过权限｜高风险动作仍需人工确认'
+        },
+        remote: {
+          kicker: '战备值班 / 远程调度', title: '远程任务调度、执行状态与回执统一归档',
+          subtitle: '通过授权协作渠道提交值班任务，桌面端在本地工作区执行并回传状态与交付物。',
+          metrics: [['7','调度任务'],['7','成功接收'],['5','已经完成'],['1','等待确认']],
+          chartTitle: '远程任务执行状态', quality: '渠道与用户已授权',
+          bars: [['已接收','98','blue'],['执行中','68','navy'],['已交付','86','green'],['待确认','32','orange']],
+          focus: [['值班简报生成','Word 文件已回传任务链接','完成'],['公开态势查询','正在调用已授权连接器','执行中'],['敏感操作请求','等待桌面端人工确认','受控']],
+          deliveries: [['任务回执','接收时间、执行状态和结果'],['交付链接','文书、表格和证据材料'],['审计记录','渠道、发起人、权限和执行日志']],
+          coverage: '远程入口负责调度｜文件与执行环境仍保留在受控桌面端'
+        }
+      };
+
+      const customRenderers = {
+        morning: () => `
+          <div class="morning-layout">
+            <section class="box"><div class="box-head">收到的值班材料 <em>12 份已读取</em></div><div class="box-body">
+              <div class="file-row"><span class="file-icon">DOC</span><div><strong>夜间值班日志.docx</strong><small>20:00—08:00 · 46条记录</small></div><span class="chip ok">已解析</span></div>
+              <div class="file-row"><span class="file-icon" style="background:#53a67f">XLS</span><div><strong>席位状态汇总.xlsx</strong><small>8个席位 · 07:12更新</small></div><span class="chip ok">已校验</span></div>
+              <div class="file-row"><span class="file-icon" style="background:#e59364">MSG</span><div><strong>值班群报送记录</strong><small>31条消息 · 2处重复</small></div><span class="chip warn">已去重</span></div>
+              <div class="file-row"><span class="file-icon" style="background:#1d2d50">PDF</span><div><strong>今日任务安排.pdf</strong><small>6项任务 · 2项需交班</small></div><span class="chip ok">已关联</span></div>
+            </div></section>
+            <div class="arrow">›</div>
+            <section class="box"><div class="box-head">智能体正在编制 <em><span class="status-dot"></span> 08:06 已完成</em></div><div class="box-body">
+              <div class="phase"><b><span>01 统一时间与来源</span><span>100%</span></b><small>12份材料归一到同一时间轴</small><div class="progress"><i style="width:100%"></i></div></div>
+              <div class="phase"><b><span>02 识别变化与异常</span><span>100%</span></b><small>6项变化、2项冲突、1项未报</small><div class="progress"><i style="width:100%;background:#53a67f"></i></div></div>
+              <div class="phase"><b><span>03 区分事实与建议</span><span>100%</span></b><small>事实、判断、请求分栏生成</small><div class="progress"><i style="width:100%;background:#1d2d50"></i></div></div>
+              <div class="phase"><b><span>04 套用早交班模板</span><span>100%</span></b><small>正文、附表与来源索引同步生成</small><div class="progress"><i style="width:100%;background:#e59364"></i></div></div>
+            </div></section>
+            <div class="arrow">›</div>
+            <section class="box"><div class="box-head">已交付成果 <em>3 个文件</em></div><div class="box-body">
+              <div class="doc-preview"><b style="font-size:13px">早交班要情简报</b><div class="chip warn" style="margin:8px 0">演练样本 · 08:00截点</div><div class="doc-line hot" style="width:84%"></div><div class="doc-line" style="width:96%"></div><div class="doc-line" style="width:91%"></div><div class="doc-line hot" style="width:67%"></div><div class="doc-line" style="width:88%"></div><div class="doc-line" style="width:73%"></div></div>
+              <div class="deliver-card" style="margin-top:9px"><strong>早交班要情简报.docx</strong><small>正文 + 席位状态表 · 可直接修改</small></div>
+              <div class="deliver-card" style="margin-top:7px"><strong>冲突与未报清单.xlsx</strong><small>3项需人工确认 · 来源可追溯</small></div>
+            </div></section>
+          </div>`,
+        evening: () => `
+          <div class="evening-layout">
+            <section class="box"><div class="box-head">当日任务推进看板 <em>19:30 汇总完成</em></div>
+              <div class="kanban">
+                <div class="kan-col"><h3>已闭环 <span class="chip ok">12</span></h3><div class="task-card"><b>通信链路复测</b><span>17:42 · 回执与截图已验收</span></div><div class="task-card"><b>保障清单更新</b><span>18:05 · 责任席确认</span></div><div class="task-card"><b>重点事项核验</b><span>18:20 · 双源证据齐全</span></div></div>
+                <div class="kan-col"><h3>跨班跟踪 <span class="chip warn">4</span></h3><div class="task-card" style="border-left:3px solid #e59364"><b>替补席权限开通</b><span>次班 21:00 前复核</span></div><div class="task-card"><b>资源盘点补报</b><span>缺当前位置字段</span></div><div class="task-card"><b>公开态势复查</b><span>下一时点更新</span></div></div>
+                <div class="kan-col"><h3>待决事项 <span class="chip">2</span></h3><div class="task-card" style="border-left:3px solid #1d2d50"><b>次日任务优先级</b><span>需指挥席确认排序</span></div><div class="task-card"><b>保障资源调配</b><span>两种方案已列明影响</span></div></div>
+              </div>
+              <div style="padding:0 12px 12px"><div class="chip">输入：当日任务表</div> <div class="chip">席位回执 27 条</div> <div class="chip">会商纪要 2 份</div> <div class="chip">资源台账 1 版</div></div>
+            </section>
+            <div class="evening-side">
+              <section class="box"><div class="box-head">执行核对 <em>计划 ↔ 实际</em></div><div class="box-body"><div class="log-row" style="grid-template-columns:1fr auto"><strong>排除旧版材料</strong><span class="chip ok">3份</span></div><div class="log-row" style="grid-template-columns:1fr auto"><strong>识别状态冲突</strong><span class="chip warn">2项</span></div><div class="log-row" style="grid-template-columns:1fr auto"><strong>生成次日动作</strong><span class="chip ok">6项</span></div></div></section>
+              <section class="box"><div class="box-head">晚汇报交付包 <em>已归档</em></div><div class="box-body"><div class="deliver-card"><strong>指挥席位晚汇报.docx</strong><small>总体情况、处置结果、存在问题</small></div><div class="deliver-card" style="margin-top:8px"><strong>跨班任务清单.xlsx</strong><small>4项任务含责任、时限和证据</small></div><div class="deliver-card" style="margin-top:8px"><strong>待决事项卡片.pdf</strong><small>2项方案与影响供会商</small></div></div></section>
+            </div>
+          </div>`,
+        alert: () => `
+          <div class="alert-layout">
+            <section class="box"><div class="box-head">进入核验的线索 <em>9 条</em></div><div class="box-body">
+              <div class="signal"><b>监测提示 A-17 <span class="chip warn">新</span></b><small>06:42 · 自动监测源</small></div><div class="signal"><b>席位补报 B-04 <span class="chip ok">签收</span></b><small>06:47 · 情报席</small></div><div class="signal"><b>公开来源 C-09 <span class="chip">参考</span></b><small>06:51 · 授权连接器</small></div><div class="signal"><b>历史状态记录 <span class="chip ok">命中</span></b><small>上一时点对照基线</small></div>
+              <div class="chip">归并条件：同对象 / 30分钟窗</div>
+            </div></section>
+            <section class="box"><div class="box-head">证据交叉核验矩阵 <em>执行完成</em></div><div class="box-body"><table class="matrix"><thead><tr><th>线索对象</th><th>监测</th><th>席位</th><th>公开源</th><th>历史</th><th>判定</th></tr></thead><tbody><tr><td><b>对象 01 状态变化</b><br><small>06:40—06:55</small></td><td><span class="evidence">✓</span></td><td><span class="evidence">✓</span></td><td><span class="evidence">✓</span></td><td><span class="evidence">✓</span></td><td><span class="chip ok">多源一致</span></td></tr><tr><td><b>对象 02 异常提示</b><br><small>06:46—07:02</small></td><td><span class="evidence">✓</span></td><td><span class="evidence pending">?</span></td><td>—</td><td><span class="evidence">✓</span></td><td><span class="chip warn">待核</span></td></tr><tr><td><b>对象 03 状态冲突</b><br><small>07:01—07:18</small></td><td><span class="evidence">✓</span></td><td><span class="evidence pending">!</span></td><td><span class="evidence">✓</span></td><td><span class="evidence pending">!</span></td><td><span class="chip warn">冲突</span></td></tr><tr><td><b>对象 04 过期信息</b><br><small>上一时点数据</small></td><td>—</td><td><span class="evidence pending">?</span></td><td>—</td><td><span class="evidence pending">!</span></td><td><span class="chip">不采用</span></td></tr></tbody></table></div></section>
+            <section class="box"><div class="box-head">判定与交付 <em>可追溯</em></div><div class="box-body"><div class="verdict"><b>5 条 多源佐证</b><br><small>可进入核验结论</small></div><div class="verdict warn"><b>3 条 单源待核</b><br><small>转责任席电话确认</small></div><div class="verdict warn"><b>1 条 状态冲突</b><br><small>并列保留两版来源</small></div><div class="deliver-card"><strong>预警核验表.xlsx</strong><small>事实、线索、冲突分开</small></div><div class="deliver-card" style="margin-top:8px"><strong>催报核实清单.docx</strong><small>对象、席位、最晚反馈时间</small></div></div></section>
+          </div>`,
+        seats: () => `
+          <div class="seats-layout">
+            <section class="box"><div class="box-head">当前值班席位图 <em>07:18 实时核对</em></div><div class="seat-map"><div class="seat"><b>指挥席 <span class="chip ok">在位</span></b><div class="seat-person">赵值班</div><small>任务 3 项 · 权限正常<br>签到 06:53 / 回执 07:15</small></div><div class="seat"><b>情报席 <span class="chip ok">在位</span></b><div class="seat-person">李席位</div><small>任务 4 项 · 权限正常<br>最新报送 07:11</small></div><div class="seat alert"><b>通信席 <span class="chip warn">待核</span></b><div class="seat-person">王席位</div><small>排班在册 / 签到缺失<br>07:20 前电话确认</small></div><div class="seat"><b>保障席 <span class="chip ok">在位</span></b><div class="seat-person">周席位</div><small>任务 6 项 · 负荷偏高<br>建议迁移 2 项核验</small></div><div class="seat"><b>技术席 <span class="chip ok">在位</span></b><div class="seat-person">陈席位</div><small>链路正常 · 最新回执 07:09</small></div><div class="seat"><b>替补席 <span class="chip">待命</span></b><div class="seat-person">刘替补</div><small>人员已确认 / 权限待检<br>可承接通信席任务</small></div></div></section>
+            <section class="box"><div class="box-head">替补与迁移方案 <em>建议已生成</em></div><div class="box-body"><div class="replacement-step"><i>1</i><div><b>核实通信席在位</b><small>签到与排班记录不一致</small></div></div><div class="replacement-step"><i>2</i><div><b>启动刘替补待命</b><small>完成权限与工作目录检查</small></div></div><div class="replacement-step"><i>3</i><div><b>预置任务迁移</b><small>2项任务保留上下文和附件</small></div></div><div class="replacement-step"><i>4</i><div><b>形成交接回执</b><small>双方确认后更新席位状态</small></div></div><div class="deliver-card" style="margin-top:16px"><strong>席位在位状态表.xlsx</strong><small>8席 · 7席确认 · 1席待核</small></div><div class="deliver-card" style="margin-top:8px"><strong>替补安排与任务迁移单.docx</strong><small>人员、权限、任务、确认回执</small></div></div></section>
+          </div>`,
+        resources: () => `
+          <div class="resources-layout">
+            <section class="box"><div class="box-head">装备与保障资源核查总表 <em>6 类资源</em></div><div class="box-body"><div class="chip">输入：装备台账 v5</div> <div class="chip">维护记录</div> <div class="chip">车辆与人员表</div><table class="resource-table" style="margin-top:10px"><thead><tr><th>资源</th><th>账面</th><th>可用</th><th>位置/人员</th><th>维护</th><th>核查结论</th></tr></thead><tbody><tr><td><b>通信终端</b></td><td>24</td><td>21</td><td>已确认</td><td>有效</td><td><span class="chip ok">可调配</span></td></tr><tr><td><b>保障车辆</b></td><td>8</td><td>6</td><td>缺1名驾驶员</td><td>有效</td><td><span class="chip warn">受限</span></td></tr><tr><td><b>备用电源</b></td><td>5</td><td>4</td><td>已确认</td><td>1台待检</td><td><span class="chip warn">复核</span></td></tr><tr><td><b>应急物资</b></td><td>120箱</td><td>—</td><td>位置缺失</td><td>盘点超期</td><td><span class="chip warn">无法判断</span></td></tr><tr><td><b>技术保障组</b></td><td>3组</td><td>3组</td><td>人员齐备</td><td>—</td><td><span class="chip ok">可用</span></td></tr></tbody></table></div></section>
+            <section class="box"><div class="box-head">真实可用能力 <em>不等同账面数</em></div><div class="box-body"><div class="capacity"><div class="cap"><strong>4</strong><small>状态明确资源类</small></div><div class="cap"><strong>1</strong><small>维护待复核</small></div><div class="cap"><strong>1</strong><small>资料不足</small></div><div class="cap"><strong>3</strong><small>补报字段</small></div></div><div style="margin:15px 0"><b style="font-size:12px">执行动作</b><div class="log-row" style="grid-template-columns:1fr auto"><span>台账与盘点时间比对</span><span class="chip ok">完成</span></div><div class="log-row" style="grid-template-columns:1fr auto"><span>维护有效期核查</span><span class="chip ok">完成</span></div><div class="log-row" style="grid-template-columns:1fr auto"><span>可用量与人员绑定</span><span class="chip warn">1缺口</span></div></div><div class="deliver-card"><strong>资源真实状态表.xlsx</strong><small>账面、可用、位置、人员、维护</small></div><div class="deliver-card" style="margin-top:8px"><strong>保障缺口与补报单.docx</strong><small>3个字段已指定补报席位</small></div></div></section>
+          </div>`,
+        followup: () => `
+          <div class="followup-layout"><section class="box"><div class="box-head">跨班任务闭环泳道 <em>16 项持续跟踪</em></div><div class="swim"><div><div class="lane-title">责任席位</div><div class="ticket"><b>通信席</b>4项任务</div><div class="ticket"><b>保障席</b>5项任务</div><div class="ticket"><b>技术席</b>3项任务</div></div><div><div class="lane-title">待办理 · 2</div><div class="ticket"><b>备用链路资料补充</b>时限 10:00</div><div class="ticket"><b>公开源复核</b>时限 12:00</div></div><div><div class="lane-title">进行中 · 4</div><div class="ticket"><b>资源盘点复核</b><div class="progress"><i style="width:65%"></i></div></div><div class="ticket"><b>替补权限核查</b><div class="progress"><i style="width:42%;background:#e59364"></i></div></div></div><div><div class="lane-title">待验收 · 3</div><div class="ticket"><b>链路复测结果</b>已附截图 / 待复核</div><div class="ticket"><b>席位状态表</b>缺1份确认回执</div></div><div><div class="lane-title">已闭环 / 超时</div><div class="ticket"><b>已验收 10 项</b>证据已归档</div><div class="ticket overdue"><b>超时 2 项</b>已向责任席催办</div></div></div></section><div class="follow-bottom"><div class="deliver-card"><strong>任务闭环台账.xlsx</strong><small>责任、时限、状态、验收标准</small></div><div class="deliver-card"><strong>超时催办清单.docx</strong><small>2项已生成提醒与升级时点</small></div><div class="deliver-card"><strong>结果证据包.zip</strong><small>回执、截图、文件、复核记录</small></div></div></div>`,
+        incident: () => `
+          <div class="incident-layout"><section class="box"><div class="box-head">突发情况核查时间线 <em>持续更新中</em></div><div class="timeline"><div class="event"><time>10:02</time><i></i><div><b>首次事件报送进入</b><small>收到现场简报与监测提示，建立事件编号 INC-0729-03</small></div></div><div class="event"><time>10:07</time><i style="background:#e59364"></i><div><b>拆分事实与单源线索</b><small>3项已核事实、1项单源待核，不将线索写成结论</small></div></div><div class="event"><time>10:14</time><i></i><div><b>调用资源与联络规则</b><small>读取保障资源表、责任席位和报送时限</small></div></div><div class="event"><time>10:23</time><i style="background:#53a67f"></i><div><b>收到处置回执</b><small>措施状态已更新，关联原始回执与执行人</small></div></div><div class="event"><time>10:31</time><i style="background:#1d2d50"></i><div><b>形成首版核查底稿</b><small>报告、时间线、待核问题同步交付</small></div></div></div></section><section class="box"><div class="box-head">当前核查面板 <em>10:31 截止</em></div><div class="box-body"><div class="fact-grid"><div class="fact"><b>已核事实 · 3</b><br><small>双源以上证据一致</small></div><div class="fact pending"><b>待核线索 · 1</b><br><small>已指定责任席补报</small></div><div class="fact"><b>措施回执 · 2</b><br><small>均关联原始记录</small></div><div class="fact pending"><b>资源缺口 · 1</b><br><small>可用量暂无法判断</small></div></div><div class="log-row" style="grid-template-columns:1fr auto"><span>输入：事件报送 5 条</span><span class="chip ok">已汇总</span></div><div class="log-row" style="grid-template-columns:1fr auto"><span>输入：资源状态与规则</span><span class="chip ok">已调用</span></div><div class="deliver-card" style="margin-top:12px"><strong>突发情况核查报告.docx</strong><small>事实、线索、缺口、截止时间</small></div><div class="deliver-card" style="margin-top:8px"><strong>处置时间线与待核清单.xlsx</strong><small>责任席位与最晚反馈时间</small></div></div></section></div>`,
+        opensource: () => `
+          <div class="opensource-layout"><section class="box"><div class="box-head">授权公开数据源 <em>8 个连接器</em></div><div class="box-body"><div class="source-tile"><span class="source-logo">WX</span><div><b>气象公开数据</b><small>07:20 取得</small></div><span class="chip ok">成功</span></div><div class="source-tile"><span class="source-logo" style="background:#688bd6">AL</span><div><b>公开预警信息</b><small>07:21 取得</small></div><span class="chip ok">成功</span></div><div class="source-tile"><span class="source-logo" style="background:#53a67f">TR</span><div><b>交通运行信息</b><small>07:22 取得</small></div><span class="chip ok">成功</span></div><div class="source-tile"><span class="source-logo" style="background:#e59364">OS</span><div><b>其他公开来源</b><small>2项未返回</small></div><span class="chip warn">不足</span></div></div></section><section class="box"><div class="box-head">采集与校验过程 <em>仅作态势参考</em></div><div class="collect-stage"><div class="collect-node"><b>01 查询范围</b><br><small>指定区域 · 过去 12 小时 · 环境/风险/异常</small></div><div class="arrow" style="height:24px">↓</div><div class="collect-node"><b>02 实际调用连接器</b><br><small>6个有效返回 · 记录链接、取得时间和数据范围</small></div><div class="arrow" style="height:24px">↓</div><div class="collect-node"><b>03 新鲜度与重复校验</b><br><small>4项重点变化 · 2项旧数据排除 · 2项未返回</small></div><div class="arrow" style="height:24px">↓</div><div class="collect-node"><b>04 生成带来源的参考简报</b><br><small>事实摘要与局限性说明同步输出</small></div></div></section><section class="box"><div class="box-head">已交付参考成果 <em>来源可点开</em></div><div class="box-body"><div class="source-note"><b>环境变化摘要</b><br>3项变化均标注取得时点</div><div class="source-note"><b>公开异常信息</b><br>1项待专业席位进一步研判</div><div class="source-note" style="border-color:#e59364"><b>数据局限</b><br>2项公开源未返回，不补造结果</div><div class="deliver-card" style="margin-top:14px"><strong>公开信息态势简报.pdf</strong><small>摘要、变化、来源脚注</small></div><div class="deliver-card" style="margin-top:8px"><strong>来源与取得时间清单.xlsx</strong><small>链接、范围、新鲜度、返回状态</small></div></div></section></div>`,
+        scheduled: () => `
+          <div class="scheduled-layout"><section class="box"><div class="box-head">今日自动巡检计划 <em>6 项计划</em></div><div class="schedule-list"><div class="schedule-row"><time>00:00</time><div><b>夜间首轮报送检查</b><small>8席位报送与连接器状态</small></div><span class="chip ok">完成</span></div><div class="schedule-row"><time>03:00</time><div><b>通信链路状态巡检</b><small>主备链路 + 最新回执</small></div><span class="chip ok">完成</span></div><div class="schedule-row"><time>06:00</time><div><b>早交班材料预检查</b><small>日志、报送、任务表完整性</small></div><span class="chip warn">2异常</span></div><div class="schedule-row"><time>12:00</time><div><b>阶段态势摘要</b><small>计划于 11:55 自动启动</small></div><span class="chip">待执行</span></div><div class="schedule-row"><time>18:00</time><div><b>晚汇报材料归集</b><small>当日任务与处置回执</small></div><span class="chip">待执行</span></div></div></section><section class="box"><div class="box-head">本次运行日志 <em>06:00 任务</em></div><div class="run-log"><span class="dim">[06:00:00]</span> LOAD schedule/readiness-morning<br><span class="ok">[06:00:02] OK</span> 读取 8 个席位报送目录<br><span class="ok">[06:00:05] OK</span> 连接器 5/6 正常<br><span class="warn">[06:00:06] WARN</span> 公开源连接超时，准备重试<br><span class="ok">[06:00:16] OK</span> 第 1 次重试成功<br><span class="warn">[06:00:19] WARN</span> 2 个席位超过报送时限<br><span class="ok">[06:00:21] OK</span> 生成异常提醒 #R-0729-02<br><span class="ok">[06:00:24] OK</span> 阶段摘要已归档<br><span class="dim">[06:00:25]</span> DONE elapsed=25s</div></section><section class="box"><div class="box-head">异常与交付 <em>仅推人工事项</em></div><div class="box-body"><div class="verdict warn"><b>报送超时 · 2</b><br><small>已生成席位催报提醒</small></div><div class="verdict"><b>连接器恢复 · 1</b><br><small>自动重试成功，日志留痕</small></div><div class="deliver-card"><strong>巡检运行记录.xlsx</strong><small>计划、执行、异常、重试</small></div><div class="deliver-card" style="margin-top:8px"><strong>异常提醒卡片.msg</strong><small>仅包含需人工关注事项</small></div><div class="deliver-card" style="margin-top:8px"><strong>06时阶段摘要.docx</strong><small>供早交班继续使用</small></div></div></section></div>`,
+        remote: () => `
+          <div class="remote-layout"><div class="remote-flow"><section class="box flow-node"><div class="node-icon">协作</div><b>授权协作渠道</b><small>发起人：值班负责人<br>消息 07:35 接收</small></section><div class="arrow">›</div><section class="box flow-node"><div class="node-icon" style="background:#688bd6">鉴权</div><b>用户与任务校验</b><small>身份通过<br>工作区已绑定</small></section><div class="arrow">›</div><section class="box flow-node"><div class="node-icon" style="background:#53a67f">桌面</div><b>受控桌面执行</b><small>本地文件不外传<br>权限策略已加载</small></section><div class="arrow">›</div><section class="box flow-node"><div class="node-icon" style="background:#e59364">工具</div><b>调用授权能力</b><small>读取文件 / 生成报告<br>敏感动作需确认</small></section><div class="arrow">›</div><section class="box flow-node"><div class="node-icon">回执</div><b>状态与成果回传</b><small>完成 07:42<br>交付链接已发送</small></section></div><div class="remote-bottom"><section class="box"><div class="box-head">任务执行与审计轨迹 <em><span class="status-dot"></span> 已完成</em></div><div class="box-body"><div class="audit-row"><span>07:35:02</span><b>收到“生成值班态势简报”任务</b><span class="chip ok">接收</span></div><div class="audit-row"><span>07:35:05</span><b>校验用户、任务目录和权限</b><span class="chip ok">通过</span></div><div class="audit-row"><span>07:36:10</span><b>读取 9 份材料并归一时间</b><span class="chip ok">执行</span></div><div class="audit-row"><span>07:39:28</span><b>调用公开信息连接器</b><span class="chip ok">返回</span></div><div class="audit-row"><span>07:41:44</span><b>生成 Word、PDF 与来源附件</b><span class="chip ok">交付</span></div></div></section><section class="box"><div class="box-head">回传的交付包 <em>渠道可查看</em></div><div class="box-body"><div class="deliver-card"><strong>值班态势简报.docx</strong><small>1.8 MB · 可编辑文书</small></div><div class="deliver-card" style="margin-top:8px"><strong>值班态势简报.pdf</strong><small>12页 · 便于移动端查看</small></div><div class="deliver-card" style="margin-top:8px"><strong>来源证据附件.zip</strong><small>9份材料 · SHA-256 留档</small></div><div class="chip ok" style="margin-top:12px">回执编号 RC-20260729-017</div></div></section></div></div>`
+      };
+
+      const id = new URLSearchParams(location.search).get('scene') || 'handover';
+      const scene = scenes[id] || scenes.handover;
+      document.getElementById('kicker').textContent = scene.kicker;
+      document.getElementById('title').textContent = scene.title;
+      document.getElementById('subtitle').textContent = scene.subtitle;
+      document.getElementById('coverage').textContent = scene.coverage;
+      if (customRenderers[id]) {
+        document.querySelector('.heading').classList.add('compact');
+        document.querySelector('.metrics').style.display = 'none';
+        document.querySelector('.main').style.display = 'none';
+        document.querySelector('.deliveries').style.display = 'none';
+        const customLayout = document.getElementById('customLayout');
+        customLayout.style.display = 'block';
+        customLayout.innerHTML = customRenderers[id]();
+      } else {
+        document.getElementById('chartTitle').textContent = scene.chartTitle;
+        document.getElementById('quality').textContent = scene.quality;
+        document.getElementById('metrics').innerHTML = scene.metrics.map(([v,l]) => `<div class="metric"><strong>${v}</strong><span>${l}</span></div>`).join('');
+        document.getElementById('chart').innerHTML = scene.bars.map(([l,h,c]) => `<div class="bar-wrap"><div class="bar ${c}" style="height:${h}%"><b>${h}%</b></div><span>${l}</span></div>`).join('');
+        document.getElementById('focusList').innerHTML = scene.focus.map(([a,b,t],i) => `<div class="focus"><div class="num">${String(i+1).padStart(2,'0')}</div><div><strong>${a}</strong><small>${b}</small></div><div class="tag">${t}</div></div>`).join('');
+        document.getElementById('deliveries').innerHTML = scene.deliveries.map(([a,b]) => `<div class="delivery"><strong>${a}</strong><span>${b}</span></div>`).join('');
+      }
+    </script>
+  </body>
+</html>

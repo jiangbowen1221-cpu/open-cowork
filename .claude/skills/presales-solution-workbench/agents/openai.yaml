@@ -1,0 +1,4 @@
+interface:
+  display_name: "售前解决方案材料工作台"
+  short_description: "把客户招标、会议与历史方案材料包变成可追溯的售前交付成果。"
+  default_prompt: "Use $presales-solution-workbench to turn this project material pack into a traceable pre-sales deliverable set."

@@ -1,0 +1,19 @@
+{
+  "id": "5981",
+  "directory": "cocoloop-real-estate-book-landscaper-5981",
+  "category": "房产",
+  "categorySlug": "real-estate",
+  "sourceTag": "real-estate",
+  "sourceUrl": "https://hub.cocoloop.cn/skills/5981",
+  "title": "book-landscaper",
+  "subtitle": "本地专业园艺服务一键预订",
+  "description": "基于 Lokuli MCP 平台，快速搜索并预订本地专业园艺服务，简化庭院维护预约流程。",
+  "creator": "edwardrodriguez703-design",
+  "bssLevel": "A",
+  "sourceTrust": "",
+  "version": "",
+  "assetName": "book-landscaper.zip",
+  "downloadUrl": "https://dl.cocoloop.cn/bss/skills/book-landscaper.zip",
+  "redistributionLicenseStatus": "unverified",
+  "status": "installed"
+}

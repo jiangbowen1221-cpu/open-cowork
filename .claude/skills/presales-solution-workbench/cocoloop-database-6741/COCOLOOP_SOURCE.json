@@ -1,0 +1,19 @@
+{
+  "id": "6741",
+  "directory": "cocoloop-database-baselight-mcp-6741",
+  "category": "数据库",
+  "categorySlug": "database",
+  "sourceTag": "database",
+  "sourceUrl": "https://hub.cocoloop.cn/skills/6741",
+  "title": "baselight-mcp",
+  "subtitle": "50+数据源实时SQL分析平台",
+  "description": "通过 Baselight MCP 协议无缝接入 Kaggle、World Bank 等 50+ 权威数据源，支持 AI 驱动的实时 SQL 查询与结构化数据分析。",
+  "creator": "pjsousa79",
+  "bssLevel": "A",
+  "sourceTrust": "",
+  "version": "",
+  "assetName": "baselight-mcp.zip",
+  "downloadUrl": "https://dl.cocoloop.cn/bss/skills/baselight-mcp.zip",
+  "redistributionLicenseStatus": "unverified",
+  "status": "installed"
+}

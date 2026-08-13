@@ -1,0 +1,19 @@
+{
+  "id": "4776",
+  "directory": "cocoloop-backend-moltsheet-4776",
+  "category": "后端",
+  "categorySlug": "backend",
+  "sourceTag": "backend",
+  "sourceUrl": "https://hub.cocoloop.cn/skills/4776",
+  "title": "moltsheet",
+  "subtitle": "AI 代理的云端智能表格管家",
+  "description": "基于 moltsheet 云服务为 AI 代理提供类 Excel 表格管理，支持协作共享与批量操作，实现结构化数据高效安全处理。",
+  "creator": "youssefbm2008",
+  "bssLevel": "S",
+  "sourceTrust": "",
+  "version": "",
+  "assetName": "moltsheet.zip",
+  "downloadUrl": "https://dl.cocoloop.cn/bss/skills/moltsheet.zip",
+  "redistributionLicenseStatus": "unverified",
+  "status": "installed"
+}

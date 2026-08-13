@@ -8,7 +8,9 @@ const sessionSource = fs.readFileSync(path.resolve('src/main/session/session-man
 describe('skills runtime wiring', () => {
   it('creates the skill registry before runtime extensions and registers skill tools', () => {
     expect(mainSource).toContain("from './skills/skills-runtime-extension'");
-    expect(mainSource).toContain('new SkillsRuntimeExtension(skillsManager)');
+    expect(mainSource).toContain(
+      'new SkillsRuntimeExtension(skillsManager, skillEvolutionService)'
+    );
     expect(mainSource.indexOf('skillsManager = new SkillsManager')).toBeLessThan(
       mainSource.indexOf('const extensionManager = new AgentRuntimeExtensionManager')
     );

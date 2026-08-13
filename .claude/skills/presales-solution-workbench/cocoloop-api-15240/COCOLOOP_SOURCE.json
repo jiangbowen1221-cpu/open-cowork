@@ -1,0 +1,19 @@
+{
+  "id": "15240",
+  "directory": "cocoloop-api-woocommerce-15240",
+  "category": "API",
+  "categorySlug": "api",
+  "sourceTag": "api",
+  "sourceUrl": "https://hub.cocoloop.cn/skills/15240",
+  "title": "WooCommerce",
+  "subtitle": "托管 OAuth 一站式电商运营中枢",
+  "description": "通过 Maton 托管 OAuth 安全连接 WooCommerce，统一管理商品、订单、客户、优惠券等全链路电商运营，无需自建鉴权基础设施。",
+  "creator": "byungkyu",
+  "bssLevel": "S",
+  "sourceTrust": "",
+  "version": "",
+  "assetName": "byungkyu-woocommerce-1.0.4.zip",
+  "downloadUrl": "https://dl.cocoloop.cn/bss/skills/byungkyu-woocommerce-1.0.4.zip",
+  "redistributionLicenseStatus": "unverified",
+  "status": "installed"
+}

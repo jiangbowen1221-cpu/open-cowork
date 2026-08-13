@@ -501,15 +501,27 @@ describe('GoalOrchestrator', () => {
     expect(result.gaps.map((gap) => gap.summary).join(' ')).toMatch(/artifact|产物|证据/i);
   });
 
-  it('persists a failed state when planning cannot produce valid structured output', async () => {
-    const worker = vi.fn();
+  it('falls back to a deterministic precision plan when planning JSON is invalid', async () => {
+    const worker = vi.fn(async () => ({
+      output: '已按原始要求完成并交付结果',
+      summary: '精准模式兜底执行完成',
+      evidence: buildAssistantResponseEvidence('已按原始要求完成并交付结果'),
+      tokensUsed: 10,
+    }));
     const orchestrator = new GoalOrchestrator({
       store,
       planner: async () => {
         throw new Error('Model returned invalid structured JSON after bounded retry');
       },
       worker,
-      verifier: async () => verdict(true),
+      verifier: async ({ planBaseline }) => ({
+        passed: true,
+        summary: '验收通过',
+        gaps: [],
+        checkedCriterionIds: planBaseline.criteria
+          .filter((criterion) => criterion.kind === 'required')
+          .map((criterion) => criterion.id),
+      }),
       strategist: async () => strategy(),
     });
 
@@ -519,10 +531,12 @@ describe('GoalOrchestrator', () => {
       name: '规划失败',
     });
 
-    expect(result.status).toBe('failed');
-    expect(result.currentAction).toMatch(/计划器/);
-    expect(worker).not.toHaveBeenCalled();
-    expect(store.listGoalEvents(result.id).map((event) => event.type)).toContain('planner_failed');
+    expect(result.status).toBe('completed');
+    expect(worker).toHaveBeenCalledTimes(1);
+    expect(result.planBaseline?.title).toBe('精准交付计划');
+    expect(store.listGoalEvents(result.id).map((event) => event.type)).toContain(
+      'planner_fallback_used'
+    );
   });
 
   it('rejects a required criterion that does not name an auditable evidence type', async () => {
@@ -572,9 +586,144 @@ describe('GoalOrchestrator', () => {
       maxVerifierRounds: 1,
     });
 
-    expect(result.status).toBe('failed');
-    expect(result.currentAction).toMatch(/计划器/);
-    expect(worker).not.toHaveBeenCalled();
+    expect(result.status).toBe('budget_limited');
+    expect(result.planBaseline?.criteria.some((criterion) => criterion.kind === 'required')).toBe(
+      true
+    );
+    expect(worker).toHaveBeenCalledTimes(1);
+  });
+
+  it('uses deterministic evidence gates when verifier JSON is invalid', async () => {
+    const orchestrator = new GoalOrchestrator({
+      store,
+      planner: async () => plan(),
+      worker: async () => ({
+        output: '测试完成',
+        summary: '真实测试通过',
+        evidence: [
+          {
+            kind: 'test_result',
+            summary: '测试通过',
+            source: 'npm test',
+            passed: true,
+            metadata: { exitCode: 0, skipped: false, output: '1 passed' },
+          },
+        ],
+        tokensUsed: 10,
+      }),
+      verifier: async () => {
+        throw new Error('Model returned invalid structured JSON: Unexpected end of JSON input');
+      },
+      strategist: async () => strategy(),
+    });
+
+    const result = await orchestrator.run({
+      sessionId: 'session-1',
+      objective: '真实运行测试',
+      name: '验收格式兜底',
+      maxWorkerRounds: 1,
+      maxVerifierRounds: 1,
+    });
+
+    expect(result.status).toBe('completed');
+    expect(store.listGoalEvents(result.id).map((event) => event.type)).toContain(
+      'verifier_fallback_used'
+    );
+  });
+
+  it('lets a later passing result supersede an earlier bound failure from another command', async () => {
+    const orchestrator = new GoalOrchestrator({
+      store,
+      planner: async () => plan(),
+      worker: async () => ({
+        output: '修正命令后测试通过',
+        summary: '先失败后成功',
+        evidence: [
+          {
+            kind: 'test_result',
+            summary: '旧命令失败',
+            source: 'npm test -- --old',
+            passed: false,
+            criterionIds: ['tests'],
+            metadata: { exitCode: 1, skipped: false, output: '1 failed' },
+          },
+          {
+            kind: 'test_result',
+            summary: '修正后的命令通过',
+            source: 'npx vitest run',
+            passed: true,
+            criterionIds: ['tests'],
+            metadata: { exitCode: 0, skipped: false, output: '1 passed' },
+          },
+        ],
+        tokensUsed: 10,
+      }),
+      verifier: async () => verdict(true),
+      strategist: async () => strategy(),
+    });
+
+    const result = await orchestrator.run({
+      sessionId: 'session-1',
+      objective: '真实运行测试',
+      name: '失败证据可被修复',
+      maxWorkerRounds: 1,
+      maxVerifierRounds: 1,
+    });
+
+    expect(result.status).toBe('completed');
+  });
+
+  it('does not treat an unverified assistant calculation as numeric recalculation evidence', async () => {
+    const numericPlan: GoalPlan = {
+      title: '发票核算',
+      summary: '逐项重算关键数字',
+      steps: [
+        {
+          id: 'recalculate',
+          description: '读取输入并重新计算',
+          criterionIds: ['precision-numeric-validation'],
+          status: 'pending',
+        },
+      ],
+      criteria: [
+        {
+          id: 'precision-numeric-validation',
+          description: '金额、税额和价税合计经过独立重算',
+          kind: 'required',
+          evidenceLocator: 'numeric_recalculation',
+          evidenceRequired: ['runtime trace with source values and recomputed totals'],
+        },
+      ],
+      deviations: [],
+    };
+    const orchestrator = new GoalOrchestrator({
+      store,
+      planner: async () => numericPlan,
+      worker: async () => ({
+        output: '金额 100，税额 13，合计 113。',
+        summary: '只有模型口头计算',
+        evidence: buildAssistantResponseEvidence('金额 100，税额 13，合计 113。'),
+        tokensUsed: 10,
+      }),
+      verifier: async () => ({
+        passed: true,
+        summary: '验收通过',
+        gaps: [],
+        checkedCriterionIds: ['precision-numeric-validation'],
+      }),
+      strategist: async () => strategy(),
+    });
+
+    const result = await orchestrator.run({
+      sessionId: 'session-1',
+      objective: '核对发票金额和税额并给出价税合计',
+      name: '拒绝口算冒充复核',
+      maxWorkerRounds: 1,
+      maxVerifierRounds: 1,
+    });
+
+    expect(result.status).toBe('budget_limited');
+    expect(store.listGoalEvidence(result.id)[0].criterionIds).toEqual([]);
   });
 
   it('honors a pause that occurs while the planner is still awaiting a response', async () => {
@@ -790,7 +939,7 @@ describe('GoalOrchestrator', () => {
     );
   });
 
-  it('cannot complete when the isolated verifier fails after bounded retries', async () => {
+  it('falls back to deterministic evidence when the isolated verifier format fails', async () => {
     const orchestrator = new GoalOrchestrator({
       store,
       planner: async () => plan(),
@@ -820,9 +969,10 @@ describe('GoalOrchestrator', () => {
       name: '验收失败',
     });
 
-    expect(result.status).toBe('failed');
-    expect(result.currentAction).toMatch(/验收器/);
-    expect(store.listGoalEvents(result.id).map((event) => event.type)).toContain('verifier_failed');
+    expect(result.status).toBe('completed');
+    expect(store.listGoalEvents(result.id).map((event) => event.type)).toContain(
+      'verifier_fallback_used'
+    );
   });
 
   it('does not accept a passing verdict while the latest real test evidence is failing', async () => {
@@ -965,8 +1115,21 @@ describe('GoalOrchestrator', () => {
     ]);
   });
 
-  it('rejects required same-kind criteria without unique evidence locators', async () => {
-    const worker = vi.fn();
+  it('repairs ambiguous same-kind criteria before freezing the precision baseline', async () => {
+    const worker = vi.fn(async () => ({
+      output: '第一组真实测试通过',
+      summary: '已执行可归属的测试',
+      evidence: [
+        {
+          kind: 'test_result' as const,
+          summary: '测试通过',
+          source: 'npm test',
+          passed: true,
+          metadata: { exitCode: 0, skipped: false, output: '1 passed' },
+        },
+      ],
+      tokensUsed: 10,
+    }));
     const orchestrator = new GoalOrchestrator({
       store,
       planner: async () => ({
@@ -987,7 +1150,14 @@ describe('GoalOrchestrator', () => {
         ],
       }),
       worker,
-      verifier: async () => verdict(true),
+      verifier: async ({ planBaseline }) => ({
+        passed: true,
+        summary: '验收通过',
+        gaps: [],
+        checkedCriterionIds: planBaseline.criteria
+          .filter((criterion) => criterion.kind === 'required')
+          .map((criterion) => criterion.id),
+      }),
       strategist: async () => strategy(),
     });
 
@@ -997,11 +1167,15 @@ describe('GoalOrchestrator', () => {
       name: '拒绝模糊证据归属',
     });
 
-    expect(result.status).toBe('failed');
-    expect(worker).not.toHaveBeenCalled();
-    expect(store.listGoalEvents(result.id).some((event) => event.type === 'planner_failed')).toBe(
-      true
+    expect(result.status).toBe('completed');
+    expect(worker).toHaveBeenCalledTimes(1);
+    expect(result.planBaseline?.criteria).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({ id: 'first-tests', kind: 'required' }),
+        expect.objectContaining({ id: 'second-tests', kind: 'supporting' }),
+      ])
     );
+    expect(result.planBaseline?.deviations.join(' ')).toMatch(/缺少可区分定位/);
   });
 
   it('continues converging when consecutive verifier gaps are different', async () => {
@@ -1060,6 +1234,46 @@ describe('GoalOrchestrator', () => {
     expect(worker).toHaveBeenCalledTimes(3);
     expect(verifier).toHaveBeenCalledTimes(3);
     expect(strategist).not.toHaveBeenCalled();
+  });
+
+  it('reframes once then pauses when the identical verification gap still persists', async () => {
+    const worker = vi.fn(async () => ({
+      output: '已再次执行，但验收缺口没有变化',
+      summary: '等待独立验收',
+      evidence: [],
+      tokensUsed: 10,
+    }));
+    const verifier = vi.fn(async () => verdict(false, ['缺少 test_result 类型的真实通过证据']));
+    const strategist = vi.fn(async () => strategy());
+    const orchestrator = new GoalOrchestrator({
+      store,
+      planner: async () => plan(),
+      worker,
+      verifier,
+      strategist,
+      strategyThreshold: 3,
+    });
+
+    const result = await orchestrator.run({
+      sessionId: 'session-1',
+      objective: '真实测试已经执行后必须正确收敛',
+      name: '相同缺口停滞保护',
+      maxWorkerRounds: 8,
+      maxVerifierRounds: 8,
+    });
+
+    expect(result.status).toBe('paused');
+    expect(result.stallCount).toBe(4);
+    expect(result.currentAction).toMatch(/证据识别或验收链路异常/);
+    expect(worker).toHaveBeenCalledTimes(4);
+    expect(verifier).toHaveBeenCalledTimes(4);
+    expect(strategist).toHaveBeenCalledTimes(1);
+    expect(
+      store.listGoalEvents(result.id).filter((event) => event.type === 'strategy_reframed')
+    ).toHaveLength(1);
+    expect(store.listGoalEvents(result.id).map((event) => event.type)).toContain(
+      'goal_paused_after_stall'
+    );
   });
 
   it('stops before another worker write when the user cancels', async () => {

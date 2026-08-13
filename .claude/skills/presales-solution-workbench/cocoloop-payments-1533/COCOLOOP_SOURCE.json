@@ -1,0 +1,19 @@
+{
+  "id": "1533",
+  "directory": "cocoloop-payments-fundraiseup-1533",
+  "category": "支付",
+  "categorySlug": "payments",
+  "sourceTag": "pay",
+  "sourceUrl": "https://hub.cocoloop.cn/skills/1533",
+  "title": "fundraiseup",
+  "subtitle": "非营利组织筹款API全能助手",
+  "description": "FundraiseUp官方API文档技能，支持非营利组织管理捐赠、定期计划、支持者数据及捐赠者门户，需配合Stripe支付使用。",
+  "creator": "Aamish99",
+  "bssLevel": "A",
+  "sourceTrust": "",
+  "version": "",
+  "assetName": "fundraiseup.zip",
+  "downloadUrl": "https://dl.cocoloop.cn/bss/skills/fundraiseup.zip",
+  "redistributionLicenseStatus": "unverified",
+  "status": "installed"
+}

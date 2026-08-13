@@ -1,0 +1,19 @@
+{
+  "id": "6829",
+  "directory": "cocoloop-finance-mintgarden-6829",
+  "category": "财务",
+  "categorySlug": "finance",
+  "sourceTag": "finance-accounting",
+  "sourceUrl": "https://hub.cocoloop.cn/skills/6829",
+  "title": "mintgarden",
+  "subtitle": "Chia NFT 市场数据实时追踪",
+  "description": "基于 MintGarden API 的 Chia 生态 NFT 数据分析工具，提供实时地板价、交易量及趋势洞察，助力投资者精准把握市场动态。",
+  "creator": "Koba42Corp",
+  "bssLevel": "S+",
+  "sourceTrust": "",
+  "version": "",
+  "assetName": "mintgarden.zip",
+  "downloadUrl": "https://dl.cocoloop.cn/bss/skills/mintgarden.zip",
+  "redistributionLicenseStatus": "unverified",
+  "status": "installed"
+}

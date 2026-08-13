@@ -1,0 +1,19 @@
+{
+  "id": "8055",
+  "directory": "cocoloop-git-git-8055",
+  "category": "Git",
+  "categorySlug": "git",
+  "sourceTag": "git",
+  "sourceUrl": "https://hub.cocoloop.cn/skills/8055",
+  "title": "Git",
+  "subtitle": "团队协作版控最佳实践手册",
+  "description": "Git版本控制最佳实践指南，涵盖日常命令、分支策略与冲突解决，适合团队协作场景",
+  "creator": "ivangdavila",
+  "bssLevel": "S+",
+  "sourceTrust": "",
+  "version": "",
+  "assetName": "ivangdavila-git-1.0.8.zip",
+  "downloadUrl": "https://dl.cocoloop.cn/bss/skills/ivangdavila-git-1.0.8.zip",
+  "redistributionLicenseStatus": "unverified",
+  "status": "installed"
+}

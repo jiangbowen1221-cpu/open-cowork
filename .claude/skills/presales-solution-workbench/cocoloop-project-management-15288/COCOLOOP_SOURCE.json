@@ -1,0 +1,19 @@
+{
+  "id": "15288",
+  "directory": "cocoloop-project-management-linear-15288",
+  "category": "项目管理",
+  "categorySlug": "project-management",
+  "sourceTag": "project-program-management",
+  "sourceUrl": "https://hub.cocoloop.cn/skills/15288",
+  "title": "Linear",
+  "subtitle": "GraphQL 驱动的项目管理工具",
+  "description": "基于 Maton 提供的 OAuth 托管认证，通过 GraphQL 全面查询与管理 Linear 的问题与项目，无缝集成现有工作流。",
+  "creator": "byungkyu",
+  "bssLevel": "A",
+  "sourceTrust": "",
+  "version": "",
+  "assetName": "byungkyu-linear-api-1.0.5.zip",
+  "downloadUrl": "https://dl.cocoloop.cn/bss/skills/byungkyu-linear-api-1.0.5.zip",
+  "redistributionLicenseStatus": "unverified",
+  "status": "installed"
+}

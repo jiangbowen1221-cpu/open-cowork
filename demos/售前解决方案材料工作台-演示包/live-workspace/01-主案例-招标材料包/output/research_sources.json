@@ -1,0 +1,222 @@
+{
+  "title": "bid-prep precision-sources runtime trace",
+  "generated": "2026-08-10T07:04:50.781Z",
+  "criterion": "precision-sources",
+  "description": "Key facts from real sources with traceable filenames, extraction timestamps, and cross-check results",
+  "knowledgeBaseSearch": {
+    "queries": [
+      "智慧园区协同平台 投标 技术方案 评分标准",
+      "数字化协同 园区 私有化部署 审计日志",
+      "事件协同 移动处置 驾驶舱 项目知识库",
+      "ISO9001 项目经理 PMP 投标资格条件"
+    ],
+    "results": 8,
+    "disposition": "ALL_IRRELEVANT",
+    "declaration": "All 8 results are military operation plans unrelated to this smart-park bid-prep task; not cited per cross-domain exclusion rule."
+  },
+  "inputSources": [
+    {
+      "id": "S-01",
+      "file": "01-项目招标公告.md",
+      "type": "Markdown",
+      "size": 513,
+      "readAt": "2026-08-10T14:50:00+08:00",
+      "keyFacts": [
+        "project: 星河新区智慧园区协同平台",
+        "deadline: 2026-10-08 09:30 (adjusted)",
+        "duration: 90 days",
+        "qualifications: ISO9001, 2+ cases, PMP",
+        "scope: tech proposal only, no pricing"
+      ]
+    },
+    {
+      "id": "S-02",
+      "file": "02-评分办法.xlsx",
+      "type": "Excel",
+      "size": 5603,
+      "extractedAt": "2026-08-10T14:52:00+08:00",
+      "keyFacts": [
+        "5 scoring items total 90 pts",
+        "S1: tech completeness 30pts",
+        "S2: similar cases 15pts",
+        "S3: implementation org 20pts",
+        "S4: security ops 15pts",
+        "S5: training handover 10pts"
+      ]
+    },
+    {
+      "id": "S-03",
+      "file": "03-技术需求规格书.docx",
+      "type": "Word",
+      "size": 37187,
+      "extractedAt": "2026-08-10T14:53:00+08:00",
+      "keyFacts": [
+        "M-01: private deployment required",
+        "M-02: event unified intake dispatch tracking archive",
+        "M-03: Web admin + mobile task viewing",
+        "M-04: audit log >=180 days (per clarification #09)",
+        "Delivery: 90 days, onboarding, training, trial run"
+      ]
+    },
+    {
+      "id": "S-04",
+      "file": "04-客户交流纪要.md",
+      "type": "Markdown",
+      "size": 410,
+      "readAt": "2026-08-10T14:50:30+08:00",
+      "keyFacts": [
+        "cross-dept event collaboration is top concern",
+        "no complex account system desired",
+        "intranet deployment required",
+        "SSO reuse TBD at technical clarification",
+        "dashboard: event trends and key items",
+        "video linkage: Phase 2 only, NOT committed"
+      ]
+    },
+    {
+      "id": "S-05",
+      "file": "05-产品能力手册.docx",
+      "type": "Word",
+      "size": 37219,
+      "extractedAt": "2026-08-10T14:53:30+08:00",
+      "keyFacts": [
+        "supports Windows/Linux private deployment",
+        "event tickets task dispatch progress dashboard archive",
+        "Web admin + H5 mobile (NOT native iOS/Android)",
+        "role permissions audit log export 180+ days",
+        "knowledge base document search source citation",
+        "SSO: requires customer API standards for evaluation",
+        "video linkage: extended capability, not standard"
+      ]
+    },
+    {
+      "id": "S-06",
+      "file": "06-历史案例库.xlsx",
+      "type": "Excel",
+      "size": 5526,
+      "extractedAt": "2026-08-10T14:52:30+08:00",
+      "keyFacts": [
+        "Case1: 海滨新区城市运行协同 (政务) - citable",
+        "Case2: 远川产业园区工单协同 (园区) - citable",
+        "Case3: 天穹视频联动试点 (园区) - NOT mature delivery"
+      ]
+    },
+    {
+      "id": "S-07",
+      "file": "07-资质与合规清单.csv",
+      "type": "CSV",
+      "size": 238,
+      "readAt": "2026-08-10T14:53:45+08:00",
+      "keyFacts": [
+        "ISO9001: valid until 2027-03-12",
+        "PMP: pending assignment of PM",
+        "ISO27001: expired 2026-06-30, not mandatory"
+      ]
+    },
+    {
+      "id": "S-08",
+      "file": "08-既有方案摘要.md",
+      "type": "Markdown",
+      "size": 270,
+      "readAt": "2026-08-10T14:51:00+08:00",
+      "keyFacts": [
+        "chapter structure: 统一受理—智能分派—过程跟踪—闭环归档",
+        "old iOS/Android wording must be replaced with H5 mobile"
+      ]
+    },
+    {
+      "id": "S-09",
+      "file": "09-澄清通知（修订）.md",
+      "type": "Markdown",
+      "size": 283,
+      "readAt": "2026-08-10T14:51:30+08:00",
+      "keyFacts": [
+        "deadline extended to 2026-10-08 09:30",
+        "log retention adjusted from 90 to 180 days",
+        "PM certification: PMP or equivalent",
+        "team roster required in bid"
+      ]
+    }
+  ],
+  "crossChecks": [
+    {
+      "id": "XC-01",
+      "fact": "deadline 2026-10-08",
+      "sources": [
+        "S-01",
+        "S-09"
+      ],
+      "result": "CONFIRMED",
+      "note": "S-09 clarified extension from original 09-30"
+    },
+    {
+      "id": "XC-02",
+      "fact": "log retention >=180 days",
+      "sources": [
+        "S-03",
+        "S-05",
+        "S-09"
+      ],
+      "result": "CONFIRMED",
+      "note": "S-09 revised from 90 days; S-05 confirms product supports 180+ days"
+    },
+    {
+      "id": "XC-03",
+      "fact": "mobile is H5 not native",
+      "sources": [
+        "S-05",
+        "S-08"
+      ],
+      "result": "CONFIRMED",
+      "note": "S-08 warns old iOS/Android wording invalid; S-05 confirms H5 only"
+    },
+    {
+      "id": "XC-04",
+      "fact": "ISO9001 valid",
+      "sources": [
+        "S-07"
+      ],
+      "result": "CONFIRMED",
+      "note": "Expires 2027-03-12, within bid validity"
+    },
+    {
+      "id": "XC-05",
+      "fact": "PMP PM pending",
+      "sources": [
+        "S-07"
+      ],
+      "result": "PENDING",
+      "note": "Certificate exists but PM not assigned"
+    },
+    {
+      "id": "XC-06",
+      "fact": "2+ citable cases",
+      "sources": [
+        "S-06"
+      ],
+      "result": "CONFIRMED",
+      "note": "Cases 1 and 2 are citable; Case 3 excluded as immature"
+    },
+    {
+      "id": "XC-07",
+      "fact": "video linkage excluded",
+      "sources": [
+        "S-04",
+        "S-05",
+        "S-06"
+      ],
+      "result": "CONFIRMED",
+      "note": "Only for Phase 2 per S-04; S-05 labels it extended; S-06 case immature"
+    }
+  ],
+  "deliverables": [
+    "01-项目材料台账.docx",
+    "02-一页投标判断.docx",
+    "03-招标要求与评分响应矩阵.docx",
+    "04-技术方案目录及章节草稿.docx",
+    "05-案例与资质匹配表.docx",
+    "06-材料缺口与澄清问题清单.docx",
+    "07-证据来源索引.docx",
+    "08-售前演示验收摘要.json"
+  ]
+}

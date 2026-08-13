@@ -12,17 +12,26 @@ describe('built-in web search capability', () => {
     const runner = readProjectFile('src/main/claude/agent-runner.ts');
     const runtimeConfig = readProjectFile('src/main/runtime/runtime-config-extension.ts');
     const bundleScript = readProjectFile('scripts/bundle-mcp.js');
+    const prebuildCheck = readProjectFile('scripts/pre-build-check.js');
     const server = readProjectFile('src/main/mcp/web-search-server.ts');
+    const core = readProjectFile('src/main/mcp/web-search-core.ts');
 
     expect(configStore).toContain("BUILTIN_WEB_SEARCH_SERVER_ID = 'builtin-web-search'");
     expect(configStore).toContain('ensureBuiltinWebSearchServer()');
     expect(configStore).toContain('enabled: true');
     expect(bundleScript).toContain("entry: 'web-search-server.ts'");
+    expect(prebuildCheck).toContain('.bundle-resources/mcp/web-search-server.js');
     expect(server).toContain("name: 'WebSearch'");
     expect(server).toContain("name: 'WebFetch'");
+    expect(core).toContain('fuseSearchResults');
+    expect(core).toContain('duckDuckGoProvider()');
+    expect(core).toContain('bingRssProvider()');
+    expect(core).toContain('validatePublicUrlSyntax');
     expect(runner).toContain('...(extensionResult.systemPromptSections || [])');
     expect(runtimeConfig).toContain('use the built-in Web_Search tools');
     expect(runtimeConfig).toContain('mcp__Web_Search__WebSearch');
     expect(runtimeConfig).toContain('mcp__Web_Search__WebFetch');
+    expect(configStore).toContain("'@upstash/context7-mcp@3.2.4'");
+    expect(runtimeConfig).toContain('mcp__Context7__query-docs');
   });
 });

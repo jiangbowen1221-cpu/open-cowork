@@ -1,0 +1,19 @@
+{
+  "id": "8880",
+  "directory": "cocoloop-testing-code-mentor-8880",
+  "category": "测试",
+  "categorySlug": "testing",
+  "sourceTag": "testing",
+  "sourceUrl": "https://hub.cocoloop.cn/skills/8880",
+  "title": "Code Mentor",
+  "subtitle": "全场景 AI 编程导师",
+  "description": "基于 8 大教学模式和参考知识库的 AI 编程导师，通过引导式问答帮助用户学习编程、调试代码和掌握算法。",
+  "creator": "samuelkahessay",
+  "bssLevel": "S",
+  "sourceTrust": "",
+  "version": "",
+  "assetName": "samuelkahessay-code-mentor-1.0.2.zip",
+  "downloadUrl": "https://dl.cocoloop.cn/bss/skills/samuelkahessay-code-mentor-1.0.2.zip",
+  "redistributionLicenseStatus": "unverified",
+  "status": "installed"
+}

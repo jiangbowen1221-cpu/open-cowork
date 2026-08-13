@@ -1,0 +1,19 @@
+{
+  "id": "8969",
+  "directory": "cocoloop-backend-backend-patterns-8969",
+  "category": "后端",
+  "categorySlug": "backend",
+  "sourceTag": "backend",
+  "sourceUrl": "https://hub.cocoloop.cn/skills/8969",
+  "title": "Backend Patterns",
+  "subtitle": "生产级后端架构模式指南",
+  "description": "后端架构最佳实践指南，涵盖API设计、数据库优化、缓存策略与认证授权模式，S级安全认证的教育性文档。",
+  "creator": "charmmm718",
+  "bssLevel": "A",
+  "sourceTrust": "",
+  "version": "",
+  "assetName": "charmmm718-backend-patterns-0.1.2.zip",
+  "downloadUrl": "https://dl.cocoloop.cn/bss/skills/charmmm718-backend-patterns-0.1.2.zip",
+  "redistributionLicenseStatus": "unverified",
+  "status": "installed"
+}

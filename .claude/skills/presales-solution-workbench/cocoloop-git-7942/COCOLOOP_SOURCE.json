@@ -1,0 +1,19 @@
+{
+  "id": "7942",
+  "directory": "cocoloop-git-code-analysis-skills-7942",
+  "category": "Git",
+  "categorySlug": "git",
+  "sourceTag": "git",
+  "sourceUrl": "https://hub.cocoloop.cn/skills/7942",
+  "title": "Code Analysis Skills",
+  "subtitle": "Git 仓库开发者效率与摸鱼指数分析仪",
+  "description": "纯本地 Git 仓库分析工具，提供开发者效率、代码质量、摸鱼指数的量化评估与团队对比，数据零上传。",
+  "creator": "wscats",
+  "bssLevel": "S",
+  "sourceTrust": "",
+  "version": "",
+  "assetName": "wscats-code-analysis-skills-1.0.6.zip",
+  "downloadUrl": "https://dl.cocoloop.cn/bss/skills/wscats-code-analysis-skills-1.0.6.zip",
+  "redistributionLicenseStatus": "unverified",
+  "status": "installed"
+}

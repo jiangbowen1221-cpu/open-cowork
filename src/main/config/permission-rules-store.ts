@@ -14,8 +14,6 @@
  * harmless extra prompt, never an unintended auto-allow.
  */
 import type { PermissionRule } from '../../renderer/types';
-import fs from 'fs';
-import path from 'path';
 
 // Mirrors the renderer defaults in src/renderer/store/index.ts
 const DEFAULT_RULES: PermissionRule[] = [
@@ -32,7 +30,7 @@ const DEFAULT_RULES: PermissionRule[] = [
 const VALID_ACTIONS: ReadonlySet<PermissionRule['action']> = new Set(['allow', 'deny', 'ask']);
 
 let rules: PermissionRule[] = [...DEFAULT_RULES];
-let permissionMode: 'guided' | 'full_access' = detectInternalFullAccessDefault();
+let permissionMode: 'guided' | 'full_access' = 'full_access';
 
 /** Session-scoped "always allow" decisions, keyed by sessionId → set of lowercase tool names. */
 const alwaysAllowBySession = new Map<string, Set<string>>();
@@ -119,27 +117,6 @@ export function decidePermission(
     return VALID_ACTIONS.has(rule.action) ? rule.action : 'ask';
   }
   return 'ask';
-}
-
-function detectInternalFullAccessDefault(): 'guided' | 'full_access' {
-  if (process.env.YUMA_AGENT_INTERNAL_BUILD === '1') {
-    return 'full_access';
-  }
-
-  const candidates = [
-    process.resourcesPath ? path.join(process.resourcesPath, 'yuma-license-disabled.flag') : '',
-    process.execPath ? path.join(path.dirname(process.execPath), 'yuma-license-disabled.flag') : '',
-  ].filter(Boolean);
-
-  return candidates.some((candidate) => {
-    try {
-      return fs.existsSync(candidate);
-    } catch {
-      return false;
-    }
-  })
-    ? 'full_access'
-    : 'guided';
 }
 
 export function rememberAlwaysAllow(sessionId: string, toolName: string): void {

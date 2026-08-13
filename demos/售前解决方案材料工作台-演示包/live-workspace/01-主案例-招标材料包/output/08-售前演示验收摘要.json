@@ -1,0 +1,87 @@
+{
+  "project": "星河新区智慧园区协同平台项目",
+  "mode": "bid-prep",
+  "generated_at": "2026-08-10T15:01:54.153536",
+  "deliverables": [
+    {
+      "file": "01-项目材料台账.docx",
+      "description": "9份输入材料清单及核心内容摘要"
+    },
+    {
+      "file": "02-一页投标判断.docx",
+      "description": "投标可行性判断：具备投标条件，建议参与"
+    },
+    {
+      "file": "03-招标要求与评分响应矩阵.docx",
+      "description": "5项评分项（总分90）响应策略、4项强制要求逐条响应"
+    },
+    {
+      "file": "04-技术方案目录及章节草稿.docx",
+      "description": "8章技术方案目录及关键章节草稿要点"
+    },
+    {
+      "file": "05-案例与资质匹配表.docx",
+      "description": "3个案例匹配分析、3项资质匹配判定"
+    },
+    {
+      "file": "06-材料缺口与澄清问题清单.docx",
+      "description": "9个材料缺口、6个澄清问题、3个不应纳入响应内容"
+    },
+    {
+      "file": "07-证据来源索引.docx",
+      "description": "9个来源索引、10个关键事实交叉引用"
+    },
+    {
+      "file": "08-售前演示验收摘要.json",
+      "description": "本文档，验收摘要"
+    }
+  ],
+  "bid_readiness": {
+    "conclusion": "具备投标条件，建议参与",
+    "qualification_status": {
+      "ISO9001": "已满足",
+      "cases_count": "2个可引用（满足≥2要求）",
+      "PMP_project_manager": "待确认（需指定拟派人员）"
+    },
+    "mandatory_tech_status": {
+      "M01_private_deployment": "已满足",
+      "M02_event_collaboration": "已满足",
+      "M03_web_mobile": "已满足",
+      "M04_audit_log_180d": "已满足"
+    },
+    "scoring_total": 90,
+    "high_confidence_items": 2,
+    "medium_confidence_items": 3,
+    "low_confidence_items": 0
+  },
+  "gaps_summary": {
+    "high_priority": 2,
+    "medium_priority": 5,
+    "low_priority": 2,
+    "total": 9
+  },
+  "clarification_questions": 6,
+  "excluded_from_response": [
+    "视频联动（二期需求，非本期）",
+    "原生iOS/Android App（产品手册仅确认H5）",
+    "天穹视频联动试点案例（不可承诺成熟交付）"
+  ],
+  "enterprise_knowledge_search": {
+    "status": "searched_but_irrelevant",
+    "queries": 4,
+    "results": 8,
+    "declaration": "全部结果属于军事作战方案等不相关领域，按跨域文档不得引用规则不予采用"
+  },
+  "pending_manual_review": [
+    "拟派项目经理人选确认",
+    "PMP或同等项目管理证明提交",
+    "统一身份认证对接方案评估",
+    "客户IT环境信息补充",
+    "SSO接口标准获取",
+    "管理驾驶舱KPI需求细化",
+    "故障响应SLA协商",
+    "驻场人员数量确认",
+    "试运行考核标准确认",
+    "最终投标文件质量审查"
+  ]
+}

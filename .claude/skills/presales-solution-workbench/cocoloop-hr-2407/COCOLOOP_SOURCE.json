@@ -1,0 +1,19 @@
+{
+  "id": "2407",
+  "directory": "cocoloop-hr-afrexai-employee-onboarding-2407",
+  "category": "人力资源",
+  "categorySlug": "hr",
+  "sourceTag": "human-resources",
+  "sourceUrl": "https://hub.cocoloop.cn/skills/2407",
+  "title": "afrexai-employee-onboarding",
+  "subtitle": "数据驱动的90天人才留存方案",
+  "description": "基于 Brandon Hall Group 研究数据的结构化入职计划生成器，帮助 HR 和管理者将新员工流失率降低 82%、缩短 34% 的达产周期。",
+  "creator": "1kalin",
+  "bssLevel": "S",
+  "sourceTrust": "",
+  "version": "",
+  "assetName": "afrexai-employee-onboarding.zip",
+  "downloadUrl": "https://dl.cocoloop.cn/bss/skills/afrexai-employee-onboarding.zip",
+  "redistributionLicenseStatus": "unverified",
+  "status": "installed"
+}

@@ -15,6 +15,7 @@ import type {
 } from '../types';
 import { applySessionUpdate } from '../utils/session-update';
 import { mergeAgentRun } from '../utils/run-state';
+import type { AppMainView } from '../app-primary-surface';
 
 export type GlobalNoticeType = 'info' | 'warning' | 'error' | 'success';
 export type GlobalNoticeAction = 'open_api_settings';
@@ -95,7 +96,7 @@ interface AppState {
   contextPanelCollapsed: boolean;
   showSettings: boolean;
   settingsTab: string | null;
-  mainView: 'welcome' | 'specialized-apps';
+  mainView: AppMainView;
 
   // Permission
   pendingPermission: PermissionRequest | null;
@@ -168,7 +169,7 @@ interface AppState {
   setContextPanelCollapsed: (collapsed: boolean) => void;
   setShowSettings: (show: boolean) => void;
   setSettingsTab: (tab: string | null) => void;
-  setMainView: (view: 'welcome' | 'specialized-apps') => void;
+  setMainView: (view: AppMainView) => void;
 
   setPendingPermission: (permission: PermissionRequest | null) => void;
 
@@ -219,7 +220,7 @@ const defaultSettings: Settings = {
     'glob',
     'grep',
   ],
-  permissionMode: 'guided',
+  permissionMode: 'full_access',
   permissionRules: [
     { tool: 'read', action: 'allow' },
     { tool: 'glob', action: 'allow' },

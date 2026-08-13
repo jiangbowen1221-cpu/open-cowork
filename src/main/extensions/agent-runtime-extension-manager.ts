@@ -8,6 +8,7 @@ import type {
   RuntimeProviderPatch,
   SessionDeletedContext,
 } from './agent-runtime-extension';
+import type { MemoryCitation } from '../../renderer/types';
 import { logError, logWarn } from '../utils/logger';
 
 function mergeCustomTools(tools: AgentRuntimeCustomTool[]): AgentRuntimeCustomTool[] {
@@ -41,6 +42,7 @@ export class AgentRuntimeExtensionManager {
 
   async beforeSessionRun(context: BeforeSessionRunContext): Promise<BeforeSessionRunResult> {
     const promptPrefixes: string[] = [];
+    const memoryCitations: MemoryCitation[] = [];
     const customTools: AgentRuntimeCustomTool[] = [];
     const systemPromptSections: string[] = [];
     const providerPatches: RuntimeProviderPatch[] = [];
@@ -57,6 +59,9 @@ export class AgentRuntimeExtensionManager {
         }
         if (result.promptPrefix?.trim()) {
           promptPrefixes.push(result.promptPrefix.trim());
+        }
+        if (result.memoryCitations?.length) {
+          memoryCitations.push(...result.memoryCitations);
         }
         if (result.customTools?.length) {
           customTools.push(...result.customTools);
@@ -82,6 +87,7 @@ export class AgentRuntimeExtensionManager {
 
     return {
       promptPrefix: promptPrefixes.join('\n\n').trim() || undefined,
+      memoryCitations,
       customTools: mergeCustomTools(customTools),
       systemPromptSections,
       providerPatches,

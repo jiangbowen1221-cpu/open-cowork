@@ -46,6 +46,24 @@ describe('serializeMessageContentForHistory', () => {
     expect(serializeMessageContentForHistory(blocks)).toBe('kept');
   });
 
+  it('does not replay persisted memory citations into model conversation history', () => {
+    const blocks: ContentBlock[] = [
+      { type: 'text', text: 'answer' },
+      {
+        type: 'memory_citation',
+        citations: [
+          {
+            id: 'core:preferences.demo',
+            kind: 'core',
+            title: 'demo',
+            summary: '用户关注演示稳定性',
+          },
+        ],
+      },
+    ];
+    expect(serializeMessageContentForHistory(blocks)).toBe('answer');
+  });
+
   it('wraps thinking blocks in <thinking> tags', () => {
     const blocks: ContentBlock[] = [{ type: 'thinking', thinking: 'reasoning trace' }];
     expect(serializeMessageContentForHistory(blocks)).toBe('<thinking>reasoning trace</thinking>');

@@ -1,0 +1,19 @@
+{
+  "id": "9545",
+  "directory": "cocoloop-legal-pdf-form-filler-9545",
+  "category": "法律",
+  "categorySlug": "legal",
+  "sourceTag": "legal",
+  "sourceUrl": "https://hub.cocoloop.cn/skills/9545",
+  "title": "Pdf Form Filler",
+  "subtitle": "智能PDF表单批量填充工具",
+  "description": "一键自动填写PDF表单文本和勾选框，本地处理确保数据绝对安全，轻松搞定政府表格、申请表和调查问卷。",
+  "creator": "raulsimpetru",
+  "bssLevel": "S",
+  "sourceTrust": "",
+  "version": "",
+  "assetName": "raulsimpetru-pdf-form-filler-0.2.0.zip",
+  "downloadUrl": "https://dl.cocoloop.cn/bss/skills/raulsimpetru-pdf-form-filler-0.2.0.zip",
+  "redistributionLicenseStatus": "unverified",
+  "status": "installed"
+}

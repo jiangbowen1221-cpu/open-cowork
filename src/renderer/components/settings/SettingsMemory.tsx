@@ -39,6 +39,20 @@ const DEFAULT_MEMORY_RUNTIME: MemoryRuntimeConfig = {
   evalMaxRounds: 12,
   evalArtifactsRoot: '',
   promptIterationRounds: 2,
+  autoDreamEnabled: true,
+  autoDreamIdleMinutes: 15,
+  autoDreamIntervalMinutes: 360,
+  syncEnabled: false,
+  syncBaseUrl: '',
+  syncToken: '',
+  syncTimeoutMs: 20_000,
+  graphProvider: 'sqlite',
+  cogneeEnabled: false,
+  cogneeBaseUrl: 'http://localhost:8000',
+  cogneeApiKey: '',
+  cogneeBearerToken: '',
+  cogneeDatasetName: 'memory-center',
+  cogneeTimeoutMs: 20_000,
 };
 
 function cloneRuntimeConfig(runtime?: MemoryRuntimeConfig): MemoryRuntimeConfig {
@@ -59,6 +73,24 @@ function cloneRuntimeConfig(runtime?: MemoryRuntimeConfig): MemoryRuntimeConfig 
     evalArtifactsRoot: source.evalArtifactsRoot ?? DEFAULT_MEMORY_RUNTIME.evalArtifactsRoot,
     promptIterationRounds:
       source.promptIterationRounds ?? DEFAULT_MEMORY_RUNTIME.promptIterationRounds,
+    autoDreamEnabled: source.autoDreamEnabled ?? DEFAULT_MEMORY_RUNTIME.autoDreamEnabled,
+    autoDreamIdleMinutes:
+      source.autoDreamIdleMinutes ?? DEFAULT_MEMORY_RUNTIME.autoDreamIdleMinutes,
+    autoDreamIntervalMinutes:
+      source.autoDreamIntervalMinutes ?? DEFAULT_MEMORY_RUNTIME.autoDreamIntervalMinutes,
+    syncEnabled: source.syncEnabled ?? DEFAULT_MEMORY_RUNTIME.syncEnabled,
+    syncBaseUrl: source.syncBaseUrl ?? DEFAULT_MEMORY_RUNTIME.syncBaseUrl,
+    syncToken: source.syncToken ?? DEFAULT_MEMORY_RUNTIME.syncToken,
+    syncTimeoutMs: source.syncTimeoutMs ?? DEFAULT_MEMORY_RUNTIME.syncTimeoutMs,
+    graphProvider: source.graphProvider ?? DEFAULT_MEMORY_RUNTIME.graphProvider,
+    cogneeEnabled: source.cogneeEnabled ?? DEFAULT_MEMORY_RUNTIME.cogneeEnabled,
+    cogneeBaseUrl: source.cogneeBaseUrl ?? DEFAULT_MEMORY_RUNTIME.cogneeBaseUrl,
+    cogneeApiKey: source.cogneeApiKey ?? DEFAULT_MEMORY_RUNTIME.cogneeApiKey,
+    cogneeBearerToken:
+      source.cogneeBearerToken ?? DEFAULT_MEMORY_RUNTIME.cogneeBearerToken,
+    cogneeDatasetName:
+      source.cogneeDatasetName ?? DEFAULT_MEMORY_RUNTIME.cogneeDatasetName,
+    cogneeTimeoutMs: source.cogneeTimeoutMs ?? DEFAULT_MEMORY_RUNTIME.cogneeTimeoutMs,
   };
 }
 

@@ -1,0 +1,19 @@
+{
+  "id": "5890",
+  "directory": "cocoloop-real-estate-data-evolution-analysis-5890",
+  "category": "房产",
+  "categorySlug": "real-estate",
+  "sourceTag": "real-estate",
+  "sourceUrl": "https://hub.cocoloop.cn/skills/5890",
+  "title": "data-evolution-analysis",
+  "subtitle": "建筑企业数字化成熟度评估专家",
+  "description": "基于DDC方法论，为建筑组织提供从纸质流程到预测性分析的六阶段数字化成熟度评估，生成定制化改进路线图。",
+  "creator": "datadrivenconstruction",
+  "bssLevel": "S",
+  "sourceTrust": "",
+  "version": "",
+  "assetName": "data-evolution-analysis.zip",
+  "downloadUrl": "https://dl.cocoloop.cn/bss/skills/data-evolution-analysis.zip",
+  "redistributionLicenseStatus": "unverified",
+  "status": "installed"
+}

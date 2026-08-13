@@ -1,0 +1,19 @@
+{
+  "id": "5259",
+  "directory": "cocoloop-health-muscle-gain-5259",
+  "category": "健康",
+  "categorySlug": "health",
+  "sourceTag": "healthcare-life-sciences",
+  "sourceUrl": "https://hub.cocoloop.cn/skills/5259",
+  "title": "muscle-gain",
+  "subtitle": "科学增肌与力量追踪专家",
+  "description": "clawd-team 开发的纯本地健身追踪工具，通过数据化记录体重、蛋白质与力量训练，助您科学实现增肌目标，全程隐私加密无上传。",
+  "creator": "jhillin8",
+  "bssLevel": "A",
+  "sourceTrust": "",
+  "version": "",
+  "assetName": "muscle-gain.zip",
+  "downloadUrl": "https://dl.cocoloop.cn/bss/skills/muscle-gain.zip",
+  "redistributionLicenseStatus": "unverified",
+  "status": "installed"
+}

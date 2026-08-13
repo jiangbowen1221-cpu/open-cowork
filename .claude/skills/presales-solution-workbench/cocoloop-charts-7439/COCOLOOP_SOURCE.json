@@ -1,0 +1,19 @@
+{
+  "id": "7439",
+  "directory": "cocoloop-charts-gedcom-explorer-7439",
+  "category": "图表",
+  "categorySlug": "charts",
+  "sourceTag": "chart",
+  "sourceUrl": "https://hub.cocoloop.cn/skills/7439",
+  "title": "gedcom-explorer",
+  "subtitle": "一键生成互动家族历史档案馆",
+  "description": "离线解析 GEDCOM 家谱文件，生成自包含交互式 HTML 仪表板，零依赖零上传，保护家族隐私数据安全。",
+  "creator": "justinhartbiz",
+  "bssLevel": "S",
+  "sourceTrust": "",
+  "version": "",
+  "assetName": "gedcom-explorer.zip",
+  "downloadUrl": "https://dl.cocoloop.cn/bss/skills/gedcom-explorer.zip",
+  "redistributionLicenseStatus": "unverified",
+  "status": "installed"
+}

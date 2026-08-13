@@ -1,0 +1,19 @@
+{
+  "id": "80",
+  "directory": "cocoloop-business-operations-self-integration-80",
+  "category": "运营",
+  "categorySlug": "business-operations",
+  "sourceTag": "operations",
+  "sourceUrl": "https://hub.cocoloop.cn/skills/80",
+  "title": "self-integration",
+  "subtitle": "一键连接千款SaaS的智能集成中枢",
+  "description": "Membrane官方推出的万能SaaS集成技能，通过单一API连接Slack、GitHub、Salesforce等任意外部服务，实现跨平台数据同步与自动化操作。",
+  "creator": "bratchenko",
+  "bssLevel": "S",
+  "sourceTrust": "",
+  "version": "",
+  "assetName": "self-integration.zip",
+  "downloadUrl": "https://dl.cocoloop.cn/bss/skills/self-integration.zip",
+  "redistributionLicenseStatus": "unverified",
+  "status": "installed"
+}

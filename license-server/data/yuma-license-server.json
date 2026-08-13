@@ -9,11 +9,128 @@
       "status": "active",
       "created_at": 1783264849322,
       "updated_at": 1783264849322
+    },
+    {
+      "id": "cus_28a21b92928fb41fb0",
+      "name": "鼎邦",
+      "contact": "",
+      "notes": "",
+      "status": "active",
+      "created_at": 1784170208251,
+      "updated_at": 1784170213806
     }
   ],
   "licenses": [],
   "activations": [],
   "events": [
+    {
+      "id": "evt_4c1bc597e78d234c24",
+      "type": "offline.license.issued",
+      "license_id": null,
+      "activation_id": null,
+      "machine_id": "07e6a8a717cf63158d017c10e8cc07cf6bacaeb11075306519cab0d984d625af",
+      "message": "为客户 xz 签发离线机器授权码",
+      "created_at": 1786417510989
+    },
+    {
+      "id": "evt_90fef584abeb74a066",
+      "type": "offline.license.issued",
+      "license_id": null,
+      "activation_id": null,
+      "machine_id": "7a28663b8990e7dd87463b12563549e1943356fd7d71ed0bed34630968052531",
+      "message": "为客户 xingzhi 签发离线机器授权码",
+      "created_at": 1786356469505
+    },
+    {
+      "id": "evt_ede973663a08c9770e",
+      "type": "offline.license.issued",
+      "license_id": null,
+      "activation_id": null,
+      "machine_id": "8f0da32afcec9ec0e9aa7fa13e5039969f6b6d665436e8f6fd91e8e6333ce204",
+      "message": "为客户 xingzhi 签发离线机器授权码",
+      "created_at": 1786356448859
+    },
+    {
+      "id": "evt_0080036ea3a06998b8",
+      "type": "offline.license.issued",
+      "license_id": null,
+      "activation_id": null,
+      "machine_id": "cbb1a737fab3c452db9cdaf9ca8d88a1417af69ee1c41394399349ddefd1553d",
+      "message": "为客户 鼎邦 签发离线机器授权码",
+      "created_at": 1784170358042
+    },
+    {
+      "id": "evt_ad295fa3362136196f",
+      "type": "offline.license.issued",
+      "license_id": null,
+      "activation_id": null,
+      "machine_id": "071969c06bff810a8aca0c8bd0bd167dedc061f0db138cffbe43f14a423f1a02",
+      "message": "为客户 鼎邦 签发离线机器授权码",
+      "created_at": 1784170343051
+    },
+    {
+      "id": "evt_8e2c831c2c3c5be882",
+      "type": "offline.license.issued",
+      "license_id": null,
+      "activation_id": null,
+      "machine_id": "45117432a5d55cb557120a0b3e7913e5a520a5249ebf1414f0674998591ff491",
+      "message": "为客户 鼎邦 签发离线机器授权码",
+      "created_at": 1784170328644
+    },
+    {
+      "id": "evt_6cb8d0765746d347ac",
+      "type": "offline.license.issued",
+      "license_id": null,
+      "activation_id": null,
+      "machine_id": "7c8d8aac5f0affd48af2c17d395c705b2eba1783e836fb09e6cc49fdb51718c5",
+      "message": "为客户 鼎邦 签发离线机器授权码",
+      "created_at": 1784170314947
+    },
+    {
+      "id": "evt_578e2ae9d53d04793a",
+      "type": "offline.license.issued",
+      "license_id": null,
+      "activation_id": null,
+      "machine_id": "da7d8c626983492da364e50db076e823771a3c8ca19184e28d7ab86834f4402e",
+      "message": "为客户 鼎邦 签发离线机器授权码",
+      "created_at": 1784170298407
+    },
+    {
+      "id": "evt_c9f5e3cd0da055412c",
+      "type": "customers.status",
+      "license_id": null,
+      "activation_id": null,
+      "machine_id": "",
+      "message": "cus_28a21b92928fb41fb0 -> active",
+      "created_at": 1784170213807
+    },
+    {
+      "id": "evt_13e83d4b26fb5dfbc1",
+      "type": "customers.status",
+      "license_id": null,
+      "activation_id": null,
+      "machine_id": "",
+      "message": "cus_28a21b92928fb41fb0 -> disabled",
+      "created_at": 1784170212787
+    },
+    {
+      "id": "evt_5a5106e92bd38889b6",
+      "type": "customer.created",
+      "license_id": null,
+      "activation_id": null,
+      "machine_id": "",
+      "message": "新建客户 鼎邦",
+      "created_at": 1784170208253
+    },
+    {
+      "id": "evt_e060bd7739546223bc",
+      "type": "offline.license.issued",
+      "license_id": null,
+      "activation_id": null,
+      "machine_id": "dfa8acd7c2354e87ebb2439bc1ba2259f0e5d3c9e7bde37cb33638558d3169c4",
+      "message": "为客户 科大基地高梅 签发离线机器授权码",
+      "created_at": 1784167480784
+    },
     {
       "id": "evt_639040292c837bf768",
       "type": "offline.license.issued",

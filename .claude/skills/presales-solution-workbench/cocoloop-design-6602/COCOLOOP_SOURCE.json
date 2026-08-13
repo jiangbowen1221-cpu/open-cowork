@@ -1,0 +1,19 @@
+{
+  "id": "6602",
+  "directory": "cocoloop-design-primitives-dsl-6602",
+  "category": "设计",
+  "categorySlug": "design",
+  "sourceTag": "design",
+  "sourceUrl": "https://hub.cocoloop.cn/skills/6602",
+  "title": "primitives-dsl",
+  "subtitle": "跨平台游戏架构设计原语",
+  "description": "基于68K至CUDA经典硬件架构的通用游戏设计DSL，提供六原语统一描述语言，帮助开发者与AI跨平台重构引擎逻辑。",
+  "creator": "stusatwork-oss",
+  "bssLevel": "S",
+  "sourceTrust": "",
+  "version": "",
+  "assetName": "primitives-dsl.zip",
+  "downloadUrl": "https://dl.cocoloop.cn/bss/skills/primitives-dsl.zip",
+  "redistributionLicenseStatus": "unverified",
+  "status": "installed"
+}

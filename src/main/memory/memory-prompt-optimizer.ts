@@ -1,5 +1,9 @@
 import type { MemoryLLMClientLike } from './memory-llm-client';
-import { DEFAULT_MEMORY_PROMPTS, PROMPT_ITERATION_SYSTEM_PROMPT, type MemoryPromptSet } from './memory-prompts';
+import {
+  DEFAULT_MEMORY_PROMPTS,
+  PROMPT_ITERATION_SYSTEM_PROMPT,
+  type MemoryPromptSet,
+} from './memory-prompts';
 import type { MemoryEvalReport } from './memory-eval-harness';
 import { extractJson } from './memory-utils';
 
@@ -33,7 +37,11 @@ export class MemoryPromptOptimizer {
     const iterations: MemoryPromptOptimizationResult['iterations'] = [];
 
     for (let round = 1; round <= options.rounds; round += 1) {
-      const candidatePrompts = await this.generateCandidate(bestPrompts, options.baselineReport, round);
+      const candidatePrompts = await this.generateCandidate(
+        bestPrompts,
+        options.baselineReport,
+        round
+      );
       if (!candidatePrompts) {
         iterations.push({ round, candidatePrompts: {}, score: bestScore, accepted: false });
         continue;

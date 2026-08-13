@@ -1,0 +1,19 @@
+{
+  "id": "5434",
+  "directory": "cocoloop-database-volcengine-database-rds-5434",
+  "category": "数据库",
+  "categorySlug": "database",
+  "sourceTag": "database",
+  "sourceUrl": "https://hub.cocoloop.cn/skills/5434",
+  "title": "volcengine-database-rds",
+  "subtitle": "火山引擎RDS安全运维指南",
+  "description": "基于火山引擎最佳实践的安全RDS运维指南，提供标准化检查清单与风险隔离策略，确保数据库操作合规可控。",
+  "creator": "cinience",
+  "bssLevel": "S",
+  "sourceTrust": "",
+  "version": "",
+  "assetName": "volcengine-database-rds.zip",
+  "downloadUrl": "https://dl.cocoloop.cn/bss/skills/volcengine-database-rds.zip",
+  "redistributionLicenseStatus": "unverified",
+  "status": "installed"
+}

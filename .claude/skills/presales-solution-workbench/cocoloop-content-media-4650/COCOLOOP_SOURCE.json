@@ -1,0 +1,19 @@
+{
+  "id": "4650",
+  "directory": "cocoloop-content-media-agent-chronicle-4650",
+  "category": "内容和媒体",
+  "categorySlug": "content-media",
+  "sourceTag": "content-media",
+  "sourceUrl": "https://hub.cocoloop.cn/skills/4650",
+  "title": "agent-chronicle",
+  "subtitle": "AI助手的情感日记与成长档案",
+  "description": "基于Claude模型的AI日记生成器，以第一人称自动记录工作日常、情绪波动与决策轨迹，帮助建立连续性自我认知与情感记忆。",
+  "creator": "robbyczgw-cla",
+  "bssLevel": "A",
+  "sourceTrust": "",
+  "version": "",
+  "assetName": "agent-chronicle.zip",
+  "downloadUrl": "https://dl.cocoloop.cn/bss/skills/agent-chronicle.zip",
+  "redistributionLicenseStatus": "unverified",
+  "status": "installed"
+}

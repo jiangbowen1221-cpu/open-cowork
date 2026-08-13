@@ -1,6 +1,8 @@
 import { defineConfig } from 'vitest/config';
 import path from 'path';
 
+const betterSqliteTestPackage = process.env.YUMA_BETTER_SQLITE3_TEST_PACKAGE;
+
 export default defineConfig({
   test: {
     globals: true,
@@ -9,13 +11,16 @@ export default defineConfig({
     // postinstall-generated `node_modules/electron/path.txt` file.
     alias: {
       electron: path.resolve(import.meta.dirname, './tests/mocks/electron.ts'),
+      ...(betterSqliteTestPackage
+        ? { 'better-sqlite3': path.resolve(betterSqliteTestPackage) }
+        : {}),
     },
     server: {
       deps: {
         inline: ['electron-store'],
       },
     },
-    include: ['src/**/*.{test,spec}.{js,ts}', 'tests/**/*.{test,spec}.{js,ts}'],
+    include: ['src/**/*.{test,spec}.{js,jsx,ts,tsx}', 'tests/**/*.{test,spec}.{js,jsx,ts,tsx}'],
     exclude: ['node_modules', 'dist', 'dist-electron', '.claude'],
     coverage: {
       provider: 'v8',

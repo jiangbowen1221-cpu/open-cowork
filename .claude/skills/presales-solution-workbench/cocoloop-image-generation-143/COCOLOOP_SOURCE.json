@@ -1,0 +1,19 @@
+{
+  "id": "143",
+  "directory": "cocoloop-image-generation-sprite-animator-143",
+  "category": "图片生成",
+  "categorySlug": "image-generation",
+  "sourceTag": "image-gen",
+  "sourceUrl": "https://hub.cocoloop.cn/skills/143",
+  "title": "sprite-animator",
+  "subtitle": "AI 一键生成像素动画精灵",
+  "description": "基于 Gemini AI 的像素动画生成工具，一键将照片转为 16 帧游戏精灵 GIF，适合独立游戏开发者快速制作角色动画。",
+  "creator": "Unknown",
+  "bssLevel": "A",
+  "sourceTrust": "",
+  "version": "",
+  "assetName": "sprite-animator.zip",
+  "downloadUrl": "https://dl.cocoloop.cn/bss/skills/sprite-animator.zip",
+  "redistributionLicenseStatus": "unverified",
+  "status": "installed"
+}

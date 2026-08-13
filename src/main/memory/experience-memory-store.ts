@@ -22,7 +22,9 @@ interface ExperienceMemoryFile {
 }
 
 function toStringArray(value: unknown): string[] {
-  return Array.isArray(value) ? value.filter((item): item is string => typeof item === 'string') : [];
+  return Array.isArray(value)
+    ? value.filter((item): item is string => typeof item === 'string')
+    : [];
 }
 
 function toNumberArray(value: unknown): number[] {
@@ -246,8 +248,15 @@ export class ExperienceMemoryStore {
       .filter((item): item is ChunkMemoryItem => Boolean(item));
   }
 
-  getStatsBySourceWorkspace(): Array<{ workspaceKey: string; sessionCount: number; chunkCount: number }> {
-    const stats = new Map<string, { workspaceKey: string; sessionCount: number; chunkCount: number }>();
+  getStatsBySourceWorkspace(): Array<{
+    workspaceKey: string;
+    sessionCount: number;
+    chunkCount: number;
+  }> {
+    const stats = new Map<
+      string,
+      { workspaceKey: string; sessionCount: number; chunkCount: number }
+    >();
     for (const session of this.sessions) {
       const key = session.sourceWorkspace || '(none)';
       const current = stats.get(key) || { workspaceKey: key, sessionCount: 0, chunkCount: 0 };
@@ -260,7 +269,9 @@ export class ExperienceMemoryStore {
       current.chunkCount += 1;
       stats.set(key, current);
     }
-    return [...stats.values()].sort((a, b) => b.sessionCount + b.chunkCount - (a.sessionCount + a.chunkCount));
+    return [...stats.values()].sort(
+      (a, b) => b.sessionCount + b.chunkCount - (a.sessionCount + a.chunkCount)
+    );
   }
 
   replaceSession(
@@ -341,33 +352,60 @@ export class ExperienceMemoryStore {
       sessionTopK?: number;
       queryEmbedding?: number[];
       currentWorkspace?: string | null;
+      workspaceScope?: 'current' | 'all';
     }
   ): ProgressiveRetrievalResult {
     const chunkTopK = options?.chunkTopK ?? 10;
     const sessionTopK = options?.sessionTopK ?? 5;
     const currentWorkspace = normalizeWorkspaceKey(options?.currentWorkspace || null);
     const queryEmbedding = options?.queryEmbedding;
+    const scopedChunks = this.filterByWorkspaceScope(
+      this.chunks,
+      currentWorkspace,
+      options?.workspaceScope
+    );
+    const scopedSessions = this.filterByWorkspaceScope(
+      this.sessions,
+      currentWorkspace,
+      options?.workspaceScope
+    );
 
-    const rankedChunks = this.rankItems(query, this.chunks, chunkTopK, queryEmbedding, currentWorkspace, (item) => [
-      item.summary,
-      item.details,
-      item.rawText,
-      ...item.keywords,
-      item.sourceWorkspace || '',
-      item.sourceSessionTitle || '',
-    ].join(' '));
+    const rankedChunks = this.rankItems(
+      query,
+      scopedChunks,
+      chunkTopK,
+      queryEmbedding,
+      currentWorkspace,
+      (item) =>
+        [
+          item.summary,
+          item.details,
+          item.rawText,
+          ...item.keywords,
+          item.sourceWorkspace || '',
+          item.sourceSessionTitle || '',
+        ].join(' ')
+    );
     const rankedSessions = this.rankItems(
       query,
-      this.sessions,
+      scopedSessions,
       sessionTopK,
       queryEmbedding,
       currentWorkspace,
-      (item) => [item.summary, ...item.keywords, item.sourceWorkspace || '', item.sourceSessionTitle || ''].join(' ')
+      (item) =>
+        [
+          item.summary,
+          ...item.keywords,
+          item.sourceWorkspace || '',
+          item.sourceSessionTitle || '',
+        ].join(' ')
     );
 
     const broadSummaries = [
       ...rankedChunks.map(
-        (item): { score: number; payload: ProgressiveRetrievalResult['broadSummaries'][number] } => ({
+        (
+          item
+        ): { score: number; payload: ProgressiveRetrievalResult['broadSummaries'][number] } => ({
           score: item.score,
           payload: {
             type: 'chunk',
@@ -380,7 +418,9 @@ export class ExperienceMemoryStore {
         })
       ),
       ...rankedSessions.map(
-        (item): { score: number; payload: ProgressiveRetrievalResult['broadSummaries'][number] } => ({
+        (
+          item
+        ): { score: number; payload: ProgressiveRetrievalResult['broadSummaries'][number] } => ({
           score: item.score,
           payload: {
             type: 'session',
@@ -435,7 +475,21 @@ export class ExperienceMemoryStore {
     };
   }
 
-  private rankItems<T extends { embedding: number[]; ingestedAt: string; sourceWorkspace?: string | null }>(
+  private filterByWorkspaceScope<T extends { sourceWorkspace?: string | null }>(
+    items: T[],
+    currentWorkspace: string | null,
+    workspaceScope: 'current' | 'all' | undefined
+  ): T[] {
+    if (workspaceScope !== 'current' || !currentWorkspace) return items;
+    return items.filter((item) => {
+      const sourceWorkspace = normalizeWorkspaceKey(item.sourceWorkspace || null);
+      return sourceWorkspace === null || sourceWorkspace === currentWorkspace;
+    });
+  }
+
+  private rankItems<
+    T extends { embedding: number[]; ingestedAt: string; sourceWorkspace?: string | null },
+  >(
     query: string,
     items: T[],
     topK: number,

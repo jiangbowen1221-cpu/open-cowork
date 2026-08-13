@@ -1,0 +1,19 @@
+{
+  "id": "8420",
+  "directory": "cocoloop-business-operations-google-workspace-cli-gog-8420",
+  "category": "运营",
+  "categorySlug": "business-operations",
+  "sourceTag": "operations",
+  "sourceUrl": "https://hub.cocoloop.cn/skills/8420",
+  "title": "Google Workspace CLI (gog)",
+  "subtitle": "Google Workspace 终极命令行工具",
+  "description": "来自开源社区的 gog CLI 工具，一键连通 Gmail、日历、云端硬盘与文档，为终端用户带来高效自动化工作流。",
+  "creator": "jx-76",
+  "bssLevel": "S+",
+  "sourceTrust": "",
+  "version": "",
+  "assetName": "jx-76-jx76-gog-1.0.1.zip",
+  "downloadUrl": "https://dl.cocoloop.cn/bss/skills/jx-76-jx76-gog-1.0.1.zip",
+  "redistributionLicenseStatus": "unverified",
+  "status": "installed"
+}

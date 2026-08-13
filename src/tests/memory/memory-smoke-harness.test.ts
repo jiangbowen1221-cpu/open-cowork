@@ -74,7 +74,10 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import type { DatabaseInstance, MessageRow, SessionRow } from '../../main/db/database';
-import type { MemoryCompletionRequest, MemoryLLMClientLike } from '../../main/memory/memory-llm-client';
+import type {
+  MemoryCompletionRequest,
+  MemoryLLMClientLike,
+} from '../../main/memory/memory-llm-client';
 import { MemoryService } from '../../main/memory/memory-service';
 import { configStore } from '../../main/config/config-store';
 
@@ -178,11 +181,12 @@ function createDatabaseInstance(db: Database.Database): DatabaseInstance {
       update: vi.fn(),
       get: vi.fn(
         (id: string) =>
-          db.prepare('SELECT * FROM sessions WHERE id = ? LIMIT 1').get(id) as SessionRow | undefined
+          db.prepare('SELECT * FROM sessions WHERE id = ? LIMIT 1').get(id) as
+            | SessionRow
+            | undefined
       ),
       getAll: vi.fn(
-        () =>
-          db.prepare('SELECT * FROM sessions ORDER BY created_at ASC').all() as SessionRow[]
+        () => db.prepare('SELECT * FROM sessions ORDER BY created_at ASC').all() as SessionRow[]
       ),
       delete: vi.fn(),
     },
@@ -191,9 +195,9 @@ function createDatabaseInstance(db: Database.Database): DatabaseInstance {
       update: vi.fn(),
       getBySessionId: vi.fn(
         (sessionId: string) =>
-          db.prepare('SELECT * FROM messages WHERE session_id = ? ORDER BY timestamp ASC').all(
-            sessionId
-          ) as MessageRow[]
+          db
+            .prepare('SELECT * FROM messages WHERE session_id = ? ORDER BY timestamp ASC')
+            .all(sessionId) as MessageRow[]
       ),
       delete: vi.fn(),
       deleteBySessionId: vi.fn(),
@@ -273,7 +277,7 @@ describe('memory smoke harness', () => {
     fs.rmSync(storageRoot, { recursive: true, force: true });
   });
 
-  it('simulates multi-session recall across same and different workspaces', async () => {
+  it('recalls within the current workspace without automatically leaking another workspace', async () => {
     const workspaceA = '/repo/workspace-a';
     const workspaceB = '/repo/workspace-b';
 
@@ -336,8 +340,8 @@ describe('memory smoke harness', () => {
 
     expect(sameWorkspacePrompt).toContain('gateway token rotation');
     expect(sameWorkspacePrompt).toContain('<experience_memory');
-    expect(otherWorkspacePrompt).toContain('workspace A');
-    expect(otherWorkspacePrompt).toContain(`source=${path.resolve('/repo/workspace-a')}`);
+    expect(otherWorkspacePrompt).not.toContain('workspace A');
+    expect(otherWorkspacePrompt).not.toContain(`source=${path.resolve('/repo/workspace-a')}`);
     expect(otherWorkspacePrompt).toContain('<core_memory>');
   });
 

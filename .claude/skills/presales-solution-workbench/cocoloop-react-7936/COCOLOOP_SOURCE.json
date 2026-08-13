@@ -1,0 +1,19 @@
+{
+  "id": "7936",
+  "directory": "cocoloop-react-remotion-video-toolkit-7936",
+  "category": "React",
+  "categorySlug": "react",
+  "sourceTag": "react",
+  "sourceUrl": "https://hub.cocoloop.cn/skills/7936",
+  "title": "Remotion Video Toolkit",
+  "subtitle": "用React写代码，批量生成专业视频",
+  "description": "Remotion视频开发完整指南：基于React的编程式视频创作，涵盖渲染管道、动画效果、字幕生成与数据可视化，适合规模化个性化视频生产。",
+  "creator": "shreefentsar",
+  "bssLevel": "A",
+  "sourceTrust": "",
+  "version": "",
+  "assetName": "shreefentsar-remotion-video-toolkit-1.4.0.zip",
+  "downloadUrl": "https://dl.cocoloop.cn/bss/skills/shreefentsar-remotion-video-toolkit-1.4.0.zip",
+  "redistributionLicenseStatus": "unverified",
+  "status": "installed"
+}
