@@ -15,6 +15,32 @@ afterEach(() => {
 });
 
 describe('build-windows helper', () => {
+  it.runIf(process.platform === 'win32')(
+    'creates delivery ZIPs from Unicode paths containing repeated spaces',
+    async () => {
+      const { zipDirectory } = require('../scripts/package-windows-delivery.js');
+      const root = fs.mkdtempSync(path.join(process.cwd(), '.tmp-交付  路径-'));
+      tempDirs.push(root);
+      const sourceDir = path.join(root, '客户  安装包');
+      const zipPath = path.join(root, '客户  安装包.zip');
+      fs.mkdirSync(sourceDir, { recursive: true });
+      fs.writeFileSync(path.join(sourceDir, '说明.txt'), 'delivery-ok', 'utf8');
+
+      await zipDirectory(sourceDir, zipPath);
+
+      expect(fs.statSync(zipPath).size).toBeGreaterThan(0);
+    }
+  );
+
+  it('quotes local Electron paths before forwarding them through the Windows shell', () => {
+    const { shellQuoteConfigValue } = require('../scripts/build-windows.js');
+
+    expect(shellQuoteConfigValue('C:\\runtime\\electron')).toBe('C:\\runtime\\electron');
+    expect(shellQuoteConfigValue('D:\\deepseek  runtime\\electron')).toBe(
+      '"D:\\deepseek  runtime\\electron"'
+    );
+  });
+
   it('exits early on non-Windows hosts to avoid misleading runs', () => {
     const source = fs.readFileSync(scriptPath, 'utf8');
 
@@ -77,6 +103,17 @@ describe('build-windows helper', () => {
     expect(fs.readFileSync(path.join(targetDir, 'Apache-2.0.txt'), 'utf8')).toContain(
       'Apache License'
     );
+  });
+
+  it('documents customer-side DeepSeek-Harness setup without embedding credentials', () => {
+    const { appReadme } = require('../scripts/package-windows-delivery.js');
+
+    const readme = appReadme('customer');
+
+    expect(readme).toContain('设置 → DeepSeek-Harness');
+    expect(readme).toContain('一键初始化');
+    expect(readme).toContain('密钥只写入本机独立的 DSH_HOME');
+    expect(readme).not.toMatch(/sk-[A-Za-z0-9]{20,}/);
   });
 
   it('packages the graphical license admin console as a self-contained private zip', () => {

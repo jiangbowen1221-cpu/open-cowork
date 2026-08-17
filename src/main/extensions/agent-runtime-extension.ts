@@ -30,7 +30,7 @@ export interface RuntimeProviderPatch {
 
 export interface RuntimeEngineHint {
   taskKind: TaskKind;
-  preferredEngine: 'pi' | 'opencode' | 'openwork';
+  preferredEngine: 'pi' | 'opencode' | 'openwork' | 'harness';
   enabled: boolean;
 }
 

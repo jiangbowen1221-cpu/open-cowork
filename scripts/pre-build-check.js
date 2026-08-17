@@ -71,6 +71,13 @@ function buildCheckList(platform, arch) {
       type: 'dir',
       severity: 'fatal',
     },
+    {
+      label: 'DeepSeek-Harness packaged runtime',
+      relPath:
+        '.bundle-resources/deepseek-harness-runtime/node_modules/@deepseek-ai/dsh/lib/bin.js',
+      type: 'file',
+      severity: 'fatal',
+    },
   ];
 
   if (platform === 'darwin') {

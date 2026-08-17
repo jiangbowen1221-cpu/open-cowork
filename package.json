@@ -31,7 +31,7 @@
   "scripts": {
     "dev": "npm run download:node && npm run build:wsl-agent && npm run build:lima-agent && npm run build:mcp && vite",
     "dev:with-python": "npm run download:node && npm run prepare:python && npm run build:wsl-agent && npm run build:lima-agent && npm run build:mcp && vite",
-    "build": "npm run download:node && npm run prepare:gui-tools && npm run prepare:python:all && npm run build:wsl-agent && npm run build:lima-agent && npm run build:mcp && tsc && vite build && node scripts/pre-build-check.js && electron-builder",
+    "build": "npm run download:node && npm run prepare:gui-tools && npm run prepare:python:all && npm run prepare:harness-runtime && npm run build:wsl-agent && npm run build:lima-agent && npm run build:mcp && tsc && vite build && node scripts/pre-build-check.js && electron-builder",
     "build:win": "node scripts/build-windows.js",
     "build:win:internal": "node scripts/build-windows-variant.js internal",
     "build:win:customer": "node scripts/build-windows-variant.js customer",
@@ -48,6 +48,7 @@
     "postinstall": "patch-package && node scripts/download-node.js && npm run rebuild",
     "prepare": "husky",
     "prepare:gui-tools": "node scripts/prepare-gui-tools.js",
+    "prepare:harness-runtime": "node scripts/prepare-deepseek-harness-runtime.js",
     "prepare:python": "node scripts/prepare-python.js",
     "prepare:python:all": "node scripts/prepare-python.js --all",
     "preview": "vite preview",

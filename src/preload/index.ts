@@ -23,6 +23,9 @@ import type {
   ScheduleUpdateInput,
   ProviderModelInfo,
   LocalOllamaDiscoveryResult,
+  HarnessProvisionInput,
+  HarnessProvisionResult,
+  HarnessRuntimeStatus,
   MemoryOverview,
   MemorySearchResult,
   MemoryReadResult,
@@ -263,6 +266,12 @@ contextBridge.exposeInMainWorld('electronAPI', {
       ipcRenderer.invoke('config.diagnose', input),
     discoverLocal: (payload?: { baseUrl?: string }): Promise<LocalOllamaDiscoveryResult> =>
       ipcRenderer.invoke('config.discover-local', payload),
+  },
+
+  harness: {
+    getStatus: (): Promise<HarnessRuntimeStatus> => ipcRenderer.invoke('harness.getStatus'),
+    provision: (input: HarnessProvisionInput): Promise<HarnessProvisionResult> =>
+      ipcRenderer.invoke('harness.provision', input),
   },
 
   // Window control methods
@@ -820,6 +829,10 @@ declare global {
         }) => Promise<ProviderModelInfo[]>;
         diagnose: (input: DiagnosticInput) => Promise<DiagnosticResult>;
         discoverLocal: (payload?: { baseUrl?: string }) => Promise<LocalOllamaDiscoveryResult>;
+      };
+      harness: {
+        getStatus: () => Promise<HarnessRuntimeStatus>;
+        provision: (input: HarnessProvisionInput) => Promise<HarnessProvisionResult>;
       };
       window: {
         minimize: () => void;

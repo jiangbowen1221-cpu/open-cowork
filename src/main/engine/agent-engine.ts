@@ -1,6 +1,6 @@
 import type { Message, Session } from '../../renderer/types';
 
-export type AgentEngineName = 'pi' | 'opencode' | 'openwork';
+export type AgentEngineName = 'pi' | 'opencode' | 'openwork' | 'harness';
 
 export interface AgentEngine {
   name: AgentEngineName;

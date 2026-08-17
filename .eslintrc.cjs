@@ -17,6 +17,15 @@ module.exports = {
     sourceType: 'module',
   },
   plugins: ['@typescript-eslint', 'react-hooks'],
+  overrides: [
+    {
+      files: ['scripts/**/*.js'],
+      parserOptions: { sourceType: 'script' },
+      rules: {
+        '@typescript-eslint/no-var-requires': 'off',
+      },
+    },
+  ],
   rules: {
     '@typescript-eslint/no-unused-vars': ['warn', { argsIgnorePattern: '^_' }],
     '@typescript-eslint/no-explicit-any': 'error',
@@ -24,4 +33,3 @@ module.exports = {
     'react-hooks/exhaustive-deps': 'warn',
   },
 };
-

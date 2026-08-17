@@ -70,8 +70,9 @@ function writeUtf8BomFile(target, content) {
 
 function zipDirectory(sourceDir, zipPath) {
   const command = [
-    '& {',
-    'param($SourceDir, $ZipPath)',
+    "$ErrorActionPreference = 'Stop';",
+    "$SourceDir = [Environment]::GetEnvironmentVariable('YUMA_PACKAGE_ZIP_SOURCE');",
+    "$ZipPath = [Environment]::GetEnvironmentVariable('YUMA_PACKAGE_ZIP_TARGET');",
     'Add-Type -AssemblyName System.IO.Compression.FileSystem;',
     '[System.IO.Compression.ZipFile]::CreateFromDirectory(',
     '$SourceDir,',
@@ -79,18 +80,28 @@ function zipDirectory(sourceDir, zipPath) {
     '[System.IO.Compression.CompressionLevel]::Optimal,',
     '$false',
     ');',
-    '}',
   ].join(' ');
   const result = spawnSync(
     'powershell.exe',
-    ['-NoProfile', '-ExecutionPolicy', 'Bypass', '-Command', command, sourceDir, zipPath],
-    { cwd: PROJECT_ROOT, stdio: 'inherit' }
+    ['-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-Command', command],
+    {
+      cwd: PROJECT_ROOT,
+      stdio: 'inherit',
+      env: {
+        ...process.env,
+        YUMA_PACKAGE_ZIP_SOURCE: path.resolve(sourceDir),
+        YUMA_PACKAGE_ZIP_TARGET: path.resolve(zipPath),
+      },
+    }
   );
   if (result.error) {
     throw result.error;
   }
   if (result.status !== 0) {
     throw new Error(`PowerShell ZipFile compression failed with exit code ${result.status}`);
+  }
+  if (!fs.existsSync(zipPath) || fs.statSync(zipPath).size === 0) {
+    throw new Error(`PowerShell reported success but the ZIP is missing or empty: ${zipPath}`);
   }
   return Promise.resolve();
 }
@@ -131,6 +142,11 @@ function appReadme(variant) {
 2. 安装后打开软件，把客户授权码粘贴到激活页面。
 3. 可在授权后台设置有效期、机器数、离线宽限期，并随时停用或释放机器席位。
 
+DeepSeek-Harness 模型配置：
+1. 打开“设置 → DeepSeek-Harness”，填写兼容 OpenAI 的 HTTPS 接口、API Key、默认模型和可用模型列表。
+2. 点击“一键初始化”，密钥只写入本机独立的 DSH_HOME，不会进入安装包或 open-cowork 配置。
+3. 健康检查通过后，选择“仅代码任务”或“全部任务”，启用并保存。
+
 说明：
 - 客户端只包含授权平台地址和公钥，不包含管理员令牌或签名私钥。
 - 客户离线时间超过授权码设置的宽限期后，需要重新联网校验。
@@ -145,6 +161,11 @@ function appReadme(variant) {
 1. 如客户机器以前解压运行过旧版，双击“一键安装-客户受控.cmd”。默认保留 AppData 聊天记录/配置。
 2. 安装后打开软件，如出现激活页，让客户把页面上的机器码和公司名称发回。
 3. 在授权管理后台生成“离线机器授权码”，把授权码发给客户粘贴激活。
+
+DeepSeek-Harness 模型配置：
+1. 打开“设置 → DeepSeek-Harness”，填写兼容 OpenAI 的 HTTPS 接口、API Key、默认模型和可用模型列表。
+2. 点击“一键初始化”，密钥只写入本机独立的 DSH_HOME，不会进入安装包或 open-cowork 配置。
+3. 健康检查通过后，选择“仅代码任务”或“全部任务”，启用并保存。
 
 说明：
 - 本客户包为离线机器码授权模式：绑定机器、可设置到期时间。
@@ -482,6 +503,7 @@ if (require.main === module) {
 
 module.exports = {
   copyThirdPartyNotices,
+  appReadme,
   appInstallCmd,
   appInstallPs1,
   adminRootLauncherCmd,
@@ -489,4 +511,5 @@ module.exports = {
   adminOnlineDeploymentReadme,
   packageApp,
   packageLicenseAdmin,
+  zipDirectory,
 };

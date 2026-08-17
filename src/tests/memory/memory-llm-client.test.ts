@@ -52,6 +52,14 @@ function makeConfig(timeoutMs: number): AppConfig {
       evalArtifactsRoot: '',
       promptIterationRounds: 2,
     },
+    harnessRuntime: {
+      enabled: false,
+      routing: 'code',
+      repoPath: '',
+      homePath: '',
+      permissionMode: 'inherit',
+      timeoutMs: 300_000,
+    },
     enableThinking: false,
     isConfigured: true,
   };

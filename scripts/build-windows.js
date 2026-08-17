@@ -35,6 +35,11 @@ function resolveNpmCommand() {
   return 'npm';
 }
 
+function shellQuoteConfigValue(value) {
+  const normalized = String(value);
+  return /\s/.test(normalized) ? `"${normalized.replace(/"/g, '\\"')}"` : normalized;
+}
+
 function toPowerShellLiteral(value) {
   return `'${String(value).replace(/'/g, "''")}'`;
 }
@@ -230,7 +235,7 @@ function main() {
 
   const hasElectronDistOverride = builderArgs.some((arg) => arg.includes('electronDist'));
   if (!hasElectronDistOverride && fs.existsSync(LOCAL_ELECTRON_DIST)) {
-    builderArgs.push(`--config.electronDist=${LOCAL_ELECTRON_DIST}`);
+    builderArgs.push(`--config.electronDist=${shellQuoteConfigValue(LOCAL_ELECTRON_DIST)}`);
   }
   const hasOutputOverride = builderArgs.some((arg) => arg.includes('directories.output'));
   if (!hasOutputOverride && process.env.YUMA_RELEASE_DIR) {
@@ -300,4 +305,8 @@ function main() {
   });
 }
 
-main();
+if (require.main === module) {
+  main();
+}
+
+module.exports = { shellQuoteConfigValue };

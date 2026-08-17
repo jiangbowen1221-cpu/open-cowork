@@ -26,6 +26,13 @@ import { PluginCatalogService } from './skills/plugin-catalog-service';
 import { PluginRuntimeService } from './skills/plugin-runtime-service';
 import { MemoryService } from './memory/memory-service';
 import { MemoryExtension } from './memory/memory-extension';
+import { HarnessRuntimeExtension } from './harness/harness-runtime-extension';
+import {
+  getHarnessRuntimeStatus,
+  provisionHarnessHome,
+  type HarnessProvisionInput,
+} from './harness/harness-runtime';
+import { classifyTaskKind } from './workflow/task-workflow';
 import { AgentProfileExtension } from './memory/agent-profile-extension';
 import { registerMemoryAssetIpc } from './memory/memory-asset-ipc';
 import { registerAgentProfileIpc } from './memory/agent-profile-ipc';
@@ -151,6 +158,20 @@ let skillsManager: SkillsManager | null = null;
 let pluginRuntimeService: PluginRuntimeService | null = null;
 let memoryService: MemoryService | null = null;
 let memoryDreamScheduler: MemoryDreamScheduler | null = null;
+
+function canHarnessHandle(config: AppConfig, prompt?: string): boolean {
+  if (!config.harnessRuntime.enabled || !getHarnessRuntimeStatus(config.harnessRuntime).ready) {
+    return false;
+  }
+  if (!prompt || config.harnessRuntime.routing === 'all') {
+    return true;
+  }
+  return classifyTaskKind(prompt) === 'code';
+}
+
+function isApplicationConfigured(config: AppConfig = configStore.getAll()): boolean {
+  return configStore.hasAnyUsableCredentials(config) || canHarnessHandle(config);
+}
 let skillEvolutionService: SkillEvolutionService | null = null;
 let licenseService: LicenseService | null = null;
 let knowledgeService: KnowledgeService | null = null;
@@ -629,7 +650,7 @@ function createWindow() {
 
   // Notify renderer about config status after window is ready
   mainWindow.webContents.on('did-finish-load', () => {
-    const isConfigured = configStore.isConfigured();
+    const isConfigured = isApplicationConfigured();
     log('[Config] Notifying renderer, isConfigured:', isConfigured);
     sendToRenderer({
       type: 'config.status',
@@ -907,7 +928,7 @@ app
     // Log environment variables for debugging
     log('=== 阿拉丁智能系统 Starting ===');
     log('Config file:', configStore.getPath());
-    log('Is configured:', configStore.isConfigured());
+    log('Is configured:', isApplicationConfigured());
     log('[Runtime] Using 阿拉丁智能系统 agent SDK for all providers');
     log('Developer logs:', enableDevLogs ? 'Enabled' : 'Disabled');
     log('Environment Variables:');
@@ -963,6 +984,7 @@ app
     });
     const extensionManager = new AgentRuntimeExtensionManager([
       createDefaultRuntimeConfigExtension(),
+      new HarnessRuntimeExtension(() => configStore.getAll()),
       new AgentProfileExtension(memoryService),
       new SkillsRuntimeExtension(skillsManager, skillEvolutionService),
       new MemoryExtension(memoryService),
@@ -1600,6 +1622,7 @@ const buildAgentRuntimeSignature = (config: AppConfig): string =>
     enableThinking: config.enableThinking,
     memoryEnabled: config.memoryEnabled,
     memoryRuntime: config.memoryRuntime,
+    harnessRuntime: config.harnessRuntime,
   });
 
 const syncConfigAfterMutation = async (previousConfig: AppConfig) => {
@@ -1633,17 +1656,18 @@ const syncConfigAfterMutation = async (previousConfig: AppConfig) => {
   }
 
   // Notify renderer of config update
-  const isConfigured = configStore.isConfigured();
+  const isConfigured = isApplicationConfigured(updatedConfig);
+  const rendererConfig = { ...updatedConfig, isConfigured };
   sendToRenderer({
     type: 'config.status',
     payload: {
       isConfigured,
-      config: updatedConfig,
+      config: rendererConfig,
       permissionMode: getPermissionMode(),
     },
   });
   log('[Config] Notified renderer of config update, isConfigured:', isConfigured);
-  return updatedConfig;
+  return rendererConfig;
 };
 
 ipcMain.handle('config.save', async (_event, newConfig: Partial<AppConfig>) => {
@@ -1675,6 +1699,23 @@ ipcMain.handle('config.save', async (_event, newConfig: Partial<AppConfig>) => {
   const updatedConfig = await syncConfigAfterMutation(previousConfig);
 
   return { success: true, config: updatedConfig };
+});
+
+ipcMain.handle('harness.getStatus', () => {
+  return getHarnessRuntimeStatus(configStore.get('harnessRuntime'));
+});
+
+ipcMain.handle('harness.provision', async (_event, input: HarnessProvisionInput) => {
+  const result = provisionHarnessHome(input);
+  const previousConfig = configStore.getAll();
+  configStore.update({
+    harnessRuntime: {
+      ...previousConfig.harnessRuntime,
+      homePath: result.homePath,
+    },
+  });
+  await syncConfigAfterMutation(previousConfig);
+  return result;
 });
 
 ipcMain.handle('config.createSet', async (_event, payload: CreateConfigSetPayload) => {
@@ -1711,7 +1752,7 @@ ipcMain.handle('config.switchSet', async (_event, payload: { id: string }) => {
 
 ipcMain.handle('config.isConfigured', () => {
   try {
-    return configStore.isConfigured();
+    return isApplicationConfigured();
   } catch (error) {
     logError('[Config] Error checking configured status:', error);
     return false;
@@ -2017,7 +2058,7 @@ ipcMain.handle('skills.setStoragePath', async (_event, targetPath: string, migra
   sendToRenderer({
     type: 'config.status',
     payload: {
-      isConfigured: configStore.isConfigured(),
+      isConfigured: isApplicationConfigured(),
       config: configStore.getAll(),
       permissionMode: getPermissionMode(),
     },
@@ -2841,7 +2882,7 @@ ipcMain.handle('memory.setEnabled', (_event, enabled: boolean) => {
   sendToRenderer({
     type: 'config.status',
     payload: {
-      isConfigured: configStore.isConfigured(),
+      isConfigured: isApplicationConfigured(),
       config: configStore.getAll(),
       permissionMode: getPermissionMode(),
     },
@@ -3100,11 +3141,14 @@ ipcMain.handle('sandbox.retrySetup', async () => {
 
 async function handleClientEvent(event: ClientEvent): Promise<unknown> {
   // Check if configured before starting sessions
-  if (event.type === 'session.start' && !configStore.hasUsableCredentialsForActiveSet()) {
+  if (event.type === 'session.start' &&
+    !configStore.hasUsableCredentialsForActiveSet() &&
+    !canHarnessHandle(configStore.getAll(), event.payload.prompt)
+  ) {
     sendToRenderer({
       type: 'error',
       payload: {
-        message: '当前方案未配置可用凭证，请先在 API 设置中完成配置',
+        message: '当前任务没有可用执行引擎，请配置 API，或启用并完成 DeepSeek-Harness 体检',
         code: 'CONFIG_REQUIRED_ACTIVE_SET',
         action: 'open_api_settings',
       },
@@ -3231,7 +3275,7 @@ async function handleClientEvent(event: ClientEvent): Promise<unknown> {
         sendToRenderer({
           type: 'config.status',
           payload: {
-            isConfigured: configStore.isConfigured(),
+            isConfigured: isApplicationConfigured(),
             config: configStore.getAll(),
             permissionMode: getPermissionMode(),
           },

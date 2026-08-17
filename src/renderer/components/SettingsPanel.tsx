@@ -14,6 +14,7 @@ import {
   BrainCircuit,
   Database,
   Siren,
+  Cpu,
 } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { useWindowSize } from '../hooks/useWindowSize';
@@ -30,6 +31,7 @@ import { SettingsMemory } from './settings/SettingsMemory';
 import { SettingsKnowledge } from './settings/SettingsKnowledge';
 import { SettingsAlerts } from './settings/SettingsAlerts';
 import { SettingsPermissions } from './settings/SettingsPermissions';
+import { SettingsHarness } from './settings/SettingsHarness';
 
 interface SettingsPanelProps {
   onClose: () => void;
@@ -40,6 +42,7 @@ interface SettingsPanelProps {
     | 'connectors'
     | 'skills'
     | 'memory'
+    | 'harness'
     | 'knowledge'
     | 'alerts'
     | 'schedule'
@@ -55,6 +58,7 @@ type TabId =
   | 'connectors'
   | 'skills'
   | 'memory'
+  | 'harness'
   | 'knowledge'
   | 'alerts'
   | 'schedule'
@@ -69,6 +73,7 @@ const VALID_TABS = new Set<TabId>([
   'connectors',
   'skills',
   'memory',
+  'harness',
   'knowledge',
   'alerts',
   'schedule',
@@ -112,9 +117,9 @@ export function SettingsPanel({ onClose, initialTab = 'api' }: SettingsPanelProp
 
   // Mark tab as viewed when it becomes active
   useEffect(() => {
-    if (!viewedTabs.has(activeTab)) {
-      setViewedTabs((prev) => new Set([...prev, activeTab]));
-    }
+    setViewedTabs((previous) =>
+      previous.has(activeTab) ? previous : new Set([...previous, activeTab])
+    );
   }, [activeTab]);
 
   const tabs = [
@@ -153,6 +158,12 @@ export function SettingsPanel({ onClose, initialTab = 'api' }: SettingsPanelProp
       label: t('settings.memory'),
       icon: BrainCircuit,
       description: t('settings.memoryDesc'),
+    },
+    {
+      id: 'harness' as TabId,
+      label: 'DeepSeek-Harness',
+      icon: Cpu,
+      description: '可选执行引擎、隔离凭据与运行体检',
     },
     {
       id: 'knowledge' as TabId,
@@ -304,6 +315,9 @@ export function SettingsPanel({ onClose, initialTab = 'api' }: SettingsPanelProp
               </div>
               <div className={activeTab === 'memory' ? '' : 'hidden'}>
                 {viewedTabs.has('memory') && <SettingsMemory />}
+              </div>
+              <div className={activeTab === 'harness' ? '' : 'hidden'}>
+                {viewedTabs.has('harness') && <SettingsHarness />}
               </div>
               <div className={activeTab === 'knowledge' ? '' : 'hidden'}>
                 {viewedTabs.has('knowledge') && <SettingsKnowledge />}

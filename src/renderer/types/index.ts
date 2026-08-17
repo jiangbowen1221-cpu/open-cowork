@@ -1062,8 +1062,53 @@ export interface AppConfig {
   sandboxEnabled?: boolean;
   memoryEnabled?: boolean;
   memoryRuntime?: MemoryRuntimeConfig;
+  harnessRuntime?: HarnessRuntimeConfig;
   enableThinking?: boolean;
   isConfigured: boolean;
+}
+
+export type HarnessRoutingMode = 'code' | 'all';
+export type HarnessPermissionMode = 'inherit' | 'workspace-write' | 'danger-full-access';
+
+export interface HarnessRuntimeConfig {
+  enabled: boolean;
+  routing: HarnessRoutingMode;
+  repoPath: string;
+  homePath: string;
+  permissionMode: HarnessPermissionMode;
+  timeoutMs: number;
+}
+
+export interface HarnessRuntimeStatus {
+  ready: boolean;
+  enabled: boolean;
+  repoPath: string;
+  homePath: string;
+  checks: {
+    repository: boolean;
+    dependencies: boolean;
+    settings: boolean;
+    credentials: boolean;
+  };
+  errors: string[];
+}
+
+export interface HarnessProvisionInput {
+  homePath?: string;
+  baseURL: string;
+  model: string;
+  models?: string[];
+  apiKey: string;
+}
+
+export interface HarnessProvisionResult {
+  homePath: string;
+  settingsPath: string;
+  credentialsPath: string;
+  provider: 'dashscope';
+  model: string;
+  models: string[];
+  credentialsConfigured: true;
 }
 
 export interface ProviderPreset {

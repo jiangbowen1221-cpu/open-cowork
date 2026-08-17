@@ -174,6 +174,51 @@ function copyBundledNpmRuntime(projectRoot, resourcesDir, platform, archName) {
   console.log(`  Bundled npm runtime copied with nested dependencies: ${destination}`);
 }
 
+function copyBundledHarnessRuntime(projectRoot, resourcesDir) {
+  const source = path.join(projectRoot, '.bundle-resources', 'deepseek-harness-runtime');
+  const requiredCli = path.join(source, 'node_modules', '@deepseek-ai', 'dsh', 'lib', 'bin.js');
+  if (!fs.existsSync(requiredCli)) {
+    throw new Error(`DeepSeek-Harness staged runtime is missing: ${requiredCli}`);
+  }
+  for (const forbidden of ['.credentials.yaml', '.env', 'settings.yaml']) {
+    if (fs.existsSync(path.join(source, forbidden))) {
+      throw new Error(`DeepSeek-Harness staged runtime contains forbidden config: ${forbidden}`);
+    }
+  }
+  const destination = path.join(resourcesDir, 'deepseek-harness');
+  fs.rmSync(destination, { recursive: true, force: true });
+  fs.mkdirSync(path.dirname(destination), { recursive: true });
+  if (process.platform === 'win32') {
+    const result = spawnSync(
+      'robocopy.exe',
+      [
+        source,
+        destination,
+        '/E',
+        '/COPY:DAT',
+        '/DCOPY:DAT',
+        '/R:2',
+        '/W:1',
+        '/NFL',
+        '/NDL',
+        '/NJH',
+        '/NJS',
+        '/NP',
+      ],
+      { encoding: 'utf8', windowsHide: true }
+    );
+    if (result.error || result.status === null || result.status >= 8) {
+      throw (
+        result.error ||
+        new Error(`DeepSeek-Harness robocopy failed with code ${result.status}`)
+      );
+    }
+  } else {
+    fs.cpSync(source, destination, { recursive: true, force: true });
+  }
+  console.log(`  DeepSeek-Harness runtime copied without credentials: ${destination}`);
+}
+
 /**
  * @param {import('electron-builder').AfterPackContext} context
  */
@@ -207,6 +252,7 @@ async function afterPack(context) {
   writeBundledLicenseServerConfig(resourcesDir);
   writeBundledApiProvisioning(resourcesDir);
   copyBundledNpmRuntime(path.join(__dirname, '..'), resourcesDir, platform, archName);
+  copyBundledHarnessRuntime(path.join(__dirname, '..'), resourcesDir);
 
   const appAsarUnpacked = path.join(resourcesDir, 'app.asar.unpacked');
   // For files inside asar, electron-builder may also have app/ or node_modules/
@@ -323,4 +369,5 @@ async function afterPack(context) {
 
 module.exports = afterPack;
 module.exports.copyBundledNpmRuntime = copyBundledNpmRuntime;
+module.exports.copyBundledHarnessRuntime = copyBundledHarnessRuntime;
 module.exports.writeBundledApiProvisioning = writeBundledApiProvisioning;

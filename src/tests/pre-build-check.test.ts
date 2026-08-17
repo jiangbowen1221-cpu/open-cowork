@@ -33,6 +33,12 @@ function populateDarwinArtifacts(root: string, arch: string = 'arm64'): void {
   makeFile(path.join(root, '.bundle-resources/mcp/gui-operate-server.js'));
   makeFile(path.join(root, '.bundle-resources/mcp/software-dev-server-example.js'));
   makeFile(path.join(root, '.bundle-resources/mcp/web-search-server.js'));
+  makeFile(
+    path.join(
+      root,
+      '.bundle-resources/deepseek-harness-runtime/node_modules/@deepseek-ai/dsh/lib/bin.js'
+    )
+  );
   makeDir(path.join(root, 'dist-electron'));
   makeDir(path.join(root, 'dist'));
   makeDir(path.join(root, '.claude/skills'));
@@ -49,6 +55,12 @@ function populateWin32Artifacts(root: string): void {
   makeFile(path.join(root, '.bundle-resources/mcp/gui-operate-server.js'));
   makeFile(path.join(root, '.bundle-resources/mcp/software-dev-server-example.js'));
   makeFile(path.join(root, '.bundle-resources/mcp/web-search-server.js'));
+  makeFile(
+    path.join(
+      root,
+      '.bundle-resources/deepseek-harness-runtime/node_modules/@deepseek-ai/dsh/lib/bin.js'
+    )
+  );
   makeDir(path.join(root, 'dist-electron'));
   makeDir(path.join(root, 'dist'));
   makeDir(path.join(root, '.claude/skills'));
@@ -82,8 +94,8 @@ describe('pre-build-check: runChecks', () => {
 
     expect(result.failed).toBe(0);
     expect(result.hasFatal).toBe(false);
-    // 6 common + 2 darwin FATAL = 8 FATAL checks should pass
-    expect(result.passed).toBeGreaterThanOrEqual(8);
+    // 7 common + 2 darwin FATAL = 9 FATAL checks should pass
+    expect(result.passed).toBeGreaterThanOrEqual(9);
   });
 
   it('passes all FATAL checks on win32 when required artifacts exist', () => {
@@ -145,6 +157,25 @@ describe('pre-build-check: runChecks', () => {
     expect(result.results).toContainEqual(
       expect.objectContaining({
         relPath: '.bundle-resources/mcp/web-search-server.js',
+        passed: false,
+        severity: 'fatal',
+      })
+    );
+  });
+
+  it('reports hasFatal when the DeepSeek-Harness runtime is missing', () => {
+    populateWin32Artifacts(tmpDir);
+    fs.rmSync(path.join(tmpDir, '.bundle-resources/deepseek-harness-runtime'), {
+      recursive: true,
+    });
+
+    const result = runChecks(tmpDir, 'win32', 'x64');
+
+    expect(result.hasFatal).toBe(true);
+    expect(result.results).toContainEqual(
+      expect.objectContaining({
+        relPath:
+          '.bundle-resources/deepseek-harness-runtime/node_modules/@deepseek-ai/dsh/lib/bin.js',
         passed: false,
         severity: 'fatal',
       })

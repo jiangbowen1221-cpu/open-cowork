@@ -43,7 +43,7 @@ import { mcpConfigStore } from '../mcp/mcp-config-store';
 import { PluginRuntimeService } from '../skills/plugin-runtime-service';
 import type { SkillsManager } from '../skills/skills-manager';
 import { AgentRuntimeExtensionManager } from '../extensions/agent-runtime-extension-manager';
-import { forgetSessionPermissions } from '../config/permission-rules-store';
+import { forgetSessionPermissions, getPermissionMode } from '../config/permission-rules-store';
 import {
   log,
   logError,
@@ -66,6 +66,7 @@ import { buildRecoveryPrompt, buildRunSnapshot } from '../run/run-snapshot';
 import { classifyAgentFailure } from '../claude/tool-failure-classifier';
 import { RunnerAgentEngine, type AgentEngine, type AgentEngineName } from '../engine/agent-engine';
 import { chooseAgentEngine } from '../engine/agent-engine-router';
+import { HarnessAgentEngine } from '../harness/harness-agent-engine';
 import {
   buildWorkflowPromptPrefix,
   classifyTaskKind,
@@ -215,8 +216,26 @@ export class SessionManager {
   private createAgentRunner(): void {
     const runner = this.createClaudeAgentRunner();
     this.agentRunner = runner;
-    this.agentEngines = new Map([['pi', new RunnerAgentEngine('pi', runner)]]);
+    this.agentEngines = new Map<AgentEngineName, AgentEngine>([
+      ['pi', new RunnerAgentEngine('pi', runner)],
+      [
+        'harness',
+        new HarnessAgentEngine({
+          sendToRenderer: this.sendToRenderer,
+          saveMessage: (message) => this.saveMessage(message),
+          extensionManager: this.extensionManager,
+          getConfig: () => configStore.getAll(),
+          getPermissionMode,
+        }),
+      ],
+    ]);
     log('[SessionManager] Using 阿拉丁智能系统 agent runner');
+  }
+
+  private cancelAgentEngines(sessionId: string): void {
+    for (const engine of this.agentEngines.values()) {
+      engine.cancel(sessionId);
+    }
   }
 
   private getAgentEngine(taskKind: TaskKind): AgentEngine {
@@ -961,7 +980,7 @@ export class SessionManager {
     const cancelledRun = this.runStore.cancelActiveBySession(goal.sessionId, 'Goal paused by user');
     this.emitRunUpdate(cancelledRun);
     this.goalRoleControllers.get(goal.sessionId)?.abort();
-    this.agentRunner.cancel(goal.sessionId);
+    this.cancelAgentEngines(goal.sessionId);
     return paused;
   }
 
@@ -1006,7 +1025,7 @@ export class SessionManager {
     const cancelledRun = this.runStore.cancelActiveBySession(goal.sessionId);
     this.emitRunUpdate(cancelledRun);
     this.goalRoleControllers.get(goal.sessionId)?.abort();
-    this.agentRunner.cancel(goal.sessionId);
+    this.cancelAgentEngines(goal.sessionId);
     return cancelled;
   }
 
@@ -1817,7 +1836,7 @@ export class SessionManager {
     if (cancelledRun) {
       this.saveRunSnapshot(sessionId, cancelledRun.id);
     }
-    this.agentRunner.cancel(sessionId);
+    this.cancelAgentEngines(sessionId);
     // Cancel any pending sudo password requests for this session
     for (const [toolUseId, entry] of this.pendingSudoPasswords) {
       if (entry.sessionId === sessionId) {

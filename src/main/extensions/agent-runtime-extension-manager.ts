@@ -40,7 +40,10 @@ export class AgentRuntimeExtensionManager {
     return this.extensions.flatMap((extension) => extension.engineHints || []);
   }
 
-  async beforeSessionRun(context: BeforeSessionRunContext): Promise<BeforeSessionRunResult> {
+  async beforeSessionRun(
+    context: BeforeSessionRunContext,
+    options?: { only?: readonly string[] }
+  ): Promise<BeforeSessionRunResult> {
     const promptPrefixes: string[] = [];
     const memoryCitations: MemoryCitation[] = [];
     const customTools: AgentRuntimeCustomTool[] = [];
@@ -49,6 +52,9 @@ export class AgentRuntimeExtensionManager {
     const engineHints: RuntimeEngineHint[] = [];
 
     for (const extension of this.extensions) {
+      if (options?.only && !options.only.includes(extension.name)) {
+        continue;
+      }
       if (!extension.beforeSessionRun) {
         continue;
       }

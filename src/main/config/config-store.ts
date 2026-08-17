@@ -123,11 +123,26 @@ export interface AppConfig {
   // Dedicated memory runtime config
   memoryRuntime: MemoryRuntimeConfig;
 
+  // Optional DeepSeek-Harness execution engine
+  harnessRuntime: HarnessRuntimeConfig;
+
   // Enable thinking mode (show thinking steps)
   enableThinking: boolean;
 
   // First run flag
   isConfigured: boolean;
+}
+
+export type HarnessRoutingMode = 'code' | 'all';
+export type HarnessPermissionMode = 'inherit' | 'workspace-write' | 'danger-full-access';
+
+export interface HarnessRuntimeConfig {
+  enabled: boolean;
+  routing: HarnessRoutingMode;
+  repoPath: string;
+  homePath: string;
+  permissionMode: HarnessPermissionMode;
+  timeoutMs: number;
 }
 
 export interface MemoryModelRuntimeConfig {
@@ -304,6 +319,14 @@ const defaultConfig: AppConfig = {
     cogneeBearerToken: '',
     cogneeDatasetName: 'memory-center',
     cogneeTimeoutMs: 20_000,
+  },
+  harnessRuntime: {
+    enabled: false,
+    routing: 'code',
+    repoPath: '',
+    homePath: '',
+    permissionMode: 'inherit',
+    timeoutMs: 300_000,
   },
   enableThinking: false,
   isConfigured: false,
@@ -512,6 +535,33 @@ function normalizeMemoryRuntimeConfig(raw: unknown): MemoryRuntimeConfig {
       typeof value.cogneeTimeoutMs === 'number' && Number.isFinite(value.cogneeTimeoutMs)
         ? Math.max(1_000, Math.min(120_000, Math.round(value.cogneeTimeoutMs)))
         : defaultConfig.memoryRuntime.cogneeTimeoutMs,
+  };
+}
+
+export function normalizeHarnessRuntimeConfig(raw: unknown): HarnessRuntimeConfig {
+  const value =
+    typeof raw === 'object' && raw !== null ? (raw as Partial<HarnessRuntimeConfig>) : {};
+  const routing: HarnessRoutingMode = value.routing === 'all' ? 'all' : 'code';
+  const permissionMode: HarnessPermissionMode =
+    value.permissionMode === 'workspace-write' || value.permissionMode === 'danger-full-access'
+      ? value.permissionMode
+      : 'inherit';
+  return {
+    enabled: toBoolean(value.enabled, defaultConfig.harnessRuntime.enabled),
+    routing,
+    repoPath:
+      typeof value.repoPath === 'string'
+        ? value.repoPath.trim()
+        : defaultConfig.harnessRuntime.repoPath,
+    homePath:
+      typeof value.homePath === 'string'
+        ? value.homePath.trim()
+        : defaultConfig.harnessRuntime.homePath,
+    permissionMode,
+    timeoutMs:
+      typeof value.timeoutMs === 'number' && Number.isFinite(value.timeoutMs)
+        ? Math.max(30_000, Math.min(1_800_000, Math.round(value.timeoutMs)))
+        : defaultConfig.harnessRuntime.timeoutMs,
   };
 }
 
@@ -1126,6 +1176,7 @@ export class ConfigStore {
       sandboxEnabled: toBoolean(raw.sandboxEnabled, defaultConfig.sandboxEnabled),
       memoryEnabled: toBoolean(raw.memoryEnabled, defaultConfig.memoryEnabled),
       memoryRuntime: normalizeMemoryRuntimeConfig(raw.memoryRuntime),
+      harnessRuntime: normalizeHarnessRuntimeConfig(raw.harnessRuntime),
       enableThinking: projected.enableThinking,
       isConfigured: toBoolean(raw.isConfigured, defaultConfig.isConfigured),
     };
@@ -1545,6 +1596,10 @@ export class ConfigStore {
         updates.memoryRuntime !== undefined
           ? normalizeMemoryRuntimeConfig(updates.memoryRuntime)
           : current.memoryRuntime,
+      harnessRuntime:
+        updates.harnessRuntime !== undefined
+          ? normalizeHarnessRuntimeConfig(updates.harnessRuntime)
+          : current.harnessRuntime,
       isConfigured:
         updates.isConfigured !== undefined ? updates.isConfigured : current.isConfigured,
     });
