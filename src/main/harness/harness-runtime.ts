@@ -15,7 +15,6 @@ export interface ResolvedHarnessRuntime {
 
 export interface HarnessRuntimeStatus {
   ready: boolean;
-  enabled: boolean;
   repoPath: string;
   homePath: string;
   checks: {
@@ -58,7 +57,9 @@ function isDirectory(path: string): boolean {
   }
 }
 
-function locateHarnessInstallation(root: string):
+function locateHarnessInstallation(
+  root: string
+):
   | { mode: 'source'; packagePath: string; cliPath: string; tsconfigPath: string }
   | { mode: 'package'; packagePath: string; cliPath: string }
   | null {
@@ -131,7 +132,6 @@ export function getHarnessRuntimeStatus(
   }
   return {
     ready: Object.values(checks).every(Boolean),
-    enabled: config.enabled,
     repoPath,
     homePath,
     checks,
@@ -308,7 +308,10 @@ export function provisionHarnessHome(
     '      compat:',
     '        thinkingFormat: deepseek',
     '      models:',
-    ...models.flatMap((id) => [`        - id: ${yamlScalar(id)}`, `          name: ${yamlScalar(id)}`]),
+    ...models.flatMap((id) => [
+      `        - id: ${yamlScalar(id)}`,
+      `          name: ${yamlScalar(id)}`,
+    ]),
     '',
   ].join('\n');
   writeFileSync(settingsPath, settings, { encoding: 'utf8', mode: 0o600 });

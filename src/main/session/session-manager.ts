@@ -64,8 +64,7 @@ import { buildScheduledTaskTitle } from '../../shared/schedule/task-title';
 import { AgentRunStore, type AgentRunRow, type AgentRunStatus } from '../run/run-store';
 import { buildRecoveryPrompt, buildRunSnapshot } from '../run/run-snapshot';
 import { classifyAgentFailure } from '../claude/tool-failure-classifier';
-import { RunnerAgentEngine, type AgentEngine, type AgentEngineName } from '../engine/agent-engine';
-import { chooseAgentEngine } from '../engine/agent-engine-router';
+import type { AgentEngine, AgentEngineName } from '../engine/agent-engine';
 import { HarnessAgentEngine } from '../harness/harness-agent-engine';
 import {
   buildWorkflowPromptPrefix,
@@ -217,7 +216,6 @@ export class SessionManager {
     const runner = this.createClaudeAgentRunner();
     this.agentRunner = runner;
     this.agentEngines = new Map<AgentEngineName, AgentEngine>([
-      ['pi', new RunnerAgentEngine('pi', runner)],
       [
         'harness',
         new HarnessAgentEngine({
@@ -229,7 +227,7 @@ export class SessionManager {
         }),
       ],
     ]);
-    log('[SessionManager] Using 阿拉丁智能系统 agent runner');
+    log('[SessionManager] DeepSeek-Harness is the sole session execution engine');
   }
 
   private cancelAgentEngines(sessionId: string): void {
@@ -238,32 +236,20 @@ export class SessionManager {
     }
   }
 
-  private getAgentEngine(taskKind: TaskKind): AgentEngine {
-    const engineName = chooseAgentEngine({
-      taskKind,
-      engineHints: this.extensionManager?.getEngineHints(),
-    });
-    const selected = this.agentEngines.get(engineName);
-    if (selected) {
-      return selected;
+  private getAgentEngine(): AgentEngine {
+    const engine = this.agentEngines.get('harness');
+    if (!engine) {
+      throw new Error('DeepSeek-Harness 会话执行引擎未注册。');
     }
-    logWarn(`[SessionManager] Agent engine ${engineName} is not registered; falling back to pi`);
-    const fallback = this.agentEngines.get('pi');
-    if (fallback) {
-      return fallback;
-    }
-    const runner = new RunnerAgentEngine('pi', this.agentRunner);
-    this.agentEngines.set('pi', runner);
-    return runner;
+    return engine;
   }
 
   private runAgentTask(
     session: Session,
     prompt: string,
-    existingMessages: Message[],
-    taskKind: TaskKind
+    existingMessages: Message[]
   ): Promise<void> {
-    return this.getAgentEngine(taskKind).run(session, prompt, existingMessages);
+    return this.getAgentEngine().run(session, prompt, existingMessages);
   }
 
   private assertGoalWorkerActive(goalId: string, signal?: AbortSignal): void {
@@ -395,8 +381,7 @@ export class SessionManager {
           await this.runAgentTask(
             input.session,
             workerPrompt,
-            workerRound === 1 ? input.messagesForContext : this.getMessages(input.session.id),
-            input.taskKind
+            workerRound === 1 ? input.messagesForContext : this.getMessages(input.session.id)
           );
           this.assertGoalWorkerActive(goal.id, signal);
           const currentRun = this.runStore?.get(run.id);
@@ -1456,7 +1441,7 @@ export class SessionManager {
 
           try {
             // Run the agent
-            await this.runAgentTask(session, workflowPrompt, messagesForContext, taskKind);
+            await this.runAgentTask(session, workflowPrompt, messagesForContext);
 
             if (run && taskKind === 'cad') {
               this.updateRunWorkflow(run.id, { workflowPhase: 'verify' });
@@ -1474,8 +1459,7 @@ export class SessionManager {
                 await this.runAgentTask(
                   session,
                   `${workflowPrefix}\n\n${cadEvaluation.repairPrompt}`,
-                  this.getMessages(session.id),
-                  taskKind
+                  this.getMessages(session.id)
                 );
                 cadEvaluation = evaluateCadWorkflow({
                   traceSteps: this.getTraceSteps(session.id),
@@ -1507,12 +1491,7 @@ export class SessionManager {
                       workflowSummary: { artifactValidation: validationReport },
                     });
                   }
-                  await this.runAgentTask(
-                    session,
-                    repairPrompt,
-                    this.getMessages(session.id),
-                    taskKind
-                  );
+                  await this.runAgentTask(session, repairPrompt, this.getMessages(session.id));
                 },
               });
               if (run) {

@@ -95,9 +95,6 @@ export class HarnessAgentEngine implements AgentEngine {
 
   async run(session: Session, prompt: string, existingMessages: Message[]): Promise<void> {
     const config = this.deps.getConfig();
-    if (!config.harnessRuntime.enabled) {
-      throw new Error('DeepSeek-Harness 引擎未启用。');
-    }
     const runtime = resolveHarnessRuntime(config.harnessRuntime);
     const cwd = validateHarnessWorkingDirectory(session.cwd || runtime.repoPath);
     const permissionMode = resolveHarnessPermissionMode(
@@ -192,7 +189,9 @@ export class HarnessAgentEngine implements AgentEngine {
       if (this.cancelledSessions.delete(session.id)) {
         return;
       }
-      const message = redactHarnessDiagnostic(error instanceof Error ? error.message : String(error));
+      const message = redactHarnessDiagnostic(
+        error instanceof Error ? error.message : String(error)
+      );
       this.sendTraceUpdate(session.id, traceId, {
         status: 'error',
         title: 'DeepSeek-Harness 执行失败',

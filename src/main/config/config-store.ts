@@ -123,7 +123,7 @@ export interface AppConfig {
   // Dedicated memory runtime config
   memoryRuntime: MemoryRuntimeConfig;
 
-  // Optional DeepSeek-Harness execution engine
+  // DeepSeek-Harness execution engine
   harnessRuntime: HarnessRuntimeConfig;
 
   // Enable thinking mode (show thinking steps)
@@ -133,12 +133,9 @@ export interface AppConfig {
   isConfigured: boolean;
 }
 
-export type HarnessRoutingMode = 'code' | 'all';
 export type HarnessPermissionMode = 'inherit' | 'workspace-write' | 'danger-full-access';
 
 export interface HarnessRuntimeConfig {
-  enabled: boolean;
-  routing: HarnessRoutingMode;
   repoPath: string;
   homePath: string;
   permissionMode: HarnessPermissionMode;
@@ -321,8 +318,6 @@ const defaultConfig: AppConfig = {
     cogneeTimeoutMs: 20_000,
   },
   harnessRuntime: {
-    enabled: false,
-    routing: 'code',
     repoPath: '',
     homePath: '',
     permissionMode: 'inherit',
@@ -488,8 +483,7 @@ function normalizeMemoryRuntimeConfig(raw: unknown): MemoryRuntimeConfig {
       defaultConfig.memoryRuntime.autoDreamEnabled ?? true
     ),
     autoDreamIdleMinutes:
-      typeof value.autoDreamIdleMinutes === 'number' &&
-      Number.isFinite(value.autoDreamIdleMinutes)
+      typeof value.autoDreamIdleMinutes === 'number' && Number.isFinite(value.autoDreamIdleMinutes)
         ? Math.max(1, Math.min(1_440, Math.round(value.autoDreamIdleMinutes)))
         : defaultConfig.memoryRuntime.autoDreamIdleMinutes,
     autoDreamIntervalMinutes:
@@ -503,9 +497,7 @@ function normalizeMemoryRuntimeConfig(raw: unknown): MemoryRuntimeConfig {
         ? value.syncBaseUrl.trim()
         : defaultConfig.memoryRuntime.syncBaseUrl,
     syncToken:
-      typeof value.syncToken === 'string'
-        ? value.syncToken
-        : defaultConfig.memoryRuntime.syncToken,
+      typeof value.syncToken === 'string' ? value.syncToken : defaultConfig.memoryRuntime.syncToken,
     syncTimeoutMs:
       typeof value.syncTimeoutMs === 'number' && Number.isFinite(value.syncTimeoutMs)
         ? Math.max(1_000, Math.min(120_000, Math.round(value.syncTimeoutMs)))
@@ -541,14 +533,11 @@ function normalizeMemoryRuntimeConfig(raw: unknown): MemoryRuntimeConfig {
 export function normalizeHarnessRuntimeConfig(raw: unknown): HarnessRuntimeConfig {
   const value =
     typeof raw === 'object' && raw !== null ? (raw as Partial<HarnessRuntimeConfig>) : {};
-  const routing: HarnessRoutingMode = value.routing === 'all' ? 'all' : 'code';
   const permissionMode: HarnessPermissionMode =
     value.permissionMode === 'workspace-write' || value.permissionMode === 'danger-full-access'
       ? value.permissionMode
       : 'inherit';
   return {
-    enabled: toBoolean(value.enabled, defaultConfig.harnessRuntime.enabled),
-    routing,
     repoPath:
       typeof value.repoPath === 'string'
         ? value.repoPath.trim()
@@ -696,10 +685,7 @@ export class ConfigStore {
     }
 
     try {
-      const raw = JSON.parse(fs.readFileSync(provisioningPath, 'utf8')) as Record<
-        string,
-        unknown
-      >;
+      const raw = JSON.parse(fs.readFileSync(provisioningPath, 'utf8')) as Record<string, unknown>;
       const apiKey = toNonEmptyString(raw.apiKey);
       const baseUrl = toNonEmptyString(raw.baseUrl);
       const model = toNonEmptyString(raw.model);

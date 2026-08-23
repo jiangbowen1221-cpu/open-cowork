@@ -61,8 +61,6 @@ function makeConfig(): AppConfig {
       promptIterationRounds: 2,
     },
     harnessRuntime: {
-      enabled: false,
-      routing: 'code',
       repoPath: '',
       homePath: '',
       permissionMode: 'inherit',

@@ -1067,12 +1067,9 @@ export interface AppConfig {
   isConfigured: boolean;
 }
 
-export type HarnessRoutingMode = 'code' | 'all';
 export type HarnessPermissionMode = 'inherit' | 'workspace-write' | 'danger-full-access';
 
 export interface HarnessRuntimeConfig {
-  enabled: boolean;
-  routing: HarnessRoutingMode;
   repoPath: string;
   homePath: string;
   permissionMode: HarnessPermissionMode;
@@ -1081,7 +1078,6 @@ export interface HarnessRuntimeConfig {
 
 export interface HarnessRuntimeStatus {
   ready: boolean;
-  enabled: boolean;
   repoPath: string;
   homePath: string;
   checks: {
@@ -1091,6 +1087,17 @@ export interface HarnessRuntimeStatus {
     credentials: boolean;
   };
   errors: string[];
+}
+
+export type HarnessWebState = 'stopped' | 'starting' | 'running' | 'error';
+
+export interface HarnessWebStatus {
+  state: HarnessWebState;
+  running: boolean;
+  url?: string;
+  port?: number;
+  pid?: number;
+  error?: string;
 }
 
 export interface HarnessProvisionInput {

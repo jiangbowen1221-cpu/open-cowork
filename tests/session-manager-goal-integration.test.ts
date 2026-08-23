@@ -273,6 +273,35 @@ vi.mock('../src/main/claude/agent-runner', () => ({
   },
 }));
 
+vi.mock('../src/main/harness/harness-agent-engine', async () => {
+  const { ClaudeAgentRunner } = await import('../src/main/claude/agent-runner');
+  return {
+    HarnessAgentEngine: class {
+      readonly name = 'harness' as const;
+      private readonly runner: {
+        run: (session: Session, prompt: string, existingMessages: Message[]) => Promise<void>;
+        cancel: (sessionId: string) => void;
+      };
+
+      constructor(options: unknown) {
+        const FakeRunner = ClaudeAgentRunner as unknown as new (options: unknown) => {
+          run: (session: Session, prompt: string, existingMessages: Message[]) => Promise<void>;
+          cancel: (sessionId: string) => void;
+        };
+        this.runner = new FakeRunner(options);
+      }
+
+      run(session: Session, prompt: string, existingMessages: Message[]): Promise<void> {
+        return this.runner.run(session, prompt, existingMessages);
+      }
+
+      cancel(sessionId: string): void {
+        this.runner.cancel(sessionId);
+      }
+    },
+  };
+});
+
 import { closeDatabase, initDatabase } from '../src/main/db/database';
 import { AgentRunStore } from '../src/main/run/run-store';
 import { buildWorkspaceCheckpoint } from '../src/main/goal/goal-evidence';

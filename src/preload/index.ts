@@ -26,6 +26,7 @@ import type {
   HarnessProvisionInput,
   HarnessProvisionResult,
   HarnessRuntimeStatus,
+  HarnessWebStatus,
   MemoryOverview,
   MemorySearchResult,
   MemoryReadResult,
@@ -272,6 +273,10 @@ contextBridge.exposeInMainWorld('electronAPI', {
     getStatus: (): Promise<HarnessRuntimeStatus> => ipcRenderer.invoke('harness.getStatus'),
     provision: (input: HarnessProvisionInput): Promise<HarnessProvisionResult> =>
       ipcRenderer.invoke('harness.provision', input),
+    getWebStatus: (): Promise<HarnessWebStatus> => ipcRenderer.invoke('harness.web.getStatus'),
+    startWeb: (): Promise<HarnessWebStatus> => ipcRenderer.invoke('harness.web.start'),
+    stopWeb: (): Promise<HarnessWebStatus> => ipcRenderer.invoke('harness.web.stop'),
+    openWeb: (): Promise<boolean> => ipcRenderer.invoke('harness.web.open'),
   },
 
   // Window control methods
@@ -701,15 +706,13 @@ contextBridge.exposeInMainWorld('electronAPI', {
     recordSkillCanaryOutcome: (
       id: string,
       input: SkillCanaryOutcomeInput
-    ): Promise<SkillCanaryOutcome> =>
-      ipcRenderer.invoke('memory.skills.canary.outcome', id, input),
+    ): Promise<SkillCanaryOutcome> => ipcRenderer.invoke('memory.skills.canary.outcome', id, input),
     getSkillCanaryMetrics: (id: string): Promise<SkillCanaryMetrics> =>
       ipcRenderer.invoke('memory.skills.canary.metrics', id),
     completeSkillCanary: (
       id: string,
       options: { minCandidateSamples?: number; minimumSuccessRate?: number }
-    ): Promise<SkillCandidate> =>
-      ipcRenderer.invoke('memory.skills.canary.complete', id, options),
+    ): Promise<SkillCandidate> => ipcRenderer.invoke('memory.skills.canary.complete', id, options),
     promoteSkillCandidate: (id: string): Promise<SkillCandidate> =>
       ipcRenderer.invoke('memory.skills.candidates.promote', id),
     listSkillVersions: (skillId: string): Promise<SkillVersion[]> =>
@@ -833,6 +836,10 @@ declare global {
       harness: {
         getStatus: () => Promise<HarnessRuntimeStatus>;
         provision: (input: HarnessProvisionInput) => Promise<HarnessProvisionResult>;
+        getWebStatus: () => Promise<HarnessWebStatus>;
+        startWeb: () => Promise<HarnessWebStatus>;
+        stopWeb: () => Promise<HarnessWebStatus>;
+        openWeb: () => Promise<boolean>;
       };
       window: {
         minimize: () => void;
@@ -1056,15 +1063,17 @@ declare global {
         setAssetLocked: (id: string, locked: boolean) => Promise<MemoryAsset>;
         forgetAsset: (id: string, reason?: string) => Promise<MemoryAsset>;
         restoreAsset: (id: string) => Promise<MemoryAsset>;
-        purgeAsset: (id: string, confirmation: string, reason?: string) => Promise<MemoryPurgeResult>;
+        purgeAsset: (
+          id: string,
+          confirmation: string,
+          reason?: string
+        ) => Promise<MemoryPurgeResult>;
         listAssetVersions: (id: string) => Promise<MemoryAssetVersion[]>;
         rollbackAsset: (id: string, version: number) => Promise<MemoryAsset>;
         listAssetAudit: (id?: string, limit?: number) => Promise<MemoryAuditEvent[]>;
         runDream: (input: MemoryDreamRunInput) => Promise<MemoryDreamRun>;
         listDreamRuns: (limit?: number) => Promise<MemoryDreamRun[]>;
-        listDreamCandidates: (
-          query?: MemoryDreamCandidateQuery
-        ) => Promise<MemoryDreamCandidate[]>;
+        listDreamCandidates: (query?: MemoryDreamCandidateQuery) => Promise<MemoryDreamCandidate[]>;
         reviewDreamCandidate: (
           id: string,
           input: Omit<MemoryDreamReviewInput, 'actor'>

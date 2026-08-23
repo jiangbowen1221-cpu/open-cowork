@@ -72,17 +72,18 @@ function sha256(filePath) {
 
 function listZipEntries(zipPath) {
   const script = [
-    '& {',
-    'param($ZipPath)',
+    "$ZipPath = [Environment]::GetEnvironmentVariable('YUMA_PREFLIGHT_ZIP_PATH');",
     'Add-Type -AssemblyName System.IO.Compression.FileSystem;',
     '$archive=[System.IO.Compression.ZipFile]::OpenRead($ZipPath);',
     'try { $archive.Entries | ForEach-Object { $_.FullName } } finally { $archive.Dispose() }',
-    '}',
   ].join(' ');
   const out = execFileSync(
     'powershell.exe',
-    ['-NoProfile', '-ExecutionPolicy', 'Bypass', '-Command', script, zipPath],
-    { encoding: 'utf8' }
+    ['-NoProfile', '-ExecutionPolicy', 'Bypass', '-Command', script],
+    {
+      encoding: 'utf8',
+      env: { ...process.env, YUMA_PREFLIGHT_ZIP_PATH: path.resolve(zipPath) },
+    }
   );
   return out
     .split(/\r?\n/)
@@ -203,9 +204,7 @@ function runInstalledAppSmokeTest(shortcuts) {
 function getInstalledSmokeProblems(installedSmoke) {
   if (installedSmoke.Skipped) {
     return [
-      `Installed desktop app smoke test was skipped: ${
-        installedSmoke.Reason || 'unknown reason'
-      }`,
+      `Installed desktop app smoke test was skipped: ${installedSmoke.Reason || 'unknown reason'}`,
     ];
   }
   if (!installedSmoke.Passed) {
@@ -264,7 +263,16 @@ function validatePackageInspection(row) {
 }
 
 function main() {
-  const packageRows = EXPECTED_PACKAGE_PATTERNS.map(inspectPackage);
+  const scope = (process.argv[2] || 'all').trim().toLowerCase();
+  if (!['all', 'customer', 'internal', 'admin'].includes(scope)) {
+    throw new Error(
+      'Usage: node scripts/windows-delivery-preflight.js [all|customer|internal|admin]'
+    );
+  }
+  const scopeIndex = { customer: 0, internal: 1, admin: 2 };
+  const selectedPatterns =
+    scope === 'all' ? EXPECTED_PACKAGE_PATTERNS : [EXPECTED_PACKAGE_PATTERNS[scopeIndex[scope]]];
+  const packageRows = selectedPatterns.map(inspectPackage);
   const shortcuts = findDesktopShortcuts();
   const staleShortcuts = shortcuts.filter(isStaleDesktopShortcut);
   const installedSmoke = runInstalledAppSmokeTest(shortcuts);

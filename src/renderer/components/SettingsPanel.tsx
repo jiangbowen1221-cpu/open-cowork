@@ -163,7 +163,7 @@ export function SettingsPanel({ onClose, initialTab = 'api' }: SettingsPanelProp
       id: 'harness' as TabId,
       label: 'DeepSeek-Harness',
       icon: Cpu,
-      description: '可选执行引擎、隔离凭据与运行体检',
+      description: '唯一主会话执行引擎、隔离凭据与运行体检',
     },
     {
       id: 'knowledge' as TabId,

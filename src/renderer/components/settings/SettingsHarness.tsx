@@ -2,19 +2,21 @@ import { useCallback, useEffect, useState } from 'react';
 import {
   CheckCircle2,
   CircleAlert,
+  ExternalLink,
   FolderOpen,
+  Globe2,
   KeyRound,
+  Play,
   RefreshCw,
   Save,
   ShieldCheck,
+  Square,
   WandSparkles,
 } from 'lucide-react';
-import type { HarnessRuntimeConfig, HarnessRuntimeStatus } from '../../types';
+import type { HarnessRuntimeConfig, HarnessRuntimeStatus, HarnessWebStatus } from '../../types';
 import { SettingsContentSection } from './shared';
 
 const DEFAULT_RUNTIME: HarnessRuntimeConfig = {
-  enabled: false,
-  routing: 'code',
   repoPath: '',
   homePath: '',
   permissionMode: 'inherit',
@@ -40,6 +42,10 @@ function CheckRow({ ok, children }: { ok: boolean; children: React.ReactNode }) 
 export function SettingsHarness() {
   const [draft, setDraft] = useState<HarnessRuntimeConfig>(DEFAULT_RUNTIME);
   const [status, setStatus] = useState<HarnessRuntimeStatus | null>(null);
+  const [webStatus, setWebStatus] = useState<HarnessWebStatus>({
+    state: 'stopped',
+    running: false,
+  });
   const [busy, setBusy] = useState(true);
   const [notice, setNotice] = useState('');
   const [baseURL, setBaseURL] = useState(DEFAULT_BASE_URL);
@@ -50,12 +56,14 @@ export function SettingsHarness() {
   const refresh = useCallback(async () => {
     setBusy(true);
     try {
-      const [config, nextStatus] = await Promise.all([
+      const [config, nextStatus, nextWebStatus] = await Promise.all([
         window.electronAPI.config.get(),
         window.electronAPI.harness.getStatus(),
+        window.electronAPI.harness.getWebStatus(),
       ]);
       setDraft({ ...DEFAULT_RUNTIME, ...(config.harnessRuntime || {}) });
       setStatus(nextStatus);
+      setWebStatus(nextWebStatus);
       setNotice('');
     } catch (error) {
       setNotice(error instanceof Error ? error.message : String(error));
@@ -67,6 +75,14 @@ export function SettingsHarness() {
   useEffect(() => {
     void refresh();
   }, [refresh]);
+
+  useEffect(() => {
+    if (webStatus.state !== 'starting' && webStatus.state !== 'running') return;
+    const timer = window.setInterval(() => {
+      void window.electronAPI.harness.getWebStatus().then(setWebStatus);
+    }, 2_000);
+    return () => window.clearInterval(timer);
+  }, [webStatus.state]);
 
   async function selectPath(field: 'repoPath' | 'homePath') {
     const selected = await window.electronAPI.invoke<string | null>({
@@ -125,6 +141,42 @@ export function SettingsHarness() {
     }
   }
 
+  async function startWeb() {
+    setBusy(true);
+    setWebStatus({ state: 'starting', running: false });
+    try {
+      const nextStatus = await window.electronAPI.harness.startWeb();
+      setWebStatus(nextStatus);
+      setNotice(`官方 Web 端已启动：${nextStatus.url || '本机回环地址'}`);
+    } catch (error) {
+      const message = error instanceof Error ? error.message : String(error);
+      setWebStatus({ state: 'error', running: false, error: message });
+      setNotice(message);
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function stopWeb() {
+    setBusy(true);
+    try {
+      setWebStatus(await window.electronAPI.harness.stopWeb());
+      setNotice('官方 Web 端已停止。');
+    } catch (error) {
+      setNotice(error instanceof Error ? error.message : String(error));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function openWeb() {
+    try {
+      await window.electronAPI.harness.openWeb();
+    } catch (error) {
+      setNotice(error instanceof Error ? error.message : String(error));
+    }
+  }
+
   const inputClass =
     'w-full rounded-lg border border-border bg-background px-3 py-2 text-sm text-text-primary outline-none focus:border-accent';
 
@@ -132,42 +184,19 @@ export function SettingsHarness() {
     <div className="space-y-2">
       <SettingsContentSection
         title="执行引擎"
-        description="启用后，选中的任务会交给官方 DeepSeek-Harness headless profile 执行；会话、目标、记忆和许可证仍由 open-cowork 管理。"
+        description="官方 DeepSeek-Harness headless profile 是唯一主会话执行引擎；会话、目标、记忆、用户和许可证仍由 open-cowork 管理。"
       >
-        <label className="flex items-center justify-between rounded-xl border border-border bg-surface p-4">
+        <div className="flex items-center justify-between rounded-xl border border-success/30 bg-success/5 p-4">
           <div>
-            <p className="text-sm font-medium text-text-primary">启用 DeepSeek-Harness</p>
+            <p className="text-sm font-medium text-text-primary">DeepSeek-Harness 单引擎模式</p>
             <p className="mt-1 text-xs leading-5 text-text-muted">
-              默认关闭。建议先完成下方环境体检，再打开任务路由。
+              所有普通、代码、CAD 与目标工作任务统一由 Harness 执行，不存在隐藏回退路由。
             </p>
           </div>
-          <input
-            type="checkbox"
-            checked={draft.enabled}
-            onChange={(event) =>
-              setDraft((current) => ({ ...current, enabled: event.target.checked }))
-            }
-            className="h-4 w-4 accent-accent"
-          />
-        </label>
+          <CheckCircle2 className="h-5 w-5 flex-none text-success" />
+        </div>
 
         <div className="grid gap-3 md:grid-cols-2">
-          <label className="space-y-1.5 text-sm text-text-secondary">
-            <span>任务路由</span>
-            <select
-              value={draft.routing}
-              onChange={(event) =>
-                setDraft((current) => ({
-                  ...current,
-                  routing: event.target.value === 'all' ? 'all' : 'code',
-                }))
-              }
-              className={inputClass}
-            >
-              <option value="code">仅代码开发任务（推荐）</option>
-              <option value="all">全部任务</option>
-            </select>
-          </label>
           <label className="space-y-1.5 text-sm text-text-secondary">
             <span>单次任务超时（秒）</span>
             <input
@@ -184,6 +213,72 @@ export function SettingsHarness() {
               className={inputClass}
             />
           </label>
+        </div>
+      </SettingsContentSection>
+
+      <SettingsContentSection
+        title="官方 Web 端（B/S）"
+        description="按需启动官方 dsh web，与桌面端共用同一个 Harness 运行时和 DSH_HOME；服务只绑定 127.0.0.1，关闭应用时自动停止。"
+      >
+        <div
+          className={`rounded-xl border p-4 ${
+            webStatus.running
+              ? 'border-success/30 bg-success/5'
+              : webStatus.state === 'error'
+                ? 'border-warning/30 bg-warning/5'
+                : 'border-border bg-surface'
+          }`}
+        >
+          <div className="flex items-start justify-between gap-4">
+            <div>
+              <p className="flex items-center gap-2 text-sm font-semibold text-text-primary">
+                <Globe2 className="h-4 w-4" />
+                {webStatus.running
+                  ? 'Web 端运行中'
+                  : webStatus.state === 'starting'
+                    ? 'Web 端启动中'
+                    : webStatus.state === 'error'
+                      ? 'Web 端启动失败'
+                      : 'Web 端未启动'}
+              </p>
+              <p className="mt-1 break-all text-xs leading-5 text-text-muted">
+                {webStatus.url || webStatus.error || '启动后将显示本机回环访问地址。'}
+              </p>
+            </div>
+            {webStatus.port ? (
+              <span className="rounded-full bg-background-secondary px-2.5 py-1 text-xs text-text-secondary">
+                端口 {webStatus.port}
+              </span>
+            ) : null}
+          </div>
+          <div className="mt-4 flex flex-wrap gap-2">
+            <button
+              type="button"
+              disabled={
+                busy || webStatus.running || webStatus.state === 'starting' || !status?.ready
+              }
+              onClick={() => void startWeb()}
+              className="flex items-center gap-2 rounded-lg bg-accent px-4 py-2 text-sm font-medium text-white disabled:opacity-50"
+            >
+              <Play className="h-4 w-4" /> 启动 Web 端
+            </button>
+            <button
+              type="button"
+              disabled={!webStatus.running}
+              onClick={() => void openWeb()}
+              className="flex items-center gap-2 rounded-lg border border-border px-4 py-2 text-sm text-text-secondary hover:border-accent disabled:opacity-50"
+            >
+              <ExternalLink className="h-4 w-4" /> 浏览器打开
+            </button>
+            <button
+              type="button"
+              disabled={busy || (!webStatus.running && webStatus.state !== 'starting')}
+              onClick={() => void stopWeb()}
+              className="flex items-center gap-2 rounded-lg border border-border px-4 py-2 text-sm text-text-secondary hover:border-warning disabled:opacity-50"
+            >
+              <Square className="h-4 w-4" /> 停止
+            </button>
+          </div>
         </div>
       </SettingsContentSection>
 
@@ -279,11 +374,13 @@ export function SettingsHarness() {
         description="继承模式会把 open-cowork 的“询问确认”映射为 workspace-write，把“完全访问”映射为 danger-full-access。"
       >
         <div className="grid gap-2 md:grid-cols-3">
-          {([
-            ['inherit', '继承主应用'],
-            ['workspace-write', '仅工作区写入'],
-            ['danger-full-access', '完全访问'],
-          ] as const).map(([value, label]) => (
+          {(
+            [
+              ['inherit', '继承主应用'],
+              ['workspace-write', '仅工作区写入'],
+              ['danger-full-access', '完全访问'],
+            ] as const
+          ).map(([value, label]) => (
             <button
               key={value}
               type="button"
@@ -307,9 +404,7 @@ export function SettingsHarness() {
       >
         <div
           className={`rounded-xl border p-4 ${
-            status?.ready
-              ? 'border-success/30 bg-success/5'
-              : 'border-warning/30 bg-warning/5'
+            status?.ready ? 'border-success/30 bg-success/5' : 'border-warning/30 bg-warning/5'
           }`}
         >
           <p className="mb-3 text-sm font-semibold text-text-primary">

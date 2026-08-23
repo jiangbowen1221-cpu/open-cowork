@@ -26,13 +26,12 @@ import { PluginCatalogService } from './skills/plugin-catalog-service';
 import { PluginRuntimeService } from './skills/plugin-runtime-service';
 import { MemoryService } from './memory/memory-service';
 import { MemoryExtension } from './memory/memory-extension';
-import { HarnessRuntimeExtension } from './harness/harness-runtime-extension';
 import {
   getHarnessRuntimeStatus,
   provisionHarnessHome,
   type HarnessProvisionInput,
 } from './harness/harness-runtime';
-import { classifyTaskKind } from './workflow/task-workflow';
+import { HarnessWebService } from './harness/harness-web-service';
 import { AgentProfileExtension } from './memory/agent-profile-extension';
 import { registerMemoryAssetIpc } from './memory/memory-asset-ipc';
 import { registerAgentProfileIpc } from './memory/agent-profile-ipc';
@@ -158,19 +157,14 @@ let skillsManager: SkillsManager | null = null;
 let pluginRuntimeService: PluginRuntimeService | null = null;
 let memoryService: MemoryService | null = null;
 let memoryDreamScheduler: MemoryDreamScheduler | null = null;
+let harnessWebService: HarnessWebService | null = null;
 
-function canHarnessHandle(config: AppConfig, prompt?: string): boolean {
-  if (!config.harnessRuntime.enabled || !getHarnessRuntimeStatus(config.harnessRuntime).ready) {
-    return false;
-  }
-  if (!prompt || config.harnessRuntime.routing === 'all') {
-    return true;
-  }
-  return classifyTaskKind(prompt) === 'code';
+function canHarnessHandle(config: AppConfig): boolean {
+  return getHarnessRuntimeStatus(config.harnessRuntime).ready;
 }
 
 function isApplicationConfigured(config: AppConfig = configStore.getAll()): boolean {
-  return configStore.hasAnyUsableCredentials(config) || canHarnessHandle(config);
+  return canHarnessHandle(config);
 }
 let skillEvolutionService: SkillEvolutionService | null = null;
 let licenseService: LicenseService | null = null;
@@ -929,7 +923,7 @@ app
     log('=== 阿拉丁智能系统 Starting ===');
     log('Config file:', configStore.getPath());
     log('Is configured:', isApplicationConfigured());
-    log('[Runtime] Using 阿拉丁智能系统 agent SDK for all providers');
+    log('[Runtime] DeepSeek-Harness is the sole session execution engine');
     log('Developer logs:', enableDevLogs ? 'Enabled' : 'Disabled');
     log('Environment Variables:');
     log('  ANTHROPIC_AUTH_TOKEN:', process.env.ANTHROPIC_AUTH_TOKEN ? '✓ Set' : '✗ Not set');
@@ -945,6 +939,11 @@ app
     // Initialize default working directory
     initializeDefaultWorkingDir();
     log('Working directory:', currentWorkingDir);
+    harnessWebService = new HarnessWebService({
+      getConfig: () => configStore.getAll(),
+      getPermissionMode,
+      getWorkingDirectory: () => currentWorkingDir || undefined,
+    });
     // 远程会话默认使用全局工作目录
     remoteManager.setDefaultWorkingDirectory(currentWorkingDir || undefined);
 
@@ -984,7 +983,6 @@ app
     });
     const extensionManager = new AgentRuntimeExtensionManager([
       createDefaultRuntimeConfigExtension(),
-      new HarnessRuntimeExtension(() => configStore.getAll()),
       new AgentProfileExtension(memoryService),
       new SkillsRuntimeExtension(skillsManager, skillEvolutionService),
       new MemoryExtension(memoryService),
@@ -1004,14 +1002,12 @@ app
       getPolicy: () => {
         const runtime = configStore.get('memoryRuntime');
         return {
-          enabled:
-            configStore.get('memoryEnabled') !== false && runtime.autoDreamEnabled !== false,
+          enabled: configStore.get('memoryEnabled') !== false && runtime.autoDreamEnabled !== false,
           idleMs: Math.max(1, runtime.autoDreamIdleMinutes || 15) * 60_000,
           intervalMs: Math.max(5, runtime.autoDreamIntervalMinutes || 360) * 60_000,
         };
       },
-      canRun: () =>
-        !sessionManager?.listSessions().some((session) => session.status === 'running'),
+      canRun: () => !sessionManager?.listSessions().some((session) => session.status === 'running'),
     });
     memoryDreamScheduler.start();
     alertWorkflowService = new AlertWorkflowService({
@@ -1234,6 +1230,19 @@ async function cleanupSandboxResources(): Promise<void> {
   tray?.destroy();
   tray = null;
 
+  try {
+    log('[App] Stopping DeepSeek-Harness Web...');
+    await withTimeout(
+      (harnessWebService?.stop() ?? Promise.resolve()).then(() => undefined),
+      10_000,
+      'Harness Web shutdown'
+    );
+    log('[App] DeepSeek-Harness Web stopped');
+  } catch (error) {
+    harnessWebService?.stopImmediately();
+    logError('[App] Error stopping DeepSeek-Harness Web:', error);
+  }
+
   // 停止远程控制
   try {
     log('[App] Stopping remote control...');
@@ -1313,6 +1322,7 @@ app.on('before-quit', async (event) => {
     // In dev mode, exit quickly — no need for async sandbox cleanup
     if (process.env.VITE_DEV_SERVER_URL) {
       stopNavServer();
+      harnessWebService?.stopImmediately();
       memoryDreamScheduler?.stop();
       try {
         closeDatabase();
@@ -1334,6 +1344,10 @@ app.on('before-quit', async (event) => {
     }
     app.quit();
   }
+});
+
+app.on('will-quit', () => {
+  harnessWebService?.stopImmediately();
 });
 
 // IPC Handlers
@@ -1634,6 +1648,12 @@ const syncConfigAfterMutation = async (previousConfig: AppConfig) => {
 
   const updatedConfig = configStore.getAll();
   configureMemoryExternalServices(updatedConfig);
+  const harnessRuntimeChanged =
+    JSON.stringify(previousConfig.harnessRuntime) !== JSON.stringify(updatedConfig.harnessRuntime);
+  if (harnessRuntimeChanged && harnessWebService?.getStatus().running) {
+    await harnessWebService.stop();
+    log('[Config] DeepSeek-Harness Web stopped because its runtime configuration changed');
+  }
   const shouldReloadRunner =
     buildAgentRuntimeSignature(previousConfig) !== buildAgentRuntimeSignature(updatedConfig);
   const shouldReloadSandbox = previousConfig.sandboxEnabled !== updatedConfig.sandboxEnabled;
@@ -1716,6 +1736,29 @@ ipcMain.handle('harness.provision', async (_event, input: HarnessProvisionInput)
   });
   await syncConfigAfterMutation(previousConfig);
   return result;
+});
+
+ipcMain.handle('harness.web.getStatus', () => {
+  return harnessWebService?.getStatus() ?? { state: 'stopped', running: false };
+});
+
+ipcMain.handle('harness.web.start', async () => {
+  if (!harnessWebService) throw new Error('DeepSeek-Harness Web 服务尚未初始化。');
+  return harnessWebService.start();
+});
+
+ipcMain.handle('harness.web.stop', async () => {
+  return harnessWebService?.stop() ?? { state: 'stopped', running: false };
+});
+
+ipcMain.handle('harness.web.open', async () => {
+  if (!harnessWebService) throw new Error('DeepSeek-Harness Web 服务尚未初始化。');
+  const status = harnessWebService.getStatus();
+  if (!status.running || !status.url) {
+    throw new Error('DeepSeek-Harness Web 尚未运行。');
+  }
+  await shell.openExternal(status.url);
+  return true;
 });
 
 ipcMain.handle('config.createSet', async (_event, payload: CreateConfigSetPayload) => {
@@ -3141,14 +3184,11 @@ ipcMain.handle('sandbox.retrySetup', async () => {
 
 async function handleClientEvent(event: ClientEvent): Promise<unknown> {
   // Check if configured before starting sessions
-  if (event.type === 'session.start' &&
-    !configStore.hasUsableCredentialsForActiveSet() &&
-    !canHarnessHandle(configStore.getAll(), event.payload.prompt)
-  ) {
+  if (event.type === 'session.start' && !canHarnessHandle(configStore.getAll())) {
     sendToRenderer({
       type: 'error',
       payload: {
-        message: '当前任务没有可用执行引擎，请配置 API，或启用并完成 DeepSeek-Harness 体检',
+        message: 'DeepSeek-Harness 尚未就绪，请先在 Harness 设置中完成运行目录体检。',
         code: 'CONFIG_REQUIRED_ACTIVE_SET',
         action: 'open_api_settings',
       },

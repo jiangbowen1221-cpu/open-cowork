@@ -2,9 +2,8 @@ import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'nod
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
-import type { AppConfig, HarnessRuntimeConfig } from '../../main/config/config-store';
+import type { HarnessRuntimeConfig } from '../../main/config/config-store';
 import { normalizeHarnessRuntimeConfig } from '../../main/config/config-store';
-import { HarnessRuntimeExtension } from '../../main/harness/harness-runtime-extension';
 import {
   buildHarnessChildEnvironment,
   getHarnessRuntimeStatus,
@@ -28,8 +27,6 @@ function temporaryRoot(): string {
 
 function runtimeConfig(overrides: Partial<HarnessRuntimeConfig> = {}): HarnessRuntimeConfig {
   return {
-    enabled: true,
-    routing: 'code',
     repoPath: '',
     homePath: '',
     permissionMode: 'inherit',
@@ -56,8 +53,6 @@ describe('DeepSeek-Harness runtime integration', () => {
         timeoutMs: 1,
       })
     ).toEqual({
-      enabled: false,
-      routing: 'code',
       repoPath: 'C:/repo',
       homePath: '',
       permissionMode: 'inherit',
@@ -143,20 +138,6 @@ describe('DeepSeek-Harness runtime integration', () => {
         apiKey: 'test-only-key',
       })
     ).toThrow('必须使用 HTTPS');
-  });
-
-  it('routes dynamically and preserves pi fallback when disabled', () => {
-    let current = runtimeConfig({ enabled: false });
-    const extension = new HarnessRuntimeExtension(
-      () => ({ harnessRuntime: current }) as AppConfig
-    );
-    expect(extension.engineHints).toEqual([]);
-    current = runtimeConfig({ enabled: true, routing: 'code' });
-    expect(extension.engineHints).toEqual([
-      { taskKind: 'code', preferredEngine: 'harness', enabled: true },
-    ]);
-    current = runtimeConfig({ enabled: true, routing: 'all' });
-    expect(extension.engineHints.map((hint) => hint.taskKind)).toEqual(['general', 'code', 'cad']);
   });
 
   it('injects only safe extension context, recent history, and memory citations into the prompt', async () => {

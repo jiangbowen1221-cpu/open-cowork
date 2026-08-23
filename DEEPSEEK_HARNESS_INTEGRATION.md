@@ -1,186 +1,152 @@
-# open-cowork × DeepSeek-Harness 融合交付说明
+# open-cowork × DeepSeek-Harness 单引擎交付说明
 
 ## 1. 交付结论
 
-本分支把官方 DeepSeek-Harness 作为 open-cowork 的可选执行引擎接入，保留 open-cowork 现有的会话、目标、记忆、技能、远程入口、权限和许可证体系。第一阶段采用官方 `headless` profile 的一次性执行模式，优先保证 Windows 客户端的稳定性和可交付性。
+本分支只替换 open-cowork 的主会话执行引擎，不改写产品控制面。普通任务、代码任务、CAD 任务、目标工作轮次及其修复重试全部统一进入官方 DeepSeek-Harness `headless` profile；原来的启停开关、任务分流器和 `pi` 会话回退已经删除。
 
-当前实现具备以下能力：
+open-cowork 继续负责桌面界面、会话与运行记录、长期目标、记忆、Skills、MCP、知识库、远程入口、用户权限和许可证。DeepSeek-Harness 只负责实际智能体执行。
 
-- 代码任务或全部任务可动态路由到 DeepSeek-Harness；未启用时继续使用原 `pi` 引擎。
-- 官方源码仓库和固定版本 npm 运行时均可执行。
-- 客户安装包内置 `@deepseek-ai/dsh@0.1.0-rc.7` 运行时，不依赖客户另行安装源码仓库。
-- Harness 继承 open-cowork 的工作目录和权限模式。
-- Harness 运行前可读取受治理的 agent profile 和记忆；运行后结果回到 open-cowork 会话并进入记忆沉淀流程。
-- 记忆引用随助手消息保存，可追溯到具体 memory asset。
-- 用户可以在设置页一键初始化 `DSH_HOME`、模型列表和隔离凭据。
-- API Key 不写入 open-cowork 配置、不打进安装包、不返回到健康检查响应。
-- 客户包继续使用原有离线机器码许可证；现有许可证公私钥对保持不变。
+交付包含两个入口：
 
-## 2. 运行链路
+- C/S：原有 open-cowork Electron 桌面端，主会话由 Harness Headless 执行。
+- B/S：设置页按需启动官方 `dsh web`，与桌面端共用同一套 Harness 运行时和 `DSH_HOME`。
 
-```mermaid
-flowchart LR
-  U["用户或远程渠道"] --> S["open-cowork SessionManager"]
-  S --> C["任务分类与引擎路由"]
-  C -->|"Harness 未启用或非目标任务"| P["原 pi 引擎"]
-  C -->|"代码或全部任务"| H["HarnessAgentEngine"]
-  M["受治理记忆与 Agent Profile"] --> H
-  A["open-cowork 权限模式"] --> H
-  H --> D["官方 DSH headless profile"]
-  D --> L["隔离 DSH_HOME 与模型凭据"]
-  D --> R["最终答案"]
-  R --> S
-  S --> DB["会话、引用、目标和记忆沉淀"]
+## 2. 最小改造边界
+
+```text
+用户 / 远程渠道
+        │
+        ▼
+open-cowork SessionManager
+  ├─ 会话、目标、记忆、Skills、权限、许可证（保持原职责）
+  └─ 唯一主执行引擎：HarnessAgentEngine
+                  │
+                  ▼
+        官方 dsh --profile headless
+
+设置页 ──启动/停止──> 官方 dsh web（仅 127.0.0.1）
+                         │
+                         └─ 共用 DSH_HOME
 ```
 
-关键边界：DeepSeek-Harness 负责执行，open-cowork 仍是产品控制面和数据归属方。
+明确没有引入：ACP、JSON-RPC、自定义 Web 前端、局域网监听、远程匿名访问、第二套用户系统或无关架构重构。
 
-## 3. 设置和使用
+## 3. 运行和配置
 
 打开“设置 → DeepSeek-Harness”：
 
-1. “仓库目录”可以留空。客户安装版会自动使用安装包内置运行时；开发版可填写官方源码仓库或 npm 运行时目录。
-2. “DSH_HOME”可以留空，默认使用当前 Windows 用户目录下的 `.dsh`；也可以指定单独目录。
-3. 在“一键初始化模型”填写 OpenAI 兼容服务地址、默认模型、可用模型和 API Key。
-4. 点击“初始化或更新隔离运行目录”。体检应显示仓库入口、依赖、设置和凭据全部通过。
-5. 选择任务路由：
-   - `仅代码开发任务`：推荐，其他任务继续使用原引擎。
-   - `全部任务`：通用、代码和 CAD 任务均交给 Harness。
-6. 选择权限映射并启用 DeepSeek-Harness，保存配置。
+1. 开发环境可填写官方源码仓库目录；客户安装版留空时自动使用安装包内置运行时。
+2. 指定 `DSH_HOME`，或使用 Windows 用户目录下默认的 `.dsh`。
+3. 在“一键初始化模型”中填写兼容接口地址、默认模型、模型清单和 API Key。
+4. 确认仓库入口、依赖、`settings.yaml` 和隔离凭据四项体检全部通过。
+5. 选择权限映射和单任务超时，保存配置。
+6. 桌面端可以直接创建会话；需要 B/S 时，在同页点击“启动 Web 端”和“浏览器打开”。
 
 默认模型清单：
 
-- `kimi-k2.6`（当前真实融合验收模型）
+- `kimi-k2.6`
 - `deepseek-v4-pro`
 - `deepseek-v4-flash`
 - `glm-5.2`
 
-## 4. 安全与权限设计
+## 4. C/S 与 B/S 生命周期
 
-### 4.1 凭据边界
+桌面端不复制或改造官方 Web。点击“启动 Web 端”后，主进程执行官方 `dsh web --host 127.0.0.1 --port 0`，由操作系统选择空闲端口；服务打印地址后，主进程还会实际请求首页并验证 HTML，成功后才把状态标记为“运行中”。
 
-- 模型凭据只保存在 `DSH_HOME/.credentials.yaml`。
-- 主进程启动 Harness 子进程时使用环境变量白名单，不继承父进程里的 API Key、token、secret 或 password。
-- 健康检查只返回“凭据文件存在/不存在”，不读取或返回密钥值。
-- 构建脚本拒绝把 `.credentials.yaml`、`.env` 或 `settings.yaml` 复制到安装包运行时。
-- 打包产物中的 `open-cowork-runtime.json` 明确记录 `credentialsIncluded: false`。
-- 进程错误和 stderr 在进入 UI 前会脱敏常见 API Key、Bearer token 和密码格式。
+安全和稳定约束：
 
-### 4.2 权限映射
+- 只接受 `http://127.0.0.1:<port>/`，不会打开子进程宣告的非回环地址。
+- 重复点击启动复用同一进程，不会产生多个 Web 实例。
+- 启动过程中可以停止。
+- Harness 配置变更时自动停止旧 Web 进程，避免继续使用旧 `DSH_HOME`。
+- 关闭桌面应用时先发送终止信号，超时后强制停止，防止遗留后台进程。
+- Web 启动失败、意外退出和超时都返回脱敏诊断。
 
-| open-cowork | Harness | 含义 |
-|---|---|---|
-| 询问确认 `guided` | `workspace-write` | 仅允许工作区写入 |
-| 完全访问 `full_access` | `danger-full-access` | 继承用户明确开启的完全访问 |
-| 显式覆盖 | 对应覆盖值 | 由 Harness 设置页固定 |
+## 5. 凭据与权限边界
 
-### 4.3 记忆边界
+- 模型密钥只写入 `DSH_HOME/.credentials.yaml`。
+- `settings.yaml` 不包含密钥。
+- Harness 子进程使用环境变量白名单，不继承父进程中的 API Key、token、secret 或 password。
+- 健康检查只返回凭据文件是否存在，不读取或返回密钥内容。
+- 打包脚本拒绝复制 `.credentials.yaml`、`.env` 和 `settings.yaml`。
+- `open-cowork-runtime.json` 固定记录 `credentialsIncluded: false`。
+- 进程诊断进入 UI 前会脱敏常见 API Key、Bearer token 和密码格式。
+- “继承主应用”把 `guided` 映射为 `workspace-write`，把 `full_access` 映射为 `danger-full-access`；也可以在 Harness 设置中固定覆盖值。
 
-- Harness 只调用 `agent-profile` 和 `memory` 两个安全扩展。
-- 企业知识库等依赖 open-cowork 自定义工具的扩展不会被直接注入，避免模型收到当前执行器无法调用的工具指令。
-- 记忆检索继续执行 workspace、identity 和 ACL 范围控制。
-- 最近会话历史最多保留 16 条消息、32,000 字符；进程输出最多保留 1,000,000 字符，避免无界内存增长。
+## 6. 记忆结合
 
-## 5. 已完成的验收
+Harness 执行前只读取受治理的 `agent-profile` 和 `memory` 扩展，把最近会话历史、长期记忆和来源引用构造成安全上下文。企业知识库等依赖 open-cowork 专用工具的扩展不会伪装成 Harness 原生工具。
 
-### 5.1 DeepSeek-Harness 官方基线
+执行后：
 
-- 官方提交：`99f6f02fecdb7dff40c3fbc9470f5907c29f74ca`
-- 固定运行时：`@deepseek-ai/dsh@0.1.0-rc.7`
-- 安装、类型检查和构建通过。
-- 四个给定模型均完成真实 OpenAI 兼容接口调用。
-- Web UI 真实任务通过，最终标记为 `DSH_UI_OK:@deepseek-ai/dsh-root`。
-- Headless 真实任务通过，最终标记为 `DSH_HEADLESS_OK:@deepseek-ai/dsh-root`。
-- Web 冷启动两次、会话持久化和 Zstd 日志恢复通过。
-- 可重复验收套件 6/6 通过，报告位于上级工作区 `artifacts/acceptance/dsh-acceptance-latest.json`。
+- 最终答案回写 open-cowork 会话数据库。
+- 召回的 memory citation 随助手消息保存。
+- 原有会话结束、摘要、chunk、目标证据和记忆沉淀流程继续工作。
+- 最近历史最多取 16 条消息和 32,000 字符；进程输出最多保留 1,000,000 字符，避免无界增长。
 
-官方上游全量测试在 Windows 的结果为 755 个文件通过、17 个文件失败、4 个文件跳过；12,663 个用例通过、36 个失败、58 个跳过。失败中 32 个是 Windows 未启用符号链接权限导致的 `EPERM`，另外 4 个计时用例串行复跑通过。Bash 快照执行器在本机没有 WSL/Bash 的条件下按上游设计不可用。这些不是本融合分支引入的回归。
+## 7. 版本门禁
 
-### 5.2 open-cowork 融合回归
+交付运行时继续固定为 `@deepseek-ai/dsh@0.1.0-rc.7`。
 
-- 类型检查通过。
-- 新增/变更文件 ESLint 零错误、零警告。
-- `git diff --check` 通过。
-- 全仓回归：235 个测试文件通过、1 个按设计跳过；1,375 个用例通过、9 个按设计跳过。
-- Harness/记忆/打包专项：配置规范化、权限映射、环境变量隔离、路由、记忆注入、诊断脱敏、客户运行时复制和构建前检查全部通过。
-- 真实 `kimi-k2.6` 融合测试通过：模型从 open-cowork 记忆资产召回指定短语，助手消息保存正确引用，结束后会话摘要和 chunk 被实际写入 MemoryService。
-- 官方源码模式、固定 npm 运行时模式和全新客户 `DSH_HOME` 模式均完成真实模型测试。
+`0.1.1-rc.2` 已在独立目录按客户打包相同方式执行标准 npm 安装门禁。该安装持续超过 10 分钟、私有内存增长到约 3.3 GB，目标目录仍未生成文件，因此在进入四模型和运行时矩阵前就被拒绝。产品没有为了追新版本绕过标准安装流程。
 
-## 6. 客户交付边界
+任何后续升级都必须依次通过：
 
-可以交给客户：
+1. 标准无脚本生产依赖安装。
+2. 四个指定模型真实精确响应。
+3. Headless 实际工具调用。
+4. 持久会话 Zstd 日志创建和恢复。
+5. 官方 Web 连续两次冷启动。
+6. open-cowork 记忆注入、引用保存和任务后沉淀。
+7. 全仓回归、类型检查、Lint、密钥扫描和客户安装包烟雾测试。
 
-- `release/` 下文件名以“客户受控安装包.zip”结尾的客户安装压缩包。
-- 安装说明、离线授权码和本文件中的使用说明。
+任意一步失败即保持当前固定版本。
 
-不得交给客户：
+## 8. 本次验收结果
 
-- `release/license-admin-keys-current/`，其中包含许可证私钥。
-- 开发测试使用的 `runtime/dsh-home/.credentials.yaml`。
-- 整个源码工作树或 `.build-cache`。
-- 用户提供的模型 API Key 明文。
+截至 2026-08-24，本分支已得到以下结果：
 
-客户首次使用时在设置页自己填写 API Key。这样安装包可以安全复用，也不会把同一把测试密钥扩散给不同客户。
+- TypeScript 类型检查通过。
+- 全仓 Vitest：236 个测试文件通过、1 个按设计跳过；1,378 个用例通过、10 个按设计跳过。
+- 单引擎边界、配置迁移、权限映射、环境隔离、诊断脱敏、Web 生命周期和运行时打包专项通过。
+- 官方 rc.7 真实验收 6/6 通过：配置/密钥边界、模型目录、四模型精确响应、Headless 工具任务、持久会话日志、Web 双冷启动及恢复。
+- open-cowork 真实记忆桥通过：Harness 召回指定记忆，助手消息保存引用，后续沉淀写入 MemoryService。
+- 新增 Web 生命周期代码对官方 rc.7 做了真实启动、首页健康检查、停止和端口关闭验证。
+- Windows 客户构建通过：打包前检查 9/9，解包应用烟雾测试通过，`better-sqlite3` 原生模块正常，应用身份审计通过 54 个文件。
+- 最终客户包为 `release/阿拉丁智能系统-3.3.1-win-x64-20260823-1726-客户受控安装包.zip`，大小 237,562,806 字节，SHA-256 为 `5C67848B240070B270A113ED429AFF8B4C39CB8E7EF01907F0DF6D90E03597E8`。
+- 客户包结构预检通过：8 个条目，无许可证管理员私钥、无管理员启动器、无 Node 可执行文件；内置 Harness 固定为 rc.7，`credentialsIncluded` 为 `false`，凭据、`.env` 和 `settings.yaml` 命中数为 0。
+- 已直接启动最终 `release/win-unpacked` 应用做可视化验收：主界面和 DeepSeek-Harness 设置页正常渲染，无黑屏；页面明确显示单引擎模式和官方 Web（B/S），旧“可选执行引擎”文案、启用开关和路由开关均不存在。
 
-## 7. 已知边界
+## 9. 客户交付边界
 
-- DeepSeek-Harness 当前版本是 `0.1.0-rc.7`，属于候选发布版本；升级必须先跑本交付中的真实模型和记忆回归。
-- 当前 UI 展示“正在执行/完成/失败”的稳定阶段状态，最终答案一次性返回；尚未把 Harness 内部 reasoning、tool call 和审批事件实时映射成 open-cowork 的逐步卡片。
-- 当前一次 open-cowork 消息对应一个新的 Harness headless 执行。上下文由受控最近历史和记忆重建，而不是复用 Harness 内部会话。
-- 当前凭据文件受 Windows 用户目录权限保护，但还没有接入 Windows Credential Manager/DPAPI 二次封装。
-- 全量 Bash 执行器验收需要在具备 WSL2 或 Linux 的机器上补跑。
+可以交付：
 
-## 8. 后续长线规划
+- `release/` 下本次生成的“客户受控安装包.zip”。
+- 安装说明、离线授权材料和本说明。
 
-### 阶段 A：稳定发布与版本治理（当前版本即可交付）
+禁止交付：
 
-- 固定 DSH npm 版本和 SHA-256 物料清单。
-- 每次构建执行：运行时密钥扫描、全仓测试、真实模型记忆回归、解包 EXE 烟雾测试。
-- 为客户包生成 SBOM、版本说明和回滚包。
-- 建立 DSH 版本升级矩阵，只有四模型、Windows 客户包和记忆回归全部通过才允许升级。
+- 许可证管理员私钥目录。
+- `runtime/dsh-home/.credentials.yaml`。
+- 开发环境 `.env`、日志、缓存和源码工作树。
+- 任何测试 API Key 明文。
 
-### 阶段 B：ACP 流式会话
+客户首次使用时自行在设置页初始化 `DSH_HOME`。源码可以推送 GitHub；安装包和密钥不进入 Git 仓库。
 
-- 用官方 ACP transport 替换一次性 headless 子进程。
-- 建立 `open-cowork session id ↔ Harness session id` 持久映射。
-- 把 reasoning、tool call、tool result、usage 和错误事件转换为原生 trace step。
-- 实现断线重连、会话恢复、取消确认和进程崩溃自动拉起。
-- 保留当前 headless 模式作为降级通道和发布回滚开关。
+## 10. 已知边界
 
-### 阶段 C：统一审批与工具治理
+- rc.7 仍是候选发布版本，必须保持固定版本和回归门禁。
+- 一条 open-cowork 消息对应一次新的 Harness Headless 执行；上下文由受控历史和记忆重建，不复用 Harness 内部会话。
+- open-cowork 当前展示稳定的执行开始、完成和失败轨迹，最终文本一次性回传；没有把 Harness 内部每个 reasoning/tool 事件映射成自定义流式卡片。
+- 官方 Web 没有远程认证层，因此本交付有意只允许本机回环访问。
+- 凭据文件依赖 Windows 用户目录权限，尚未二次接入 Credential Manager/DPAPI。
+- 完整 Bash/符号链接平台矩阵仍需要在具备 WSL2 或 Linux 权限的交付机补跑；Windows 客户主路径使用 PowerShell 工具已经真实通过。
 
-- 把 Harness 工具调用映射到 open-cowork 权限规则和“本次允许/始终允许/拒绝”审批。
-- 为文件写入、命令、浏览器、MCP 和外部网络建立细分策略。
-- 将 enterprise knowledge、skills、MCP 以 Harness 可识别的正式工具协议接入，不再只注入文字提示。
-- 所有跨边界调用写入审计日志：发起身份、会话、工具、参数摘要、决定和结果。
+## 11. 故障排查
 
-### 阶段 D：用户、租户和远程身份
-
-- 把当前本地 admin/member/viewer ACL 扩展为持久用户和组织模型。
-- 将飞书/Slack 配对身份绑定到 open-cowork principal，而不是只做 allowlist。
-- 对 Harness 路由、危险权限、模型成本和知识库空间增加角色策略。
-- 离线许可证绑定组织、席位、功能包和到期策略；在线模式支持撤销、设备换绑和审计。
-
-### 阶段 E：记忆 2.0
-
-- 为 Harness 任务单独记录执行计划、工具证据、代码变更和验收结论。
-- 增加“可被哪个代理/用户/工作区读取”的显式记忆策略和冲突解释。
-- 对高风险记忆引入人工确认、版本回滚和来源可信度。
-- 建立长周期记忆评测集：召回率、跨工作区泄漏率、过期率、冲突率和引用完整率。
-- 把当前真实短语召回测试扩展为多轮任务、跨会话复用、遗忘/恢复和权限变更回归。
-
-### 阶段 F：结果中心和交付自动化
-
-- 将 Harness 生成的代码、文档、安装包和测试报告统一登记为可启动、可预览、可下载的结果资产。
-- 对 Web 产物自动做静态启动、浏览器可见性、交互和视觉质量门禁。
-- 对桌面产物自动做安装、升级、卸载、离线授权、黑屏检测和崩溃恢复。
-- 输出客户版和内部版两个严格物料清单，自动阻止私钥、API Key、调试日志和内部配置进入客户包。
-
-## 9. 故障排查
-
-- 体检提示“运行依赖不完整”：确认客户安装目录下 `resources/deepseek-harness/node_modules/@deepseek-ai/dsh/lib/bin.js` 存在，开发模式则重新执行 `npm run prepare:harness-runtime`。
-- 体检提示缺少 settings/credentials：使用设置页“一键初始化模型”。
-- 模型返回 401/403：重新填写有效 API Key，不要把 Key 写进 open-cowork API 设置作为替代。
-- 任务未进入 Harness：确认已启用，并检查路由是否为“仅代码任务”；通用问题不会被代码路由接管。
-- 任务超时：先把单次超时调高；再检查服务地址、网络和模型响应。错误信息会在 trace 中显示脱敏后的诊断。
-- 安装包启动异常：先运行客户包内的烟雾测试记录，再检查用户目录日志；不要复制或上传 `.credentials.yaml`。
+- 体检提示“运行依赖不完整”：开发环境重新安装官方仓库依赖；客户版确认 `resources/deepseek-harness/node_modules/@deepseek-ai/dsh/lib/bin.js` 存在。
+- 体检提示缺少设置或凭据：使用“一键初始化模型”，不要把 Key 填进源码或提交到 Git。
+- 模型返回 401/403：重新初始化有效 API Key，并检查接口地址和模型权限。
+- 会话无法开始：先修复 Harness 四项体检；旧 API 配置不再作为主会话回退。
+- Web 无法启动：先确认体检通过，再查看设置页脱敏诊断；服务只能绑定 `127.0.0.1`。
+- 任务超时：调整单任务超时，并检查网络与模型响应；不要通过恢复旧引擎回退来掩盖故障。

@@ -131,8 +131,6 @@ describe('DeepSeek-Harness live bridge', () => {
       expect(homePath).not.toBe('');
 
       const runtime: HarnessRuntimeConfig = {
-        enabled: true,
-        routing: 'code',
         repoPath,
         homePath,
         permissionMode: 'workspace-write',
@@ -226,8 +224,7 @@ describe('DeepSeek-Harness live bridge', () => {
         );
         expect(
           events.some(
-            (event) =>
-              event.type === 'trace.update' && event.payload.updates.status === 'completed'
+            (event) => event.type === 'trace.update' && event.payload.updates.status === 'completed'
           )
         ).toBe(true);
 
