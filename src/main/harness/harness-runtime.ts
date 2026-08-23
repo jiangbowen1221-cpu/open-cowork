@@ -180,6 +180,7 @@ export function buildHarnessChildEnvironment(input: {
   tsconfigPath?: string;
   permissionMode: 'workspace-write' | 'danger-full-access';
   electronProcess?: boolean;
+  extra?: Record<string, string | undefined>;
 }): NodeJS.ProcessEnv {
   const base = input.base || process.env;
   const safeNames = new Set([
@@ -231,6 +232,9 @@ export function buildHarnessChildEnvironment(input: {
   }
   if (input.electronProcess) {
     childEnv.ELECTRON_RUN_AS_NODE = '1';
+  }
+  for (const [name, value] of Object.entries(input.extra || {})) {
+    if (value !== undefined) childEnv[name] = value;
   }
   return childEnv;
 }

@@ -44,31 +44,27 @@ vi.mock('electron-store', () => {
   };
 });
 
-vi.mock('../src/main/claude/agent-runner', () => ({
-  ClaudeAgentRunner: class {
-    run = vi.fn();
-    cancel = vi.fn();
-    handleQuestionResponse = vi.fn();
-  },
-}));
-
 vi.mock('../src/main/mcp/mcp-config-store', () => ({
   mcpConfigStore: {
     getEnabledServers: () => [],
   },
 }));
 
-vi.mock('../src/main/claude/claude-sdk-one-shot', () => ({
-  generateTitleWithClaudeSdk: vi.fn(async () => 'Unified Title'),
+vi.mock('../src/main/harness/harness-headless', () => ({
+  runHarnessOneShot: vi.fn(async () => ({
+    text: 'Unified Title',
+    hasThinking: false,
+    durationMs: 1,
+  })),
 }));
 
 import { configStore } from '../src/main/config/config-store';
 import { SessionManager } from '../src/main/session/session-manager';
-import { generateTitleWithClaudeSdk } from '../src/main/claude/claude-sdk-one-shot';
+import { runHarnessOneShot } from '../src/main/harness/harness-headless';
 
-const mockedGenerateTitleWithClaudeSdk = vi.mocked(generateTitleWithClaudeSdk);
+const mockedRunHarnessOneShot = vi.mocked(runHarnessOneShot);
 
-describe('SessionManager unified title generation', () => {
+describe('SessionManager Harness title generation', () => {
   const previous = {
     disableClaudeUnified: process.env.YUMA_AGENT_DISABLE_CLAUDE_UNIFIED,
     provider: configStore.get('provider'),
@@ -84,7 +80,7 @@ describe('SessionManager unified title generation', () => {
     configStore.set('customProtocol', 'openai');
     configStore.set('apiKey', 'sk-test');
     configStore.set('model', 'gpt-4.1');
-    mockedGenerateTitleWithClaudeSdk.mockClear();
+    mockedRunHarnessOneShot.mockClear();
   });
 
   afterEach(() => {
@@ -101,7 +97,7 @@ describe('SessionManager unified title generation', () => {
     vi.restoreAllMocks();
   });
 
-  it('routes title generation through Claude SDK in unified mode', async () => {
+  it('routes title generation through DeepSeek-Harness', async () => {
     const proto = SessionManager.prototype as unknown as {
       generateTitleWithConfig(titlePrompt: string): Promise<string | null>;
     };
@@ -109,17 +105,19 @@ describe('SessionManager unified title generation', () => {
     const title = await proto.generateTitleWithConfig.call({}, 'Please generate title');
 
     expect(title).toBe('Unified Title');
-    expect(mockedGenerateTitleWithClaudeSdk).toHaveBeenCalledTimes(1);
-    expect(mockedGenerateTitleWithClaudeSdk).toHaveBeenCalledWith(
+    expect(mockedRunHarnessOneShot).toHaveBeenCalledTimes(1);
+    expect(mockedRunHarnessOneShot).toHaveBeenCalledWith(
       'Please generate title',
+      expect.stringContaining('会话标题生成器'),
       expect.objectContaining({
         provider: 'openai',
         model: 'gpt-4.1',
-      })
+      }),
+      expect.objectContaining({ maxTokens: 80 })
     );
   });
 
-  it('routes gemini title generation through Claude SDK even when unified mode flag is disabled', async () => {
+  it('routes title generation through Harness regardless of the obsolete unified-mode flag', async () => {
     process.env.YUMA_AGENT_DISABLE_CLAUDE_UNIFIED = '1';
     configStore.set('provider', 'gemini');
     configStore.set('customProtocol', 'gemini');
@@ -134,14 +132,16 @@ describe('SessionManager unified title generation', () => {
     const title = await proto.generateTitleWithConfig.call({}, 'Please generate title');
 
     expect(title).toBe('Unified Title');
-    expect(mockedGenerateTitleWithClaudeSdk).toHaveBeenCalledTimes(1);
-    expect(mockedGenerateTitleWithClaudeSdk).toHaveBeenCalledWith(
+    expect(mockedRunHarnessOneShot).toHaveBeenCalledTimes(1);
+    expect(mockedRunHarnessOneShot).toHaveBeenCalledWith(
       'Please generate title',
+      expect.stringContaining('会话标题生成器'),
       expect.objectContaining({
         provider: 'gemini',
         customProtocol: 'gemini',
         model: 'gemini-2.5-flash',
-      })
+      }),
+      expect.objectContaining({ maxTokens: 80 })
     );
   });
 });

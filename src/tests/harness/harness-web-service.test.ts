@@ -7,6 +7,7 @@ import type { ChildProcess, SpawnOptions, spawn } from 'node:child_process';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { AppConfig, HarnessRuntimeConfig } from '../../main/config/config-store';
 import { HarnessWebService } from '../../main/harness/harness-web-service';
+import { HarnessMcpBridge, setActiveHarnessMcpBridge } from '../../main/harness/harness-mcp-bridge';
 
 const temporaryRoots: string[] = [];
 const liveEnabled = process.env.RUN_HARNESS_LIVE === '1';
@@ -63,6 +64,7 @@ class FakeChild extends EventEmitter {
 }
 
 afterEach(() => {
+  setActiveHarnessMcpBridge(null);
   vi.restoreAllMocks();
   for (const root of temporaryRoots.splice(0)) {
     rmSync(root, { recursive: true, force: true });
@@ -169,21 +171,32 @@ describe('HarnessWebService', () => {
         permissionMode: 'workspace-write',
         timeoutMs: 300_000,
       };
+      const bridge = new HarnessMcpBridge({
+        mcpManager: { getTools: () => [], callTool: vi.fn() },
+      });
+      await bridge.start(homePath);
+      setActiveHarnessMcpBridge(bridge);
       const service = new HarnessWebService({
         getConfig: () => ({ harnessRuntime }) as AppConfig,
         getPermissionMode: () => 'guided',
         getWorkingDirectory: () => workingDirectory,
       });
 
-      const running = await service.start();
-      expect(running).toMatchObject({ state: 'running', running: true });
-      expect(running.url).toMatch(/^http:\/\/127\.0\.0\.1:\d+\/$/);
-      const response = await fetch(running.url!);
-      expect(response.ok).toBe(true);
-      expect(await response.text()).toMatch(/<!doctype html>/i);
+      try {
+        const running = await service.start();
+        expect(running).toMatchObject({ state: 'running', running: true });
+        expect(running.url).toMatch(/^http:\/\/127\.0\.0\.1:\d+\/$/);
+        const response = await fetch(running.url!);
+        expect(response.ok).toBe(true);
+        expect(await response.text()).toMatch(/<!doctype html>/i);
 
-      expect(await service.stop()).toEqual({ state: 'stopped', running: false });
-      await expect(fetch(running.url!, { signal: AbortSignal.timeout(2_000) })).rejects.toThrow();
+        expect(await service.stop()).toEqual({ state: 'stopped', running: false });
+        await expect(fetch(running.url!, { signal: AbortSignal.timeout(2_000) })).rejects.toThrow();
+      } finally {
+        await service.stop();
+        setActiveHarnessMcpBridge(null);
+        await bridge.stop();
+      }
     },
     120_000
   );

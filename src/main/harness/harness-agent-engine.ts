@@ -1,19 +1,18 @@
-import { spawn, type ChildProcess } from 'node:child_process';
+import type { ChildProcess } from 'node:child_process';
 import { v4 as uuidv4 } from 'uuid';
 import type { Message, ServerEvent, Session, TraceStep } from '../../renderer/types';
 import type { AppConfig } from '../config/config-store';
 import type { AgentEngine } from '../engine/agent-engine';
 import type { AgentRuntimeExtensionManager } from '../extensions/agent-runtime-extension-manager';
 import {
-  buildHarnessChildEnvironment,
   resolveHarnessPermissionMode,
   resolveHarnessRuntime,
   validateHarnessWorkingDirectory,
 } from './harness-runtime';
+import { redactHarnessDiagnostic } from './harness-diagnostics';
+import { runHarnessHeadlessTask } from './harness-headless';
 
-const MAX_CAPTURE_CHARS = 1_000_000;
 const MAX_HISTORY_CHARS = 32_000;
-const SAFE_EXTENSION_NAMES = ['agent-profile', 'memory'] as const;
 
 interface HarnessAgentEngineDependencies {
   sendToRenderer: (event: ServerEvent) => void;
@@ -23,16 +22,7 @@ interface HarnessAgentEngineDependencies {
   getPermissionMode: () => 'guided' | 'full_access';
 }
 
-function appendBounded(current: string, chunk: Buffer | string): string {
-  return (current + chunk.toString()).slice(-MAX_CAPTURE_CHARS);
-}
-
-export function redactHarnessDiagnostic(value: string): string {
-  return value
-    .replace(/\bsk-[A-Za-z0-9_-]{12,}\b/g, '[REDACTED_API_KEY]')
-    .replace(/(authorization\s*:\s*bearer\s+)[^\s"']+/gi, '$1[REDACTED]')
-    .replace(/((?:api[_-]?key|token|secret|password)\s*[=:]\s*)[^\s,"']+/gi, '$1[REDACTED]');
-}
+export { redactHarnessDiagnostic } from './harness-diagnostics';
 
 function textFromMessage(message: Message): string {
   return message.content
@@ -71,6 +61,7 @@ export function buildHarnessContextPrompt(input: {
 }): string {
   const history = buildHistory(input.existingMessages);
   return [
+    '<open_cowork_harness_contract>\nDeepSeek-Harness is the only business reasoning engine. MCP tools provide deterministic actions and data only. Use mcp__open_cowork__memory_search and mcp__open_cowork__memory_read when prior context is relevant. For visual work, call raw screenshot tools such as mcp__open_cowork__GUI_Operate__screenshot_for_display and interpret the returned image inside Harness; do not delegate visual reasoning to a second model.\n</open_cowork_harness_contract>',
     input.systemPromptSections?.length
       ? `<open_cowork_agent_profile>\n${input.systemPromptSections.join('\n\n')}\n</open_cowork_agent_profile>`
       : '',
@@ -116,16 +107,13 @@ export class HarnessAgentEngine implements AgentEngine {
 
     try {
       const extensionResult = this.deps.extensionManager
-        ? await this.deps.extensionManager.beforeSessionRun(
-            {
-              session,
-              prompt,
-              existingMessages,
-              isColdStart: true,
-              emitTraceStep: (step) => this.sendTrace(session.id, step),
-            },
-            { only: SAFE_EXTENSION_NAMES }
-          )
+        ? await this.deps.extensionManager.beforeSessionRun({
+            session,
+            prompt,
+            existingMessages,
+            isColdStart: true,
+            emitTraceStep: (step) => this.sendTrace(session.id, step),
+          })
         : {};
       const contextualPrompt = buildHarnessContextPrompt({
         prompt,
@@ -134,13 +122,17 @@ export class HarnessAgentEngine implements AgentEngine {
         systemPromptSections: extensionResult.systemPromptSections,
       });
 
-      const output = await this.runHeadlessProcess({
-        sessionId: session.id,
+      const output = await runHarnessHeadlessTask({
+        config,
         cwd,
         prompt: contextualPrompt,
-        runtime,
         permissionMode,
         timeoutMs: config.harnessRuntime.timeoutMs,
+        customTools: extensionResult.customTools,
+        onChild: (child) => {
+          if (child) this.activeChildren.set(session.id, child);
+          else this.activeChildren.delete(session.id);
+        },
       });
       if (this.cancelledSessions.delete(session.id)) {
         this.sendTraceUpdate(session.id, traceId, {
@@ -212,75 +204,6 @@ export class HarnessAgentEngine implements AgentEngine {
       if (child.exitCode === null && child.signalCode === null) child.kill('SIGKILL');
     }, 5_000);
     forceTimer.unref();
-  }
-
-  private runHeadlessProcess(input: {
-    sessionId: string;
-    cwd: string;
-    prompt: string;
-    runtime: ReturnType<typeof resolveHarnessRuntime>;
-    permissionMode: 'workspace-write' | 'danger-full-access';
-    timeoutMs: number;
-  }): Promise<string> {
-    return new Promise((resolvePromise, reject) => {
-      const child = spawn(
-        process.execPath,
-        [
-          ...(input.runtime.loaderPath ? ['--import', input.runtime.loaderPath] : []),
-          input.runtime.cliPath,
-          '--profile',
-          'headless',
-          input.prompt,
-        ],
-        {
-          cwd: input.cwd,
-          env: buildHarnessChildEnvironment({
-            homePath: input.runtime.homePath,
-            tsconfigPath: input.runtime.tsconfigPath,
-            permissionMode: input.permissionMode,
-            electronProcess: Boolean(process.versions.electron),
-          }),
-          stdio: ['ignore', 'pipe', 'pipe'],
-          windowsHide: true,
-        }
-      );
-      this.activeChildren.set(input.sessionId, child);
-      let stdout = '';
-      let stderr = '';
-      child.stdout.setEncoding('utf8');
-      child.stderr.setEncoding('utf8');
-      child.stdout.on('data', (chunk: string | Buffer) => {
-        stdout = appendBounded(stdout, chunk);
-      });
-      child.stderr.on('data', (chunk: string | Buffer) => {
-        stderr = appendBounded(stderr, chunk);
-      });
-      const timer = setTimeout(() => child.kill('SIGKILL'), input.timeoutMs);
-      timer.unref();
-      child.once('error', (error) => {
-        clearTimeout(timer);
-        this.activeChildren.delete(input.sessionId);
-        reject(error);
-      });
-      child.once('close', (code, signal) => {
-        clearTimeout(timer);
-        this.activeChildren.delete(input.sessionId);
-        if (this.cancelledSessions.has(input.sessionId)) {
-          resolvePromise('');
-          return;
-        }
-        if (code !== 0) {
-          const detail = redactHarnessDiagnostic(stderr.trim() || stdout.trim()).slice(-4_000);
-          reject(
-            new Error(
-              `DeepSeek-Harness 进程失败（退出码 ${code ?? 'null'}，信号 ${signal || 'none'}）：${detail || '无诊断输出'}`
-            )
-          );
-          return;
-        }
-        resolvePromise(stdout);
-      });
-    });
   }
 
   private sendTrace(sessionId: string, step: TraceStep): void {

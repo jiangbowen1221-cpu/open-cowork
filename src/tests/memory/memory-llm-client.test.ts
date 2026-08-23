@@ -1,9 +1,9 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-const runPiAiOneShotMock = vi.hoisted(() => vi.fn());
+const runHarnessOneShotMock = vi.hoisted(() => vi.fn());
 
-vi.mock('../../main/claude/claude-sdk-one-shot', () => ({
-  runPiAiOneShot: runPiAiOneShotMock,
+vi.mock('../../main/harness/harness-headless', () => ({
+  runHarnessOneShot: runHarnessOneShotMock,
 }));
 
 import type { AppConfig } from '../../main/config/config-store';
@@ -66,7 +66,7 @@ function makeConfig(timeoutMs: number): AppConfig {
 describe('MemoryLLMClient', () => {
   beforeEach(() => {
     vi.useFakeTimers();
-    runPiAiOneShotMock.mockReset();
+    runHarnessOneShotMock.mockReset();
   });
 
   afterEach(() => {
@@ -75,7 +75,7 @@ describe('MemoryLLMClient', () => {
 
   it('aborts one-shot completions with the configured memory LLM timeout', async () => {
     let signal: AbortSignal | undefined;
-    runPiAiOneShotMock.mockImplementation((_prompt, _systemPrompt, _config, options) => {
+    runHarnessOneShotMock.mockImplementation((_prompt, _systemPrompt, _config, options) => {
       signal = options?.signal;
       return new Promise(() => undefined);
     });

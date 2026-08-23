@@ -7,9 +7,9 @@
  * - Session CRUD: create, continue, stop, delete, list
  * - Chat history persistence to SQLite via DatabaseInstance
  * - Workspace-scoped sessions with sandbox integration
- * - Delegates AI execution to ClaudeAgentRunner
+ * - Delegates all business AI execution to DeepSeek-Harness
  *
- * Dependencies: database, agent-runner, config-store, mcp-manager, sandbox-adapter
+ * Dependencies: database, harness, config-store, mcp-manager, sandbox-adapter
  */
 import { v4 as uuidv4 } from 'uuid';
 import * as fs from 'fs';
@@ -28,7 +28,6 @@ import type {
   Skill,
 } from '../../renderer/types';
 import type { DatabaseInstance, TraceStepRow } from '../db/database';
-import { PathResolver } from '../sandbox/path-resolver';
 import {
   SandboxAdapter,
   getSandboxAdapter,
@@ -36,7 +35,6 @@ import {
   reinitializeSandbox,
 } from '../sandbox/sandbox-adapter';
 import { SandboxSync } from '../sandbox/sandbox-sync';
-import { ClaudeAgentRunner } from '../claude/agent-runner';
 import { configStore } from '../config/config-store';
 import { MCPManager } from '../mcp/mcp-manager';
 import { mcpConfigStore } from '../mcp/mcp-config-store';
@@ -59,7 +57,7 @@ import {
   getDefaultTitleFromPrompt,
   normalizeGeneratedTitle,
 } from './session-title-utils';
-import { generateTitleWithClaudeSdk } from '../claude/claude-sdk-one-shot';
+import { runHarnessOneShot } from '../harness/harness-headless';
 import { buildScheduledTaskTitle } from '../../shared/schedule/task-title';
 import { AgentRunStore, type AgentRunRow, type AgentRunStatus } from '../run/run-store';
 import { buildRecoveryPrompt, buildRunSnapshot } from '../run/run-snapshot';
@@ -101,13 +99,6 @@ import {
   type GoalFinalReportFacts,
 } from '../goal/goal-final-report';
 
-interface AgentRunner {
-  run(session: Session, prompt: string, existingMessages: Message[]): Promise<void>;
-  cancel(sessionId: string): void;
-  clearSdkSession?(sessionId: string): void;
-  clearAllSdkSessions?(): void;
-}
-
 interface QueuedPrompt {
   prompt: string;
   content?: ContentBlock[];
@@ -121,14 +112,12 @@ const TITLE_GENERATION_TIMEOUT_MS = 20000;
 export class SessionManager {
   private db: DatabaseInstance;
   private sendToRenderer: (event: ServerEvent) => void;
-  private pathResolver: PathResolver;
   private sandboxAdapter: SandboxAdapter;
-  private agentRunner!: AgentRunner;
   private agentEngines: Map<AgentEngineName, AgentEngine> = new Map();
   private mcpManager: MCPManager;
-  private pluginRuntimeService?: PluginRuntimeService;
   private skillsManager?: SkillsManager;
   private extensionManager?: AgentRuntimeExtensionManager;
+  private mcpInitPromise: Promise<void> = Promise.resolve();
   private activeSessions: Map<string, AbortController> = new Map();
   private goalRoleControllers: Map<string, AbortController> = new Map();
   private promptQueues: Map<string, QueuedPrompt[]> = new Map();
@@ -147,7 +136,7 @@ export class SessionManager {
   constructor(
     db: DatabaseInstance,
     sendToRenderer: (event: ServerEvent) => void,
-    pluginRuntimeService?: PluginRuntimeService,
+    _pluginRuntimeService?: PluginRuntimeService,
     extensionManager?: AgentRuntimeExtensionManager,
     skillsManager?: SkillsManager
   ) {
@@ -192,15 +181,13 @@ export class SessionManager {
       sendToRenderer(event);
     };
     for (const recoveredRun of recoveredRuns) this.emitRunUpdate(recoveredRun);
-    this.pathResolver = new PathResolver();
     this.sandboxAdapter = getSandboxAdapter();
-    this.pluginRuntimeService = pluginRuntimeService;
     this.extensionManager = extensionManager;
     this.skillsManager = skillsManager;
 
     // Initialize MCP Manager
     this.mcpManager = new MCPManager();
-    this.initializeMCP();
+    this.mcpInitPromise = this.initializeMCP();
 
     // Create agent runner based on current config
     this.createAgentRunner();
@@ -213,8 +200,6 @@ export class SessionManager {
    * Can be called to recreate runner when config changes
    */
   private createAgentRunner(): void {
-    const runner = this.createClaudeAgentRunner();
-    this.agentRunner = runner;
     this.agentEngines = new Map<AgentEngineName, AgentEngine>([
       [
         'harness',
@@ -558,28 +543,6 @@ export class SessionManager {
     });
   }
 
-  private createClaudeAgentRunner(): ClaudeAgentRunner {
-    return new ClaudeAgentRunner(
-      {
-        sendToRenderer: this.sendToRenderer,
-        saveMessage: (message: Message) => this.saveMessage(message),
-        requestSudoPassword: (sessionId: string, toolUseId: string, command: string) =>
-          this.requestSudoPassword(sessionId, toolUseId, command),
-        requestPermission: (
-          sessionId: string,
-          toolUseId: string,
-          toolName: string,
-          input: Record<string, unknown>
-        ) => this.requestPermission(sessionId, toolUseId, toolName, input),
-      },
-      this.pathResolver,
-      this.mcpManager,
-      this.pluginRuntimeService,
-      this.skillsManager,
-      this.extensionManager
-    );
-  }
-
   /**
    * Notify that API config changed.
    * Model/apiKey/baseUrl changes are picked up per-query via configStore.getAll()
@@ -594,7 +557,8 @@ export class SessionManager {
    */
   async reloadMCP(): Promise<void> {
     log('[SessionManager] Reloading MCP servers');
-    await this.initializeMCP();
+    this.mcpInitPromise = this.initializeMCP();
+    await this.mcpInitPromise;
   }
 
   /**
@@ -602,9 +566,7 @@ export class SessionManager {
    * Call after MCP server add/update/delete.
    */
   invalidateMcpServersCache(): void {
-    if (this.agentRunner && 'invalidateMcpServersCache' in this.agentRunner) {
-      (this.agentRunner as ClaudeAgentRunner).invalidateMcpServersCache();
-    }
+    // Harness discovers the bridge's live MCP tool list on each headless run.
   }
 
   /**
@@ -612,9 +574,7 @@ export class SessionManager {
    * Call after skill install/uninstall/toggle.
    */
   invalidateSkillsSetup(): void {
-    if (this.agentRunner && 'invalidateSkillsSetup' in this.agentRunner) {
-      (this.agentRunner as ClaudeAgentRunner).invalidateSkillsSetup();
-    }
+    // Harness receives current skill prompts and tools from runtime extensions per run.
   }
 
   /**
@@ -662,6 +622,10 @@ export class SessionManager {
    */
   getMCPManager(): MCPManager {
     return this.mcpManager;
+  }
+
+  waitForMcpReady(): Promise<void> {
+    return this.mcpInitPromise;
   }
 
   /**
@@ -1323,7 +1287,7 @@ export class SessionManager {
     return undefined;
   }
 
-  // Process a prompt using ClaudeAgentRunner
+  // Process a prompt using DeepSeek-Harness
   private async processPrompt(
     session: Session,
     prompt: string,
@@ -1693,10 +1657,13 @@ export class SessionManager {
   }
 
   private async generateTitleWithConfig(titlePrompt: string): Promise<string | null> {
-    // Always use pi-ai SDK for title generation
-    return normalizeGeneratedTitle(
-      await generateTitleWithClaudeSdk(titlePrompt, configStore.getAll())
+    const result = await runHarnessOneShot(
+      titlePrompt,
+      '你是会话标题生成器。只返回一个准确、简短的中文标题，不要使用引号或补充说明。',
+      configStore.getAll(),
+      { maxTokens: 80, timeoutMs: TITLE_GENERATION_TIMEOUT_MS }
     );
+    return normalizeGeneratedTitle(result.text);
   }
 
   private enqueuePrompt(
@@ -2140,11 +2107,6 @@ export class SessionManager {
       updated_at: Date.now(),
     });
 
-    // Also clear the in-memory SDK session cache
-    if (this.agentRunner?.clearSdkSession) {
-      this.agentRunner.clearSdkSession(sessionId);
-    }
-
     this.sendToRenderer({
       type: 'session.update',
       payload: { sessionId, updates: { cwd, mountedPaths } },
@@ -2154,7 +2116,7 @@ export class SessionManager {
   }
 
   clearAllCachedAgentSessions(): void {
-    this.agentRunner?.clearAllSdkSessions?.();
+    // Headless Harness runs are isolated processes and have no in-memory SDK cache.
   }
 
   // Save message to database

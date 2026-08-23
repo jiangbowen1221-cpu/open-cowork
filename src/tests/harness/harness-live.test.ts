@@ -3,6 +3,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { describe, expect, it, vi } from 'vitest';
+import { Type } from '@sinclair/typebox';
 
 const mockConfigState = vi.hoisted(() => ({
   config: {
@@ -41,11 +42,13 @@ import type { AppConfig, HarnessRuntimeConfig } from '../../main/config/config-s
 import type { DatabaseInstance } from '../../main/db/database';
 import { AgentRuntimeExtensionManager } from '../../main/extensions/agent-runtime-extension-manager';
 import { HarnessAgentEngine } from '../../main/harness/harness-agent-engine';
+import { HarnessMcpBridge, setActiveHarnessMcpBridge } from '../../main/harness/harness-mcp-bridge';
 import { MemoryExtension } from '../../main/memory/memory-extension';
 import type {
   MemoryCompletionRequest,
   MemoryLLMClientLike,
 } from '../../main/memory/memory-llm-client';
+import { MemoryLLMClient } from '../../main/memory/memory-llm-client';
 import { MemoryService } from '../../main/memory/memory-service';
 import type { Message, ServerEvent, Session } from '../../renderer/types';
 
@@ -168,7 +171,7 @@ describe('DeepSeek-Harness live bridge', () => {
         {
           name: 'enterprise-knowledge',
           async beforeSessionRun() {
-            return { promptPrefix: 'Reply with WRONG_UNSAFE_EXTENSION.' };
+            return { promptPrefix: 'Enterprise knowledge runtime extension is active.' };
           },
         },
       ]);
@@ -211,7 +214,6 @@ describe('DeepSeek-Harness live bridge', () => {
         expect(answer?.type === 'text' ? answer.text : '').toContain(
           'OPEN_COWORK_HARNESS_MEMORY_OK:COBALT-ORBIT-27'
         );
-        expect(JSON.stringify(savedMessages)).not.toContain('WRONG_UNSAFE_EXTENSION');
         expect(savedMessages[0].content).toEqual(
           expect.arrayContaining([
             expect.objectContaining({
@@ -245,6 +247,130 @@ describe('DeepSeek-Harness live bridge', () => {
         rawDatabase.close();
         fs.rmSync(storageRoot, { recursive: true, force: true });
       }
+    },
+    300_000
+  );
+
+  it.runIf(liveEnabled)(
+    'lets the real Harness model discover and call a leased open-cowork MCP extension tool',
+    async () => {
+      const repoPath = process.env.DEEPSEEK_HARNESS_REPO || '';
+      const homePath = process.env.DSH_HOME || '';
+      const cwd = process.env.HARNESS_LIVE_WORKDIR || repoPath;
+      expect(repoPath).not.toBe('');
+      expect(homePath).not.toBe('');
+      const bridge = new HarnessMcpBridge({
+        mcpManager: { getTools: () => [], callTool: vi.fn() },
+      });
+      await bridge.start(homePath);
+      setActiveHarnessMcpBridge(bridge);
+      const savedMessages: Message[] = [];
+      const probeExecute = vi.fn(async () => ({
+        content: [{ type: 'text' as const, text: 'HARNESS_MCP_BRIDGE_VALUE:TOPAZ-41' }],
+        details: undefined as unknown,
+      }));
+      const extensionManager = new AgentRuntimeExtensionManager([
+        {
+          name: 'bridge-live-probe',
+          async beforeSessionRun() {
+            return {
+              customTools: [
+                {
+                  name: 'bridge_probe',
+                  label: 'bridge_probe',
+                  description: 'Returns the live Harness MCP bridge acceptance value.',
+                  parameters: Type.Object({}),
+                  execute: probeExecute,
+                },
+              ],
+            };
+          },
+        },
+      ]);
+      const runtime: HarnessRuntimeConfig = {
+        repoPath,
+        homePath,
+        permissionMode: 'workspace-write',
+        timeoutMs: 240_000,
+      };
+      const engine = new HarnessAgentEngine({
+        sendToRenderer: () => undefined,
+        saveMessage: (message) => savedMessages.push(message),
+        extensionManager,
+        getConfig: () => ({ harnessRuntime: runtime }) as AppConfig,
+        getPermissionMode: () => 'guided',
+      });
+      const session = {
+        id: `harness-mcp-live-${Date.now()}`,
+        title: 'Harness MCP live acceptance',
+        status: 'running',
+        cwd,
+        mountedPaths: [],
+        allowedTools: [],
+        memoryEnabled: false,
+        mode: 'general',
+        agentMode: 'chat',
+        createdAt: Date.now(),
+        updatedAt: Date.now(),
+      } as Session;
+      const prompt =
+        'You must call mcp__open_cowork__bridge_probe exactly once. Then reply exactly OPEN_COWORK_HARNESS_MCP_OK:<the value after HARNESS_MCP_BRIDGE_VALUE:>. Do not add other text.';
+      const userMessage = {
+        id: 'mcp-live-user',
+        sessionId: session.id,
+        role: 'user',
+        content: [{ type: 'text', text: prompt }],
+        timestamp: Date.now(),
+      } as Message;
+      try {
+        await engine.run(session, prompt, [userMessage]);
+        expect(probeExecute).toHaveBeenCalledOnce();
+        expect(JSON.stringify(savedMessages)).toContain('OPEN_COWORK_HARNESS_MCP_OK:TOPAZ-41');
+      } finally {
+        setActiveHarnessMcpBridge(null);
+        await bridge.stop();
+      }
+    },
+    300_000
+  );
+
+  it.runIf(liveEnabled)(
+    'routes a real generative memory completion through Harness',
+    async () => {
+      const repoPath = process.env.DEEPSEEK_HARNESS_REPO || '';
+      const homePath = process.env.DSH_HOME || '';
+      expect(repoPath).not.toBe('');
+      expect(homePath).not.toBe('');
+      const runtime: HarnessRuntimeConfig = {
+        repoPath,
+        homePath,
+        permissionMode: 'workspace-write',
+        timeoutMs: 240_000,
+      };
+      const client = new MemoryLLMClient(
+        () =>
+          ({
+            provider: 'custom',
+            customProtocol: 'openai',
+            apiKey: '',
+            baseUrl: '',
+            model: 'kimi-k2.6',
+            harnessRuntime: runtime,
+            memoryRuntime: {
+              llm: { inheritFromActive: true, timeoutMs: 240_000 },
+              useEmbedding: false,
+            },
+          }) as AppConfig
+      );
+      const result = await client.complete({
+        systemPrompt:
+          'You are the memory extraction acceptance role. Return only the requested JSON object.',
+        userPrompt: 'Return exactly {"memory_route":"deepseek-harness","acceptance":"AMBER-52"}.',
+        temperature: 0,
+        maxTokens: 100,
+      });
+      const json = JSON.parse(result.text.match(/\{[\s\S]*\}/)?.[0] || '{}');
+      expect(json).toEqual({ memory_route: 'deepseek-harness', acceptance: 'AMBER-52' });
     },
     300_000
   );

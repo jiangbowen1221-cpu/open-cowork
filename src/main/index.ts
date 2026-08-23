@@ -32,6 +32,7 @@ import {
   type HarnessProvisionInput,
 } from './harness/harness-runtime';
 import { HarnessWebService } from './harness/harness-web-service';
+import { HarnessMcpBridge, setActiveHarnessMcpBridge } from './harness/harness-mcp-bridge';
 import { AgentProfileExtension } from './memory/agent-profile-extension';
 import { registerMemoryAssetIpc } from './memory/memory-asset-ipc';
 import { registerAgentProfileIpc } from './memory/agent-profile-ipc';
@@ -80,6 +81,7 @@ import type {
   DiagnosticInput,
   ProviderModelInfo,
   PermissionRule,
+  Session,
 } from '../renderer/types';
 import { remoteManager, type AgentExecutor } from './remote/remote-manager';
 import { remoteConfigStore } from './remote/remote-config-store';
@@ -158,6 +160,7 @@ let pluginRuntimeService: PluginRuntimeService | null = null;
 let memoryService: MemoryService | null = null;
 let memoryDreamScheduler: MemoryDreamScheduler | null = null;
 let harnessWebService: HarnessWebService | null = null;
+let harnessMcpBridge: HarnessMcpBridge | null = null;
 
 function canHarnessHandle(config: AppConfig): boolean {
   return getHarnessRuntimeStatus(config.harnessRuntime).ready;
@@ -171,6 +174,62 @@ let licenseService: LicenseService | null = null;
 let knowledgeService: KnowledgeService | null = null;
 let alertWorkflowService: AlertWorkflowService | null = null;
 let reportTemplateService: ReportTemplateService | null = null;
+let agentRuntimeExtensionManager: AgentRuntimeExtensionManager | null = null;
+
+async function restartHarnessMcpBridge(): Promise<void> {
+  const manager = sessionManager;
+  const memory = memoryService;
+  if (!manager || !memory) return;
+  if (harnessMcpBridge) {
+    await harnessMcpBridge.stop();
+    harnessMcpBridge = null;
+    setActiveHarnessMcpBridge(null);
+  }
+  const status = getHarnessRuntimeStatus(configStore.get('harnessRuntime'));
+  if (!status.ready) {
+    logWarn('[HarnessMcpBridge] Runtime is not ready; bridge startup deferred');
+    return;
+  }
+  await manager.waitForMcpReady();
+  const persistentExtensionResult = agentRuntimeExtensionManager
+    ? await agentRuntimeExtensionManager.beforeSessionRun(
+        {
+          session: {
+            id: 'harness-web-capabilities',
+            title: 'Harness Web capabilities',
+            status: 'idle',
+            cwd: currentWorkingDir || undefined,
+            mountedPaths: [],
+            allowedTools: [],
+            memoryEnabled: true,
+            mode: 'general',
+            agentMode: 'chat',
+            createdAt: Date.now(),
+            updatedAt: Date.now(),
+          } as Session,
+          prompt: '',
+          existingMessages: [],
+          isColdStart: true,
+        },
+        { only: ['skills-runtime', 'enterprise-knowledge'] }
+      )
+    : {};
+  const bridge = new HarnessMcpBridge({
+    mcpManager: manager.getMCPManager(),
+    memoryService: memory,
+    baseCustomTools: persistentExtensionResult.customTools,
+  });
+  await bridge.start(status.homePath);
+  harnessMcpBridge = bridge;
+  setActiveHarnessMcpBridge(bridge);
+}
+
+async function refreshRunningHarnessWeb(reason: string): Promise<void> {
+  if (!harnessWebService?.getStatus().running) return;
+  await harnessWebService.stop();
+  await harnessWebService.start();
+  log(`[HarnessWeb] Restarted to refresh capabilities after ${reason}`);
+}
 
 function configureMemoryExternalServices(config: AppConfig = configStore.getAll()): void {
   if (!memoryService) return;
@@ -988,6 +1047,7 @@ app
       new MemoryExtension(memoryService),
       new KnowledgeExtension(knowledgeService),
     ]);
+    agentRuntimeExtensionManager = extensionManager;
 
     // Initialize session manager before creating an interactive window.
     // This avoids session.start racing the startup path and hitting a null manager.
@@ -998,6 +1058,7 @@ app
       extensionManager,
       skillsManager
     );
+    await restartHarnessMcpBridge();
     memoryDreamScheduler = new MemoryDreamScheduler(memoryService, {
       getPolicy: () => {
         const runtime = configStore.get('memoryRuntime');
@@ -1243,6 +1304,19 @@ async function cleanupSandboxResources(): Promise<void> {
     logError('[App] Error stopping DeepSeek-Harness Web:', error);
   }
 
+  try {
+    log('[App] Stopping DeepSeek-Harness MCP bridge...');
+    await withTimeout(harnessMcpBridge?.stop() ?? Promise.resolve(), 5_000, 'Harness MCP shutdown');
+    harnessMcpBridge = null;
+    setActiveHarnessMcpBridge(null);
+    log('[App] DeepSeek-Harness MCP bridge stopped');
+  } catch (error) {
+    harnessMcpBridge?.stopImmediately();
+    harnessMcpBridge = null;
+    setActiveHarnessMcpBridge(null);
+    logError('[App] Error stopping DeepSeek-Harness MCP bridge:', error);
+  }
+
   // 停止远程控制
   try {
     log('[App] Stopping remote control...');
@@ -1323,6 +1397,9 @@ app.on('before-quit', async (event) => {
     if (process.env.VITE_DEV_SERVER_URL) {
       stopNavServer();
       harnessWebService?.stopImmediately();
+      harnessMcpBridge?.stopImmediately();
+      harnessMcpBridge = null;
+      setActiveHarnessMcpBridge(null);
       memoryDreamScheduler?.stop();
       try {
         closeDatabase();
@@ -1348,6 +1425,8 @@ app.on('before-quit', async (event) => {
 
 app.on('will-quit', () => {
   harnessWebService?.stopImmediately();
+  harnessMcpBridge?.stopImmediately();
+  setActiveHarnessMcpBridge(null);
 });
 
 // IPC Handlers
@@ -1654,6 +1733,9 @@ const syncConfigAfterMutation = async (previousConfig: AppConfig) => {
     await harnessWebService.stop();
     log('[Config] DeepSeek-Harness Web stopped because its runtime configuration changed');
   }
+  if (harnessRuntimeChanged) {
+    await restartHarnessMcpBridge();
+  }
   const shouldReloadRunner =
     buildAgentRuntimeSignature(previousConfig) !== buildAgentRuntimeSignature(updatedConfig);
   const shouldReloadSandbox = previousConfig.sandboxEnabled !== updatedConfig.sandboxEnabled;
@@ -1875,6 +1957,7 @@ ipcMain.handle('mcp.saveServer', async (_event, config: MCPServerConfig) => {
     try {
       await mcpManager.updateServer(config);
       sessionManager.invalidateMcpServersCache();
+      await refreshRunningHarnessWeb(`MCP server update: ${config.name}`);
       log(`[MCP] Server ${config.name} updated successfully`);
     } catch (err) {
       logError('[MCP] Failed to update server:', err);
@@ -1898,6 +1981,7 @@ ipcMain.handle('mcp.deleteServer', async (_event, serverId: string) => {
     try {
       await mcpManager.removeServer(serverId);
       sessionManager.invalidateMcpServersCache();
+      await refreshRunningHarnessWeb(`MCP server removal: ${serverId}`);
       log(`[MCP] Server ${serverId} removed successfully`);
     } catch (err) {
       logError('[MCP] Failed to remove server:', err);

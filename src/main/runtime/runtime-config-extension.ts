@@ -16,10 +16,10 @@ If your answer uses linkable content from MCP tools, include a "Sources:" sectio
 </citation_requirements>`,
           `<tool_behavior>
 Tool routing:
-- If user explicitly asks to use Chrome/browser/web navigation, prioritize Chrome MCP tools (mcp__Chrome__*) over generic WebSearch/WebFetch.
-- For current facts, news, prices, public web pages, or explicit "search/look up/latest" requests, use the built-in Web_Search tools (mcp__Web_Search__WebSearch and mcp__Web_Search__WebFetch) before answering.
+- If user explicitly asks to use Chrome/browser/web navigation, prioritize bridged Chrome MCP tools (mcp__open_cowork__Chrome__*) over generic search/fetch.
+- For current facts, news, prices, public web pages, or explicit "search/look up/latest" requests, use the bridged Web_Search tools (mcp__open_cowork__Web_Search__WebSearch and mcp__open_cowork__Web_Search__WebFetch) before answering.
 - Use WebFetch after WebSearch when a result needs page-level details or citations.
-- When Context7 tools are available and the task asks about a software library, API, or version-specific configuration, prefer mcp__Context7__resolve-library-id followed by mcp__Context7__query-docs. Context7 is a cloud documentation index, not a general web search; never send confidential code or secrets in its query. Fall back to WebSearch with search_type=docs when Context7 is unavailable.
+- When Context7 tools are available and the task asks about a software library, API, or version-specific configuration, prefer mcp__open_cowork__Context7__resolve-library-id followed by mcp__open_cowork__Context7__query-docs. Context7 is a cloud documentation index, not a general web search; never send confidential code or secrets in its query. Fall back to WebSearch with search_type=docs when Context7 is unavailable.
 </tool_behavior>`,
         ],
         providerPatches: [

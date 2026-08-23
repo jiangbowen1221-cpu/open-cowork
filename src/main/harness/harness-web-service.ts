@@ -7,6 +7,7 @@ import {
   validateHarnessWorkingDirectory,
 } from './harness-runtime';
 import { redactHarnessDiagnostic } from './harness-agent-engine';
+import { getActiveHarnessMcpBridge, type HarnessMcpLease } from './harness-mcp-bridge';
 
 const LOOPBACK_HOST = '127.0.0.1';
 const START_TIMEOUT_MS = 90_000;
@@ -75,6 +76,7 @@ export class HarnessWebService {
   private readonly fetchPage: typeof fetch;
   private readonly startTimeoutMs: number;
   private child?: ChildProcess;
+  private bridgeLease?: HarnessMcpLease;
   private startPromise?: Promise<HarnessWebStatus>;
   private stopping = false;
   private readonly cancelledChildren = new WeakSet<ChildProcess>();
@@ -117,6 +119,8 @@ export class HarnessWebService {
       }
     } finally {
       if (this.child === child) this.child = undefined;
+      this.bridgeLease?.revoke();
+      this.bridgeLease = undefined;
       this.status = { state: 'stopped', running: false };
       this.stopping = false;
     }
@@ -127,6 +131,8 @@ export class HarnessWebService {
     this.stopping = true;
     if (this.child) this.cancelledChildren.add(this.child);
     if (this.child && !processStopped(this.child)) this.child.kill('SIGKILL');
+    this.bridgeLease?.revoke();
+    this.bridgeLease = undefined;
     this.child = undefined;
     this.status = { state: 'stopped', running: false };
   }
@@ -141,12 +147,15 @@ export class HarnessWebService {
       config.harnessRuntime.permissionMode,
       this.deps.getPermissionMode()
     );
+    const bridgeLease = getActiveHarnessMcpBridge()?.createLease();
+    this.bridgeLease = bridgeLease;
     const child = this.spawnProcess(
       process.execPath,
       [
         ...(runtime.loaderPath ? ['--import', runtime.loaderPath] : []),
         runtime.cliPath,
         'web',
+        ...(bridgeLease ? ['--patch', bridgeLease.patchPath] : []),
         '--host',
         LOOPBACK_HOST,
         '--port',
@@ -159,6 +168,7 @@ export class HarnessWebService {
           tsconfigPath: runtime.tsconfigPath,
           permissionMode,
           electronProcess: Boolean(process.versions.electron),
+          extra: bridgeLease?.env,
         }),
         stdio: ['ignore', 'pipe', 'pipe'],
         windowsHide: true,
@@ -185,6 +195,8 @@ export class HarnessWebService {
     child.once('close', (code, signal) => {
       if (this.child !== child) return;
       this.child = undefined;
+      this.bridgeLease?.revoke();
+      this.bridgeLease = undefined;
       if (this.stopping || this.cancelledChildren.has(child)) return;
       const detail = redactHarnessDiagnostic(stderr.trim() || stdout.trim()).slice(-4_000);
       this.status = {

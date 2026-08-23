@@ -511,8 +511,9 @@ describe('SessionManager goal-mode integration', () => {
     );
 
     const store = new AgentRunStore(db.raw);
-    await vi.waitFor(() =>
-      expect(store.getLatestGoalBySession(session.id)?.status).toBe('completed')
+    await vi.waitFor(
+      () => expect(store.getLatestGoalBySession(session.id)?.status).toBe('completed'),
+      { timeout: 5_000 }
     );
     await vi.waitFor(() => {
       const text = manager

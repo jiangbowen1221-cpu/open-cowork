@@ -1,5 +1,5 @@
 import type { AppConfig } from '../config/config-store';
-import { runPiAiOneShot } from '../claude/claude-sdk-one-shot';
+import { runHarnessOneShot } from '../harness/harness-headless';
 import { classifyAgentFailure } from '../claude/tool-failure-classifier';
 import type {
   GoalPlannerRequest,
@@ -20,7 +20,7 @@ import {
   type GoalFinalReportFacts,
 } from './goal-final-report';
 
-type OneShotRunner = typeof runPiAiOneShot;
+type OneShotRunner = typeof runHarnessOneShot;
 
 export interface GoalRoleRuntimeDependencies {
   getConfig: () => AppConfig;
@@ -29,7 +29,7 @@ export interface GoalRoleRuntimeDependencies {
 }
 
 export function createGoalRoleRuntime(dependencies: GoalRoleRuntimeDependencies) {
-  const oneShot = dependencies.runOneShot ?? runPiAiOneShot;
+  const oneShot = dependencies.runOneShot ?? runHarnessOneShot;
   const wait =
     dependencies.wait ??
     ((delayMs: number) => new Promise<void>((resolveWait) => setTimeout(resolveWait, delayMs)));

@@ -6,7 +6,7 @@ import {
   resolveOllamaCredentials,
   resolveOpenAICredentials,
 } from '../config/auth-utils';
-import { runPiAiOneShot } from '../claude/claude-sdk-one-shot';
+import { runHarnessOneShot } from '../harness/harness-headless';
 import { logWarn } from '../utils/logger';
 
 export interface MemoryCompletionRequest {
@@ -106,7 +106,7 @@ export class MemoryLLMClient implements MemoryLLMClientLike {
         timeout.unref?.();
       });
       const result = await Promise.race([
-        runPiAiOneShot(
+        runHarnessOneShot(
           request.userPrompt,
           request.systemPrompt,
           buildAppConfig(appConfig, llmConfig),
@@ -114,6 +114,7 @@ export class MemoryLLMClient implements MemoryLLMClientLike {
             temperature: request.temperature ?? 0,
             maxTokens: request.maxTokens ?? 16_000,
             signal: controller.signal,
+            timeoutMs: llmConfig.timeoutMs,
           }
         ),
         timeoutPromise,

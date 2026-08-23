@@ -15,6 +15,34 @@ describe('DeepSeek-Harness single-engine boundary', () => {
     expect(sessionManager).not.toContain("['pi',");
     expect(sessionManager).not.toMatch(/falling back to pi/i);
     expect(sessionManager).not.toContain('chooseAgentEngine');
+    expect(sessionManager).not.toContain('ClaudeAgentRunner');
+    expect(sessionManager).not.toContain('runPiAiOneShot');
+  });
+
+  it('routes business one-shot work through Harness and keeps technical exceptions explicit', () => {
+    for (const relativePath of [
+      'src/main/goal/goal-role-runtime.ts',
+      'src/main/memory/memory-llm-client.ts',
+      'src/main/session/session-manager.ts',
+    ]) {
+      const activeSource = source(relativePath);
+      expect(activeSource).not.toContain('runPiAiOneShot');
+      expect(activeSource).not.toContain('generateTitleWithClaudeSdk');
+    }
+    expect(source('src/main/goal/goal-role-runtime.ts')).toContain('runHarnessOneShot');
+    expect(source('src/main/memory/memory-llm-client.ts')).toContain('runHarnessOneShot');
+    expect(source('src/main/session/session-manager.ts')).toContain('runHarnessOneShot');
+  });
+
+  it('connects MCP, memory, skills, and enterprise tools through the authenticated Harness bridge', () => {
+    const main = source('src/main/index.ts');
+    const bridge = source('src/main/harness/harness-mcp-bridge.ts');
+    const engine = source('src/main/harness/harness-agent-engine.ts');
+    expect(main).toContain('restartHarnessMcpBridge');
+    expect(bridge).toContain("name: '@deepseek-ai/dsh-mcp-client'");
+    expect(bridge).toContain('this.deps.memoryService?.getTools()');
+    expect(engine).toContain('customTools: extensionResult.customTools');
+    expect(engine).not.toContain('SAFE_EXTENSION_NAMES');
   });
 
   it('keeps legacy enable and routing switches out of the active config and UI', () => {
